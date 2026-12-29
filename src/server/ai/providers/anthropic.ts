@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaUsage } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { z } from "zod";
 import { IntegrationError } from "../../errors";
 import { toOutputJsonSchema } from "../json-schema";
+import { pingProvider } from "../ping";
 import type { AiProvider, Effort, StructuredRequest, StructuredResult, TokenUsage, UsageByModel } from "../types";
 
 export interface AnthropicProviderOptions {
@@ -17,6 +17,14 @@ export interface AnthropicProviderOptions {
 }
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+
+/**
+ * Modelos com fallback do servidor em recusas por política. O Haiku não tem, e
+ * mandar o parâmetro para um modelo que não o aceita derruba o pedido.
+ */
+export function supportsServerFallback(model: string): boolean {
+  return /^claude-(?:fable-5|mythos-5|opus-5|sonnet-5-)/.test(model);
+}
 
 function usageFrom(u: {
   input_tokens: number;
@@ -81,10 +89,14 @@ export function billedUsage(
 export function mapAnthropicError(err: unknown): IntegrationError {
   if (err instanceof IntegrationError) return err;
   if (err instanceof Anthropic.AuthenticationError) {
-    return new IntegrationError("A chave da API Anthropic foi recusada. Verifique ANTHROPIC_API_KEY.", false, {
-      cause: err,
-      providerCode: "auth_failed",
-    });
+    return new IntegrationError(
+      "A chave da API Anthropic foi recusada. Confira a chave do Claude em Integrações (ou ANTHROPIC_API_KEY no servidor).",
+      false,
+      {
+        cause: err,
+        providerCode: "auth_failed",
+      },
+    );
   }
   if (err instanceof Anthropic.PermissionDeniedError) {
     return new IntegrationError("A conta Anthropic não tem permissão para este modelo ou recurso.", false, {
@@ -94,7 +106,7 @@ export function mapAnthropicError(err: unknown): IntegrationError {
   }
   if (err instanceof Anthropic.NotFoundError) {
     return new IntegrationError(
-      "Modelo ou recurso não encontrado na API Anthropic. Verifique ANTHROPIC_MODEL.",
+      "Modelo ou recurso não encontrado na API Anthropic. Confira o modelo do Claude em Integrações (ou ANTHROPIC_MODEL no servidor).",
       false,
       { cause: err, providerCode: "not_found" },
     );
@@ -104,6 +116,14 @@ export function mapAnthropicError(err: unknown): IntegrationError {
       cause: err,
       providerCode: "rate_limited",
     });
+  }
+  // Crédito esgotado chega como 402 (billing_error) ou, na forma antiga, como 400 com esta mensagem.
+  if (err instanceof Anthropic.APIError && (err.status === 402 || /credit balance is too low/i.test(err.message))) {
+    return new IntegrationError(
+      "A conta Anthropic está sem crédito. Adicione saldo em platform.claude.com (Billing).",
+      false,
+      { cause: err, providerCode: "insufficient_quota" },
+    );
   }
   if (err instanceof Anthropic.BadRequestError) {
     return new IntegrationError(`Requisição recusada pela API Anthropic: ${err.message}`, false, {
@@ -171,7 +191,9 @@ export class AnthropicProvider implements AiProvider {
         {
           model: this.model,
           max_tokens: req.maxTokens ?? 16000,
-          ...(this.opts.fallbacks ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+          ...(this.opts.fallbacks && supportsServerFallback(this.model)
+            ? { betas: [FALLBACK_BETA], fallbacks: "default" as const }
+            : {}),
           system: [{ type: "text", text: req.system, cache_control: { type: "ephemeral" } }],
           messages: [
             {
@@ -203,6 +225,15 @@ export class AnthropicProvider implements AiProvider {
         throw Object.assign(
           new IntegrationError("A resposta da IA foi interrompida pelo limite de tokens.", false, {
             providerCode: "max_tokens",
+          }),
+          billing,
+        );
+      }
+      // Opus 5.6 e Sonnet 5.6: o modelo não conseguiu seguir o esquema (resposta cobrada e descartada).
+      if ((response.stop_reason as string) === "schema_enforcement_failed") {
+        throw Object.assign(
+          new IntegrationError("A IA retornou um formato inválido para esta tarefa.", true, {
+            providerCode: "invalid_output",
           }),
           billing,
         );
@@ -239,24 +270,7 @@ export class AnthropicProvider implements AiProvider {
     }
   }
 
-  async ping(): Promise<{ ok: boolean; detail: string; usage?: TokenUsage; model?: string }> {
-    try {
-      const res = await this.generateStructured({
-        system: "Responda apenas com o JSON solicitado.",
-        context: "Verificação de conectividade do PRISMA OS.",
-        task: 'Retorne {"ok": true}.',
-        schema: z.object({ ok: z.boolean() }),
-        maxTokens: 2000,
-        effort: "low",
-      });
-      return {
-        ok: res.data.ok === true,
-        detail: `Resposta recebida do modelo ${res.model}.`,
-        usage: res.usage,
-        model: res.model,
-      };
-    } catch (err) {
-      return { ok: false, detail: (err as Error).message };
-    }
+  ping() {
+    return pingProvider(this);
   }
 }
