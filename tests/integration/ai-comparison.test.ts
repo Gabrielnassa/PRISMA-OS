@@ -16,7 +16,7 @@ import { setClientBudget } from "../../src/server/services/costs";
 import { deleteClient } from "../../src/server/services/deletion";
 import { updateMember } from "../../src/server/services/users";
 import type { AiId } from "../../src/lib/ai-catalog";
-import { KEYS, restoreAi, useAiNetwork } from "./ai-network";
+import { KEYS, restoreAi, simulateAiNetwork } from "./ai-network";
 import { addMember, newOrg } from "./helpers";
 
 afterEach(restoreAi);
@@ -29,10 +29,10 @@ const MODELS = {
 } as const;
 
 async function setup(ids: AiId[] = ["anthropic", "gemini", "muse"]) {
-  const net = useAiNetwork();
+  const net = simulateAiNetwork();
   const { owner } = await newOrg();
   for (const id of ids) await saveAiKey(owner, id, { key: KEYS[id] });
-  const { id: clientId } = await createClient(owner, { name: "Café da Esquina" });
+  const { id: clientId } = await createClient(owner, { name: "Padaria Aurora" });
   const editor = await addMember(owner, "editor");
   await updateMember(owner, editor.userId, { role: "editor", isActive: true, clientIds: [clientId] });
   const request = (over: Partial<Parameters<typeof runComparison>[1]> = {}) => ({
@@ -177,7 +177,7 @@ describe("comparar IAs às cegas", () => {
   it("sem IA ou em demonstração não há o que comparar, e nada é simulado", async () => {
     const { owner, request } = await setup([]);
     expect(await listCompareOptions(owner)).toEqual({ demo: false, options: [] });
-    useAiNetwork({ AI_PROVIDER: "demo" });
+    simulateAiNetwork({ AI_PROVIDER: "demo" });
     expect(await listCompareOptions(owner)).toEqual({ demo: true, options: [] });
     await expect(
       runComparison(
@@ -195,7 +195,7 @@ describe("comparar IAs às cegas", () => {
   it("excluir o cliente apaga as comparações dele e mantém o custo nos totais", async () => {
     const { owner, clientId, request } = await setup();
     await runComparison(owner, request());
-    await deleteClient(owner, clientId, "Café da Esquina");
+    await deleteClient(owner, clientId, "Padaria Aurora");
     const rows = await withTx(systemCtx("teste"), (tx) =>
       many<{ comparisons: number; runs: number; texts: number }>(
         tx,

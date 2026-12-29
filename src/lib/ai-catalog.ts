@@ -100,6 +100,12 @@ export function aiModelLabel(model: string): string {
   return model;
 }
 
+/** IA e modelo sem repetir o nome: "Claude Opus 5.6", "ChatGPT, GPT-6.1 Sol". */
+export function aiFullName(id: AiId, model: string): string {
+  const label = aiModelLabel(model);
+  return label.startsWith(AI_INFO[id].name) ? label : `${AI_INFO[id].name}, ${label}`;
+}
+
 /** De qual IA parece ser a chave, pelo começo dela (nulo quando não dá para saber). */
 export function aiKeyOwner(key: string): AiId | null {
   if (key.startsWith("sk-ant-")) return "anthropic";

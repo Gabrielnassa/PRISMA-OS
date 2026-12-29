@@ -10,7 +10,7 @@ import { computeCostUsd, currentPrice, getCostSummary, setClientBudget } from ".
 import { createCustomSkill, runCustomSkill } from "../../src/server/services/custom-skills";
 import { getPackageOverview, setPackage, TYPICAL_PIECE_TOKENS } from "../../src/server/services/packages";
 import type { AiId } from "../../src/lib/ai-catalog";
-import { KEYS, restoreAi, useAiNetwork } from "./ai-network";
+import { KEYS, restoreAi, simulateAiNetwork } from "./ai-network";
 import { newOrg } from "./helpers";
 
 afterEach(restoreAi);
@@ -18,10 +18,10 @@ afterEach(restoreAi);
 const input = { objective: "engagement" as const, format: "post" as const, quantity: 3 };
 
 async function setup(ids: AiId[], env: Record<string, string> = {}) {
-  const net = useAiNetwork(env);
+  const net = simulateAiNetwork(env);
   const { owner } = await newOrg();
   for (const id of ids) await saveAiKey(owner, id, { key: KEYS[id] });
-  const { id: clientId } = await createClient(owner, { name: "Café da Esquina" });
+  const { id: clientId } = await createClient(owner, { name: "Padaria Aurora" });
   const run = (key?: string) => runAiSkill(ideasSkill, { auth: owner, clientId, input, idempotencyKey: key });
   const runs = () =>
     withTx(systemCtx("teste"), (tx) =>

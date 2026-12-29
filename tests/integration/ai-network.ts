@@ -112,7 +112,7 @@ const ENV = ["AI_PROVIDER", "NODE_ENV", ...AI_IDS.flatMap((id) => [AI_INFO[id].k
  * Usa os provedores de verdade com a rede simulada. `env`: variáveis do servidor
  * (sem AI_PROVIDER, vale a escolha automática). Desfaça com `restoreAi`.
  */
-export function useAiNetwork(env: Partial<Record<string, string>> = {}): AiNetwork {
+export function simulateAiNetwork(env: Partial<Record<string, string>> = {}): AiNetwork {
   for (const k of ENV) if (k !== "NODE_ENV") delete process.env[k];
   Object.assign(process.env, env);
   resetEnvCache();

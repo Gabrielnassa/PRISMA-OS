@@ -14,14 +14,14 @@ import {
 import { healthChecks } from "../../src/server/services/health";
 import { currentPrice } from "../../src/server/services/costs";
 import { resetEnvCache } from "../../src/server/env";
-import { KEYS, restoreAi, useAiNetwork } from "./ai-network";
+import { KEYS, restoreAi, simulateAiNetwork } from "./ai-network";
 import { addMember, newOrg } from "./helpers";
 
 afterEach(restoreAi);
 
 describe("chaves das IAs", () => {
   it("fica criptografada, nunca volta inteira e conecta a IA", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     expect(await providerStatus(owner.organizationId)).toMatchObject({ configured: false, connected: 0 });
     await saveAiKey(owner, "gemini", { key: `  ${KEYS.gemini}  ` });
@@ -58,7 +58,7 @@ describe("chaves das IAs", () => {
   });
 
   it("não vaza entre organizações, nem copiando a linha no banco", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const a = await newOrg("A");
     const b = await newOrg("B");
     await saveAiKey(a.owner, "muse", { key: KEYS.muse });
@@ -81,7 +81,7 @@ describe("chaves das IAs", () => {
   });
 
   it("só a administração mexe nas chaves e nas tarefas, no serviço e no banco", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     await saveAiKey(owner, "openai", { key: KEYS.openai });
     const editor = await addMember(owner, "editor");
@@ -108,7 +108,7 @@ describe("chaves das IAs", () => {
   });
 
   it("recusa chave incompleta, de outra IA, IA ou modelo desconhecidos e falta de APP_SECRET_KEY", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     for (const [id, raw, text] of [
       ["gemini", { key: "curta" }, /incompleta/],
@@ -134,7 +134,7 @@ describe("chaves das IAs", () => {
   });
 
   it("troca só o modelo sem pedir a chave de novo, e remover desconecta", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     await saveAiKey(owner, "anthropic", { key: KEYS.anthropic });
     expect((await getProvider(owner.organizationId, "custom"))?.model).toBe("claude-opus-5-5");
@@ -146,10 +146,10 @@ describe("chaves das IAs", () => {
   });
 
   it("chave do servidor tem prioridade sobre a salva", async () => {
-    let net = useAiNetwork();
+    let net = simulateAiNetwork();
     const { owner } = await newOrg();
     await saveAiKey(owner, "openai", { key: KEYS.openai, model: "gpt-6-astra" });
-    net = useAiNetwork({ OPENAI_API_KEY: "sk-proj-do-servidor-0001" });
+    net = simulateAiNetwork({ OPENAI_API_KEY: "sk-proj-do-servidor-0001" });
     expect((await listAiKeys(owner)).find((k) => k.id === "openai")).toMatchObject({
       source: "env",
       keyHint: "••••0001",
@@ -161,7 +161,7 @@ describe("chaves das IAs", () => {
   });
 
   it("testa a chave com uma chamada real e devolve o motivo da falha", async () => {
-    const net = useAiNetwork();
+    const net = simulateAiNetwork();
     const { owner } = await newOrg();
     for (const id of ["anthropic", "openai", "gemini", "muse"] as const) {
       await saveAiKey(owner, id, { key: KEYS[id] });
@@ -175,21 +175,21 @@ describe("chaves das IAs", () => {
   });
 
   it("demonstração e IA desligada não usam as chaves salvas", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     await saveAiKey(owner, "gemini", { key: KEYS.gemini });
-    useAiNetwork({ AI_PROVIDER: "demo" });
+    simulateAiNetwork({ AI_PROVIDER: "demo" });
     expect(await providerStatus(owner.organizationId)).toMatchObject({ provider: "demo", isDemo: true });
-    useAiNetwork({ AI_PROVIDER: "none" });
+    simulateAiNetwork({ AI_PROVIDER: "none" });
     expect(await providerStatus(owner.organizationId)).toMatchObject({ configured: false });
-    useAiNetwork({ AI_PROVIDER: "demo", NODE_ENV: "production" });
+    simulateAiNetwork({ AI_PROVIDER: "demo", NODE_ENV: "production" });
     expect(await getProvider(owner.organizationId, "custom")).toBeNull();
   });
 });
 
 describe("qual IA faz o quê", () => {
   it("salva, volta ao automático e recusa reserva igual, tarefa e modelo desconhecidos", async () => {
-    useAiNetwork();
+    simulateAiNetwork();
     const { owner } = await newOrg();
     await saveAiKey(owner, "anthropic", { key: KEYS.anthropic });
     await saveAiKey(owner, "gemini", { key: KEYS.gemini });

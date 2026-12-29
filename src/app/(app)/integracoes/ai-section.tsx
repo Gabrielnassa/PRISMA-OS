@@ -11,14 +11,13 @@ import {
   type AiKeyStatus,
   type AiTaskRoute,
 } from "@/server/services/ai-settings";
-import { AI_IDS, AI_INFO, aiModelLabel, type AiId } from "@/lib/ai-catalog";
+import { AI_IDS, AI_INFO, aiFullName, aiModelLabel, type AiId } from "@/lib/ai-catalog";
 import { Alert, Card, CardHeader, Dot, SectionTitle, Table, Td, Th, formatDateTime } from "@/components/ui";
 import { InlineAction } from "@/components/inline-action";
 import { AiKeyForm, AiRouteRow, AiTestForm } from "./ai-forms";
 import { removeAiKeyAction } from "./actions";
 
-const describe = (ref: ModelRef | undefined) =>
-  ref ? `${AI_INFO[ref.id].name}, ${aiModelLabel(ref.model)}` : "nenhuma conectada";
+const describe = (ref: ModelRef | undefined) => (ref ? aiFullName(ref.id, ref.model) : "nenhuma conectada");
 
 /** Integrações, seção de IA: as quatro chaves e qual IA faz cada tarefa. */
 export async function AiSection({ auth }: { auth: AuthContext }) {

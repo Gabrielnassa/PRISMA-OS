@@ -17,7 +17,7 @@ import {
   type CompareOption,
   type TallyRow,
 } from "@/server/services/ai-comparisons";
-import { AI_IDS, AI_INFO, aiModelLabel } from "@/lib/ai-catalog";
+import { AI_IDS, AI_INFO, aiFullName, aiModelLabel } from "@/lib/ai-catalog";
 import { OBJECTIVE_LABELS } from "@/lib/content/document";
 import {
   Alert,
@@ -223,10 +223,7 @@ function Candidate({ c, v }: { c: CandidateView; v: ComparisonView }) {
         <h3 className="text-base font-semibold text-fg">
           Resposta {c.label}
           {c.reveal ? (
-            <span className="font-normal text-muted">
-              {" "}
-              · {AI_INFO[c.reveal.id].name}, {aiModelLabel(c.reveal.model)}
-            </span>
+            <span className="font-normal text-muted"> · {aiFullName(c.reveal.id, c.reveal.model)}</span>
           ) : null}
         </h3>
         {v.chosen === c.label ? <Badge tone="success">Escolhida</Badge> : null}
@@ -296,9 +293,7 @@ function Tally({ rows }: { rows: TallyRow[] }) {
         {rows.map((r) => (
           <tr key={`${r.task}:${r.id}:${r.model}`}>
             <Td>{COMPARE_TASKS[r.task]}</Td>
-            <Td>
-              {AI_INFO[r.id].name}, {aiModelLabel(r.model)}
-            </Td>
+            <Td>{aiFullName(r.id, r.model)}</Td>
             <Td className="text-right font-mono text-sm">{r.wins}</Td>
             <Td className="text-right font-mono text-sm">{r.shown}</Td>
             <Td className="text-right font-mono text-sm">
