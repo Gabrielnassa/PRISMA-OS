@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseDecimal, decimalField } from "@/lib/decimal";
 import { formatPhone, maskEmail, maskPhone, normalizeEmail, normalizePhone } from "@/lib/leads/contact";
 import { csvCell, decodeCsv, parseCsv, parseDate, parseLeadsCsv, toCsv, MAX_IMPORT_ROWS } from "@/lib/leads/csv";
+import { formSnippet, visitSnippet } from "@/lib/leads/snippet";
 import { sourceFromUtm } from "@/lib/leads/sources";
 import { stageTimes } from "@/lib/leads/stages";
 import { buildUtmUrl, utmValue } from "@/lib/leads/utm";
@@ -223,5 +224,26 @@ describe("glossário", () => {
     expect(searchGlossary("AQUISICAO").map((t) => t.id)).toEqual(expect.arrayContaining(["cpa", "cac"]));
     expect(searchGlossary("zzz")).toEqual([]);
     expect(searchGlossary(" ")).toHaveLength(GLOSSARY.length);
+  });
+});
+
+describe("código para a página de destino", () => {
+  const input = {
+    leadUrl: "https://prisma.exemplo.com/api/publico/leads/abc",
+    visitUrl: "https://prisma.exemplo.com/api/publico/leads/abc/visita",
+    ctaText: `Quero "já" <b>`,
+    consentText: "</label><script>alert(1)</script>",
+  };
+  it("escapa os textos da agência e tem os campos que o recebimento lê", () => {
+    const html = formSnippet(input);
+    expect(html).toContain("Quero &quot;já&quot; &lt;b&gt;");
+    expect(html).not.toContain("<script>");
+    for (const name of ["nome", "email", "telefone", "empresa_site", "consentimento"])
+      expect(html).toContain(`name="${name}"`);
+  });
+  it("o script usa só o endereço de visita", () => {
+    const s = visitSnippet({ ...input, visitUrl: "https://x.com/</script>" });
+    expect(s.match(/<\/script>/g)).toHaveLength(1);
+    expect(visitSnippet(input)).toContain(input.visitUrl);
   });
 });

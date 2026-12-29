@@ -131,6 +131,24 @@ export const Icon = {
       <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
     </svg>
   ),
+  leads: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M3 4h18l-7 8.5V20l-4-2v-5.5z" />
+    </svg>
+  ),
+  results: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M3 3v18h18" />
+      <path d="M7 15l4-5 3 3 6-7" />
+    </svg>
+  ),
+  glossary: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M4 5a2 2 0 012-2h14v16H6a2 2 0 00-2 2z" />
+      <path d="M4 19V5M20 19v2H6" />
+      <path d="M9 8h6M9 12h4" />
+    </svg>
+  ),
   bell: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9" />

@@ -23,6 +23,8 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
       { href: "/conteudos", label: "Conteúdos", icon: "contents" },
       { href: "/aprovacoes", label: "Aprovações", icon: "approvals" },
       { href: "/publicacoes", label: "Publicações", icon: "send" },
+      { href: "/leads", label: "Leads", icon: "leads" },
+      { href: "/resultados", label: "Resultados", icon: "results" },
     ],
   },
   {
@@ -31,6 +33,7 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
       { href: "/midia", label: "Mídia", icon: "media" },
       { href: "/templates", label: "Layouts", icon: "templates" },
       { href: "/skills", label: "Skills", icon: "skills" },
+      { href: "/glossario", label: "Glossário", icon: "glossary" },
     ],
   },
   {
