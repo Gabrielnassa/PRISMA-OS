@@ -21,7 +21,7 @@ import {
 } from "../services/publications";
 import { WEBHOOK_JOB, handleWebhook } from "../services/webhooks";
 import { EMAIL_JOB, handleEmail } from "../services/email";
-import { runMaintenance } from "../services/maintenance";
+import { recordPulse, runDueTasks } from "./schedules";
 
 type Handler = (
   job: Job,
@@ -119,6 +119,39 @@ export async function recoverStale(lockTimeoutMs: number): Promise<void> {
   for (const e of errors) log("error", "job.recover_failed", e);
 }
 
+/** Recupera tarefas presas e executa as recorrentes que venceram. */
+async function housekeeping(lockTimeoutMs: number): Promise<void> {
+  await recordPulse();
+  await recoverStale(lockTimeoutMs);
+  for (const t of await runDueTasks())
+    log(t.ok ? "info" : "error", t.ok ? "schedule.done" : "schedule.failed", {
+      key: t.key,
+      ...(t.ok ? t.result : { error: t.error }),
+    });
+}
+
+/**
+ * Uma rodada: executa o que venceu e processa a fila até esvaziar (ou até
+ * `maxMs`; a tarefa em andamento termina, e o resto fica para a próxima).
+ */
+export async function runWorkerOnce(opts: { maxMs: number; lockTimeoutMs: number }): Promise<{ processed: number }> {
+  const id = workerId();
+  const limit = Date.now() + opts.maxMs;
+  let processed = 0;
+  let lastHousekeeping = Date.now();
+  await housekeeping(opts.lockTimeoutMs);
+  while (Date.now() < limit) {
+    if (Date.now() - lastHousekeeping > 60_000) {
+      lastHousekeeping = Date.now();
+      await housekeeping(opts.lockTimeoutMs);
+    }
+    if (!(await processNextJob(id, { heartbeatMs: Math.max(5_000, Math.floor(opts.lockTimeoutMs / 4)) }))) break;
+    processed++;
+  }
+  if (processed) log("info", "worker.run_done", { processed });
+  return { processed };
+}
+
 export async function runWorkerLoop(opts: {
   pollMs: number;
   lockTimeoutMs: number;
@@ -126,18 +159,12 @@ export async function runWorkerLoop(opts: {
 }): Promise<void> {
   const id = workerId();
   log("info", "worker.started", { workerId: id });
-  let lastRecovery = 0;
-  let lastMaintenance = 0;
+  let lastHousekeeping = 0;
   while (!opts.signal.aborted) {
     try {
-      if (Date.now() - lastRecovery > 30_000) {
-        await recoverStale(opts.lockTimeoutMs);
-        lastRecovery = Date.now();
-      }
-      if (Date.now() - lastMaintenance > 3_600_000) {
-        lastMaintenance = Date.now();
-        const cleaned = await runMaintenance().catch((err: unknown) => ({ error: (err as Error).message }));
-        log("info", "worker.maintenance", cleaned);
+      if (Date.now() - lastHousekeeping > 30_000) {
+        lastHousekeeping = Date.now();
+        await housekeeping(opts.lockTimeoutMs);
       }
       const processed = await processNextJob(id, { heartbeatMs: Math.max(5_000, Math.floor(opts.lockTimeoutMs / 4)) });
       if (!processed) await new Promise((r) => setTimeout(r, opts.pollMs));

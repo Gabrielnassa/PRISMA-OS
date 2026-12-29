@@ -26,6 +26,8 @@ export async function createOrganizationWithOwner(input: {
   ownerName: string;
   ownerEmail: string;
   password: string;
+  /** Recusa se já existir uma agência (primeiro acesso pela tela). */
+  onlyFirst?: boolean;
 }): Promise<{ organizationId: string; userId: string }> {
   const email = input.ownerEmail.trim().toLowerCase();
   const pwError = validatePasswordStrength(input.password);
@@ -34,6 +36,11 @@ export async function createOrganizationWithOwner(input: {
   const passwordHash = await hashPassword(input.password);
 
   return withTx(systemCtx("setup.create_organization"), async (tx) => {
+    if (input.onlyFirst) {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext('setup.first_organization'))");
+      if (await maybeOne(tx, "SELECT 1 FROM organizations LIMIT 1"))
+        throw new ConflictError("O primeiro acesso já foi feito. Use o login.");
+    }
     const existing = await maybeOne<{ id: string }>(tx, "SELECT id FROM users WHERE email = $1", [email]);
     if (existing) throw new ConflictError("Já existe um usuário com este e-mail.");
     let slug = slugify(input.organizationName);

@@ -14,7 +14,19 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(72),
-  STORAGE_DRIVER: z.enum(["local"]).default("local"),
+  // Certificado do banco gerenciado (PEM ou base64). Veja db/connection.ts.
+  DATABASE_CA_CERT: z.string().optional(),
+  // Conexões por processo. Bancos gerenciados pequenos aceitam poucas (Supabase: use 5).
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  STORAGE_DRIVER: z.enum(["local", "supabase"]).default("local"),
+  SUPABASE_URL: z.string().url().optional(),
+  // Chave secreta do projeto (sb_secret_... ou service_role): só no servidor.
+  SUPABASE_SECRET_KEY: z.string().trim().min(20).optional(),
+  SUPABASE_BUCKET: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9_-]{1,62}$/)
+    .default("prisma"),
   STORAGE_LOCAL_DIR: z.string().default("./storage"),
   MAX_UPLOAD_MB: z.coerce.number().min(1).max(200).default(15),
   AI_PROVIDER: z.enum(["anthropic", "openai", "demo", "none"]).optional(),
@@ -29,6 +41,12 @@ const EnvSchema = z.object({
   OPENAI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(600_000).default(180_000),
   GENERATION_RATE_PER_MINUTE: z.coerce.number().int().min(1).max(600).default(10),
+  // "processo": um worker sempre ligado (npm run worker). "agendado": o site processa a fila
+  // quando chega trabalho e quando a hospedagem chama /api/tarefas (Hostinger sem VPS).
+  WORKER_MODE: z.enum(["processo", "agendado"]).default("processo"),
+  TASKS_SECRET: z.string().trim().min(32).optional(),
+  // Código de uso único da tela de primeiro acesso (só vale enquanto não existe nenhuma agência).
+  SETUP_CODE: z.string().trim().min(12).optional(),
   WORKER_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1_000),
   JOB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(600_000),
   // Instagram (API oficial da Meta, "Business Discovery"): consulta perfis comerciais pelo @.

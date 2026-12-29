@@ -18,7 +18,7 @@ try {
     const exists = await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
     if (!exists.rowCount) await client.query(`CREATE ROLE ${role} LOGIN ${extra} PASSWORD '${password}'`);
   }
-  for (const db of ["prisma_os", "prisma_os_test", "prisma_os_e2e"]) {
+  for (const db of ["prisma_os", "prisma_os_test", "prisma_os_copy", "prisma_os_e2e"]) {
     const exists = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [db]);
     if (!exists.rowCount) await client.query(`CREATE DATABASE ${db} OWNER prisma_owner`);
   }

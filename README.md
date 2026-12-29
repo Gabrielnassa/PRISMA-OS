@@ -45,6 +45,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações), em PDF ou por link para o cliente | Cliente → Relatório do mês |
 | Responsável e prazo por peça (prazo vem da data da pauta), "Minhas tarefas" e próximos 7 dias nas redes | Peça, Início |
 | Avisos dentro do sistema (sino), busca rápida (Ctrl+K), histórico da agência e prévia do feed do Instagram | Menu, Histórico, Cliente → Redes |
+| Hospedagem na Hostinger sem VPS, com banco e arquivos no Supabase (`npm run hospedar` prepara tudo e copia os dados) | [docs/HOSTINGER.md](docs/HOSTINGER.md) |
 | Instalação num servidor (Hostinger) com HTTPS automático, backup diário e atualização em um comando | [servidor/LEIA-ME.md](servidor/LEIA-ME.md) |
 
 ## Rodar pelo GitHub (Codespaces)

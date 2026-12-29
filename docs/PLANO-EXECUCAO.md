@@ -11,7 +11,7 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 3 | Várias IAs: Claude, ChatGPT, Gemini e Muse, escolha por tarefa, reserva, Comparar, custos | 0009 | em andamento |
 | 4 | Campanhas da Meta: leitura diária, metas por cliente, veredito, causa e recomendação; CPA, CPC, CPM, CPL, CTR, ROAS | 0010 | em andamento |
 | 5 | Funil e resultados: leads (CRM), MQL, SQL, página de destino, CAC, LTV, MRR, ARR, churn, NPS, ROI, glossário | 0011 | em andamento |
-| 6 | Equipe de agentes (coordenador e especialistas) e MCP do PRISMA | 0012 | a fazer |
+| 6 | Consultor (agente que avalia o que está na tela, diz o que está bom, ruim e como melhorar, e conversa), equipe de especialistas que ele coordena e MCP do PRISMA | 0012 | a fazer |
 | 7 | Rotina: Início com "Precisa de você", alertas, resumo da semana, anúncios e funil no relatório | 0013 | a fazer |
 | 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | a fazer |
 | 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0014 | a fazer |

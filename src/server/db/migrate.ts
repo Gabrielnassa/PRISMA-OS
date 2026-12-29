@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { pgConfig } from "./connection";
 
 export interface MigrationResult {
   applied: string[];
@@ -24,7 +25,7 @@ export async function migrate(opts: {
   log?: (msg: string) => void;
 }): Promise<MigrationResult> {
   const log = opts.log ?? (() => undefined);
-  const client = new pg.Client({ connectionString: opts.migrationUrl, application_name: "prisma-os-migrate" });
+  const client = new pg.Client({ ...pgConfig(opts.migrationUrl), application_name: "prisma-os-migrate" });
   await client.connect();
   const result: MigrationResult = { applied: [], skipped: [], appRoleGranted: null, warnings: [] };
   try {
@@ -74,7 +75,8 @@ export async function migrate(opts: {
     }
 
     if (opts.appUrl) {
-      const appUser = decodeURIComponent(new URL(opts.appUrl).username);
+      // No pooler do Supabase o usuário vem como "papel.projeto"; o papel no banco é só a primeira parte.
+      const appUser = decodeURIComponent(new URL(opts.appUrl).username).replace(/\.[a-z0-9]{20}$/, "");
       const ownerUser = (await client.query<{ u: string }>("SELECT current_user AS u")).rows[0]?.u;
       if (!appUser) {
         result.warnings.push("DATABASE_URL não informa usuário; não foi possível conceder o papel prisma_app.");

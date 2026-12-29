@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/server/auth/next";
+import { setupAvailable } from "@/server/services/setup";
 import { AuthShell } from "../auth-shell";
 import { LoginForm } from "./login-form";
 
@@ -8,6 +9,7 @@ export const metadata: Metadata = { title: "Entrar" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   if (await getAuth()) redirect("/");
+  if (await setupAvailable()) redirect("/primeiro-acesso");
   const { next } = await searchParams;
   return (
     <AuthShell>

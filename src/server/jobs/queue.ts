@@ -1,5 +1,6 @@
 import os from "node:os";
 import { many, maybeOne, one, systemCtx, withTx, type Queryable } from "../db";
+import { kickWorker } from "./kick";
 
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 
@@ -52,7 +53,10 @@ export async function enqueueJob(tx: Queryable, input: EnqueueInput): Promise<{ 
       input.runAfter?.toISOString() ?? null,
     ],
   );
-  if (inserted) return { job: inserted, created: true };
+  if (inserted) {
+    if (!input.runAfter || input.runAfter.getTime() <= Date.now()) kickWorker();
+    return { job: inserted, created: true };
+  }
   const existing = await one<Job>(tx, "SELECT * FROM jobs WHERE organization_id = $1 AND idempotency_key = $2", [
     input.organizationId,
     input.idempotencyKey,
