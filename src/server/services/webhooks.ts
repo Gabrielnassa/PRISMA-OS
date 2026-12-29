@@ -23,6 +23,9 @@ export const WEBHOOK_EVENTS = [
   "publication.published",
   "publication.failed",
   "editorial.approved",
+  // Leads são dados pessoais: estes avisos levam só ids (docs/FUNIL.md).
+  "lead.created",
+  "lead.stage_changed",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 export const WEBHOOK_EVENT_LABELS: Record<WebhookEvent, string> = {
@@ -31,6 +34,8 @@ export const WEBHOOK_EVENT_LABELS: Record<WebhookEvent, string> = {
   "publication.published": "Post publicado",
   "publication.failed": "Publicação com falha",
   "editorial.approved": "Linha editorial aprovada",
+  "lead.created": "Lead recebido ou registrado",
+  "lead.stage_changed": "Lead mudou de etapa",
 };
 
 const secretContext = (orgId: string) => `webhook:${orgId}`;

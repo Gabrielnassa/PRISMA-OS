@@ -33,6 +33,14 @@ export function DeleteClientCard({ clientId, summary }: { clientId: string; summ
             {summary.skills ? (
               <li>{plural(summary.skills, "skill exclusiva", "skills exclusivas")} deste cliente</li>
             ) : null}
+            {summary.leads ? <li>{plural(summary.leads, "lead", "leads")}, com contato e histórico</li> : null}
+            {summary.landingPages ? (
+              <li>{plural(summary.landingPages, "página de destino", "páginas de destino")} e as visitas</li>
+            ) : null}
+            {summary.resultMonths ? <li>resultados de {plural(summary.resultMonths, "mês", "meses")}</li> : null}
+            {summary.npsResponses ? (
+              <li>{plural(summary.npsResponses, "resposta", "respostas")} de NPS, com comentários</li>
+            ) : null}
             <li>perfil da marca e limite de custos</li>
           </ul>
           <p className="mt-2 text-muted">Para só tirar o cliente das listas, prefira arquivar em Dados do cliente.</p>

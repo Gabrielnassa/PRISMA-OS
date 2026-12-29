@@ -79,6 +79,22 @@ export const AUDIT_LABELS: Record<string, string> = {
   "ai.run_failed": "Execução de IA falhou",
   "ai.comparison_created": "IAs comparadas",
   "ai.comparison_voted": "Voto na comparação de IAs",
+  "lead.created": "Lead registrado",
+  "lead.updated": "Dados do lead alterados",
+  "lead.stage_changed": "Etapa do lead alterada",
+  "lead.imported": "Leads importados",
+  "lead.exported": "Leads exportados",
+  "lead.anonymized": "Lead anonimizado",
+  "lead.deleted": "Lead excluído",
+  "lead.retention": "Leads antigos anonimizados",
+  "landing_page.created": "Página de destino cadastrada",
+  "landing_page.updated": "Página de destino alterada",
+  "landing_page.token_rotated": "Endereço de recebimento trocado",
+  "landing_page.deleted": "Página de destino excluída",
+  "results.updated": "Números do mês alterados",
+  "nps.survey_created": "Pesquisa de NPS criada",
+  "nps.survey_closed": "Pesquisa de NPS encerrada",
+  "nps.response_deleted": "Resposta de NPS excluída",
 };
 
 export const AUDIT_GROUPS: Record<string, string> = {
@@ -90,5 +106,6 @@ export const AUDIT_GROUPS: Record<string, string> = {
   client: "Clientes",
   auth: "Entradas no sistema",
   user: "Equipe e senhas",
+  lead: "Leads",
   integration: "Integrações",
 };

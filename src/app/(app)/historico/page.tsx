@@ -28,6 +28,8 @@ function target(e: HistoryEntry): string | null {
   if (e.entityType === "approval" && typeof e.metadata.contentId === "string")
     return `/conteudos/${e.metadata.contentId}`;
   if (e.entityType === "client" && !e.action.endsWith(".deleted")) return `/clientes/${id}`;
+  if (e.entityType === "lead" && e.action !== "lead.deleted") return `/leads/${id}`;
+  if (e.entityType === "landing_page" && e.action !== "landing_page.deleted") return `/leads/paginas/${id}`;
   return null;
 }
 

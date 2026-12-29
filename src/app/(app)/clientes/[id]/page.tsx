@@ -47,6 +47,7 @@ import { deleteContentsAction } from "../../conteudos/actions";
 import { DeleteClientCard } from "./delete-client";
 import { ApproveForm, EditorialItems, PackageForm, ProposeForm } from "./editorial-panel";
 import { DrivePanel } from "./drive-panel";
+import { ResultsTab } from "./results-panel";
 import { BrandForm } from "./brand-form";
 import { AddMemoryForm } from "./memory-panel";
 import { BudgetForm, ClientSettingsForm } from "./settings-forms";
@@ -77,6 +78,7 @@ const TABS = [
   ["redes", "Redes"],
   ["trafego", "Tráfego"],
   ["conteudos", "Conteúdos"],
+  ["resultados", "Resultados"],
 ] as const;
 
 export default async function ClientPage({
@@ -84,11 +86,20 @@ export default async function ClientPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ aba?: string; novo?: string; mes?: string; ok?: string; erro?: string; escolher?: string }>;
+  searchParams: Promise<{
+    aba?: string;
+    novo?: string;
+    mes?: string;
+    meses?: string;
+    metrica?: string;
+    ok?: string;
+    erro?: string;
+    escolher?: string;
+  }>;
 }) {
   const auth = await requireAuth();
   const { id } = await params;
-  const { aba, novo, mes, ok, erro, escolher } = await searchParams;
+  const { aba, novo, mes, meses, metrica, ok, erro, escolher } = await searchParams;
   const tab = TABS.some(([t]) => t === aba) ? aba! : "visao";
   const client = await getClient(auth, id).catch((err) => {
     if (err instanceof NotFoundError) notFound();
@@ -148,6 +159,14 @@ export default async function ClientPage({
       ) : null}
       {tab === "editorial" ? (
         <EditorialTab auth={auth} clientId={client.id} month={mes} archived={client.status === "archived"} />
+      ) : null}
+      {tab === "resultados" ? (
+        <ResultsTab
+          auth={auth}
+          clientId={client.id}
+          archived={client.status === "archived"}
+          search={{ mes, meses, metrica }}
+        />
       ) : null}
     </>
   );

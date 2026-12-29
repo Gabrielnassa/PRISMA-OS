@@ -50,6 +50,13 @@ const MATRIX = {
   "approval.share": ["owner", "admin", "editor", "reviewer"],
   "skills.manage": ["owner", "admin"],
   "skills.run": ["owner", "admin", "editor"],
+  "leads.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  // E-mail, telefone e observações sem máscara.
+  "leads.contact": ["owner", "admin", "editor", "reviewer"],
+  "leads.manage": ["owner", "admin", "editor"],
+  "leads.delete": ["owner", "admin"],
+  "results.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "results.manage": ["owner", "admin", "editor"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof MATRIX;

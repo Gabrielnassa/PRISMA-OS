@@ -94,6 +94,8 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 ## LGPD
 
 - Dados pessoais armazenados: nome e e-mail de usuários, IP e user-agent de sessões e tentativas de login (o e-mail das tentativas é guardado como hash), contatos/responsáveis informados no perfil do cliente.
+- Leads dos clientes (nome, e-mail, telefone, observações e autorização de contato): só na tabela `leads`, com isolamento por cliente; mascarados para o papel de leitura; fora de logs, auditoria e webhooks. Anonimização, exclusão e retenção em [FUNIL.md](FUNIL.md#privacidade-lgpd).
+- Endereços públicos novos (`/api/publico/leads/<token>`, `/nps/<token>`): só o hash do token fica no banco, com limite de uso por endereço, corpo limitado e CORS restrito à origem da página.
 - Finalidade: autenticação, auditoria e operação dos serviços contratados pela agência.
 - Exclusão: memórias, arquivos, peças e o cliente inteiro são excluíveis pela interface (cliente e peças: proprietário e administrador). Excluir o cliente apaga perfil, memória, arquivos (também do armazenamento), peças, tarefas e skills exclusivas. Ficam os custos de IA, sem o texto gerado, e a auditoria somente inserção; a remoção da auditoria de um cliente excluído é um procedimento administrativo ([OPERATIONS.md](OPERATIONS.md)).
 - Recomenda-se definir a política de retenção de `login_attempts`, `sessions` e `audit_logs` com o encarregado (DPO) da agência.

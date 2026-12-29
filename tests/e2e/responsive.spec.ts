@@ -18,6 +18,14 @@ test("interface utilizável no celular, sem rolagem horizontal", async ({ page }
     "/comparar",
     "/custos",
     "/integracoes",
+    "/leads",
+    "/leads/novo",
+    "/leads/importar",
+    "/leads/paginas",
+    "/leads/paginas/nova",
+    "/resultados",
+    "/resultados/nps",
+    "/glossario",
   ]) {
     await page.goto(path);
     await expect(page.locator("main")).toBeVisible();
