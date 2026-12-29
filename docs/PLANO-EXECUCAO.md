@@ -9,12 +9,14 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | --- | --- | --- | --- |
 | 2 | Hostinger sem VPS: tarefa agendada, arquivos no Supabase, agenda recorrente, publicação pelo GitHub | 0008 | em andamento |
 | 3 | Várias IAs: Claude, ChatGPT, Gemini e Muse, escolha por tarefa, reserva, Comparar, custos | 0009 | em andamento |
-| 4 | Campanhas da Meta: leitura diária, metas por cliente, veredito, causa e recomendação | 0010 | em andamento |
-| 5 | Equipe de agentes (coordenador e especialistas) e MCP do PRISMA | 0011 | a fazer |
-| 6 | Rotina: Início com "Precisa de você", alertas, resumo da semana, anúncios no relatório | 0012 | a fazer |
-| 7 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0013 | a fazer |
-| 8 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0014 | a fazer |
-| 9 | Google Ads, TikTok Ads e telas restantes do briefing | 0015 | a fazer |
+| 4 | Campanhas da Meta: leitura diária, metas por cliente, veredito, causa e recomendação; CPA, CPC, CPM, CPL, CTR, ROAS | 0010 | em andamento |
+| 5 | Funil e resultados: leads (CRM), MQL, SQL, página de destino, CAC, LTV, MRR, ARR, churn, NPS, ROI, glossário | 0011 | em andamento |
+| 6 | Equipe de agentes (coordenador e especialistas) e MCP do PRISMA | 0012 | a fazer |
+| 7 | Rotina: Início com "Precisa de você", alertas, resumo da semana, anúncios e funil no relatório | 0013 | a fazer |
+| 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | a fazer |
+| 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0014 | a fazer |
+| 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0015 | a fazer |
+| 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0016 | a fazer |
 
 A etapa 1 (merge do PR, repositório privado, Claude ligado ao MCP da Meta) depende do dono.
 
