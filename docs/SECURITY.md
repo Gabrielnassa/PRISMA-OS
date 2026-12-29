@@ -85,7 +85,7 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 ## Segredos
 
 - Somente variáveis de ambiente (`.env` fora do Git; `.env.example` sem valores reais).
-- A chave da IA (Anthropic ou OpenAI) nunca chega ao navegador; a interface mostra apenas se há provedor configurado. Na OpenAI, as chamadas usam `store: false`: as respostas não ficam guardadas na conta.
+- As chaves das IAs nunca chegam ao navegador: a interface mostra se há conexão e, para a administração, o final da chave. As salvas em Integrações ficam em `ai_keys`, seladas com `APP_SECRET_KEY` e amarradas à organização e à IA (copiada para outra linha, não abre); a RLS só as mostra à administração. Os endereços das APIs são fixos no código. ChatGPT, Gemini e Muse recebem `store: false`.
 - A chave da conta de serviço do Google (`GOOGLE_SERVICE_ACCOUNT_JSON`) fica só no servidor; o acesso ao Drive é somente leitura e limitado às pastas compartilhadas com a conta de serviço.
 - O token da Meta (`META_ACCESS_TOKEN`) também fica só no servidor e vai no cabeçalho `Authorization`, nunca na URL (que pode parar em logs).
 - Erros inesperados são registrados no servidor e o usuário recebe mensagem genérica.
@@ -96,7 +96,7 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 - Finalidade: autenticação, auditoria e operação dos serviços contratados pela agência.
 - Exclusão: memórias, arquivos, peças e o cliente inteiro são excluíveis pela interface (cliente e peças: proprietário e administrador). Excluir o cliente apaga perfil, memória, arquivos (também do armazenamento), peças, tarefas e skills exclusivas. Ficam os custos de IA, sem o texto gerado, e a auditoria somente inserção; a remoção da auditoria de um cliente excluído é um procedimento administrativo ([OPERATIONS.md](OPERATIONS.md)).
 - Recomenda-se definir a política de retenção de `login_attempts`, `sessions` e `audit_logs` com o encarregado (DPO) da agência.
-- Provedor de IA: o contexto do cliente é enviado à API da Anthropic para gerar conteúdo. Verifique os termos de retenção de dados da conta antes de usar dados sensíveis.
+- Provedor de IA: o contexto do cliente é enviado à API da IA escolhida para a tarefa e, se ela cair, à reserva. No plano gratuito do Gemini, o Google usa e pode ler esse conteúdo: use chave com cobrança ativada. Verifique os termos de retenção de dados da conta antes de usar dados sensíveis.
 
 ## Dependências
 

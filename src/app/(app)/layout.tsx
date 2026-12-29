@@ -7,7 +7,7 @@ import { unreadCount } from "@/server/services/inbox";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAuth();
-  const provider = providerStatus();
+  const provider = await providerStatus(auth.organizationId);
   const info: ShellInfo = {
     organizationName: auth.organizationName,
     userName: auth.userName,
@@ -18,7 +18,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ai: provider.configured
       ? provider.isDemo
         ? { state: "demo", label: "IA em demonstração", detail: provider.detail }
-        : { state: "ready", label: `IA conectada · ${provider.model}`, detail: provider.detail }
+        : {
+            state: "ready",
+            label: provider.connected > 1 ? `${provider.connected} IAs conectadas` : `IA conectada · ${provider.model}`,
+            detail: provider.detail,
+          }
       : { state: "off", label: "IA não conectada", detail: provider.detail },
   };
   return (

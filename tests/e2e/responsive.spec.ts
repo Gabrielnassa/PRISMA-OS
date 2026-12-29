@@ -14,6 +14,7 @@ test("interface utilizável no celular, sem rolagem horizontal", async ({ page }
     "/templates",
     "/skills",
     "/skills/nova",
+    "/comparar",
     "/custos",
     "/integracoes",
   ]) {

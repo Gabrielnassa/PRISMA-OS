@@ -192,7 +192,15 @@ describe("provedor OpenAI (API simulada)", () => {
 });
 
 describe("escolha do provedor", () => {
-  const keys = ["AI_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_MODEL", "DATABASE_URL"] as const;
+  const keys = [
+    "AI_PROVIDER",
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "OPENAI_MODEL",
+    "GEMINI_API_KEY",
+    "MUSE_API_KEY",
+    "DATABASE_URL",
+  ] as const;
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   const set = (vars: Partial<Record<(typeof keys)[number], string>>) => {
     for (const k of keys) delete process.env[k];
@@ -209,26 +217,32 @@ describe("escolha do provedor", () => {
     resetEnvCache();
   });
 
-  it("só com a chave da OpenAI, usa a OpenAI com o modelo padrão", () => {
+  // Sem organização: só a configuração do servidor, sem consultar o banco.
+  const chosen = () => getProvider(null, "copywriter.social");
+
+  it("só com a chave da OpenAI, usa a OpenAI com o modelo padrão", async () => {
     set({ OPENAI_API_KEY: "sk-proj-x" });
-    expect(getProvider()?.id).toBe("openai");
-    expect(providerStatus()).toMatchObject({ configured: true, provider: "openai", model: "gpt-6.1-sol" });
+    expect((await chosen())?.id).toBe("openai");
+    expect(await providerStatus(null)).toMatchObject({ configured: true, provider: "openai", model: "gpt-6.1-sol" });
   });
 
-  it("com as duas chaves, AI_PROVIDER decide (sem ele, Claude)", () => {
+  it("com as duas chaves, AI_PROVIDER decide (sem ele, Claude)", async () => {
     set({ OPENAI_API_KEY: "sk-proj-x", ANTHROPIC_API_KEY: "sk-ant-x" });
-    expect(getProvider()?.id).toBe("anthropic");
+    expect((await chosen())?.id).toBe("anthropic");
     set({
       OPENAI_API_KEY: "sk-proj-x",
       ANTHROPIC_API_KEY: "sk-ant-x",
       AI_PROVIDER: "openai",
       OPENAI_MODEL: "gpt-6-astra",
     });
-    expect(getProvider()?.model).toBe("gpt-6-astra");
+    expect((await chosen())?.model).toBe("gpt-6-astra");
   });
 
-  it("AI_PROVIDER=openai sem chave explica o que falta", () => {
+  it("AI_PROVIDER=openai sem chave explica o que falta", async () => {
     set({ AI_PROVIDER: "openai" });
-    expect(providerStatus()).toMatchObject({ configured: false, detail: expect.stringMatching(/OPENAI_API_KEY/) });
+    expect(await providerStatus(null)).toMatchObject({
+      configured: false,
+      detail: expect.stringMatching(/OPENAI_API_KEY/),
+    });
   });
 });

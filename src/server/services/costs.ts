@@ -103,6 +103,17 @@ export interface CostSummary {
     alertPct: number | null;
     hardStop: boolean | null;
   }>;
+  /** Consumo por IA (provedor). */
+  byAi: Array<{
+    provider: string;
+    runs: number;
+    failed: number;
+    inputTokens: number;
+    outputTokens: number;
+    costUsd: number;
+    /** Estimativa das execuções sem tarifa cadastrada. */
+    estimatedUsd: number;
+  }>;
   bySkill: Array<{ skillId: string; skillName: string; runs: number; costUsd: number; avgDurationMs: number | null }>;
   recent: Array<{
     id: string;
@@ -110,7 +121,10 @@ export interface CostSummary {
     clientName: string | null;
     skillId: string;
     skillName: string;
+    provider: string;
     model: string;
+    /** Atendida pela reserva, depois que a IA principal falhou. */
+    isFallback: boolean;
     status: string;
     isDemo: boolean;
     inputTokens: number;
@@ -201,13 +215,33 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
        GROUP BY r.skill_id, cs.name ORDER BY runs DESC`,
       [org],
     );
+    const byAi = await many<{
+      provider: string;
+      runs: number;
+      failed: number;
+      input: string;
+      output: string;
+      cost: string;
+      estimated: string;
+    }>(
+      tx,
+      `SELECT provider, count(*)::int AS runs, count(*) FILTER (WHERE status IN ('failed', 'refused'))::int AS failed,
+              sum(input_tokens + cache_read_tokens + cache_write_tokens)::text AS input, sum(output_tokens)::text AS output,
+              coalesce(sum(cost_usd), 0)::text AS cost,
+              coalesce(sum(estimated_cost_usd) FILTER (WHERE cost_usd IS NULL), 0)::text AS estimated
+       FROM ai_runs WHERE organization_id = $1 AND created_at >= date_trunc('month', now())
+       GROUP BY provider ORDER BY sum(coalesce(cost_usd, estimated_cost_usd)) DESC NULLS LAST, provider`,
+      [org],
+    );
     const recent = await many<{
       id: string;
       created_at: Date;
       client_name: string | null;
       skill_id: string;
       custom_name: string | null;
+      provider: string;
       model: string;
+      is_fallback: boolean;
       status: string;
       is_demo: boolean;
       input_tokens: number;
@@ -218,7 +252,7 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
       error_message: string | null;
     }>(
       tx,
-      `SELECT r.id, r.created_at, coalesce(c.name, (r.input_summary->>'deletedClient') || ' (excluído)') AS client_name, r.skill_id, cs.name AS custom_name, r.model, r.status, r.is_demo, r.input_tokens, r.output_tokens,
+      `SELECT r.id, r.created_at, coalesce(c.name, (r.input_summary->>'deletedClient') || ' (excluído)') AS client_name, r.skill_id, cs.name AS custom_name, r.provider, r.model, r.fallback_of IS NOT NULL AS is_fallback, r.status, r.is_demo, r.input_tokens, r.output_tokens,
               r.cost_usd::text, r.estimated_cost_usd::text, r.duration_ms, r.error_message
        FROM ai_runs r LEFT JOIN clients c ON c.id = r.client_id
        LEFT JOIN custom_skills cs ON 'custom:' || cs.id::text = r.skill_id
@@ -253,6 +287,15 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
         alertPct: r.alert,
         hardStop: r.hard_stop,
       })),
+      byAi: byAi.map((r) => ({
+        provider: r.provider,
+        runs: r.runs,
+        failed: r.failed,
+        inputTokens: Number(r.input),
+        outputTokens: Number(r.output),
+        costUsd: Number(r.cost),
+        estimatedUsd: Number(r.estimated),
+      })),
       bySkill: bySkill.map((r) => ({
         skillId: r.skill_id,
         skillName: skillLabel(r.skill_id, r.custom_name),
@@ -266,7 +309,9 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
         clientName: r.client_name,
         skillId: r.skill_id,
         skillName: skillLabel(r.skill_id, r.custom_name),
+        provider: r.provider,
         model: r.model,
+        isFallback: r.is_fallback,
         status: r.status,
         isDemo: r.is_demo,
         inputTokens: r.input_tokens,

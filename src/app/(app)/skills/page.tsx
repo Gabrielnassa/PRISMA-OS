@@ -22,7 +22,16 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
       <PageHeader
         title="Skills"
         description="Instruções que a IA segue em tarefas recorrentes da agência. O contexto de cada cliente entra automaticamente."
-        actions={canManage ? <LinkButton href="/skills/nova">Nova skill</LinkButton> : null}
+        actions={
+          <>
+            {can(auth.role, "skills.run") ? (
+              <LinkButton href="/comparar" variant="secondary">
+                Comparar IAs
+              </LinkButton>
+            ) : null}
+            {canManage ? <LinkButton href="/skills/nova">Nova skill</LinkButton> : null}
+          </>
+        }
       />
 
       <section className="mb-12">

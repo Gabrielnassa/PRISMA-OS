@@ -1,6 +1,5 @@
 /**
- * Tarifas padrão inseridas ao criar uma organização. Valores documentados pela
- * Anthropic (tabela de modelos atualizada em 2026-10-06). O administrador pode
+ * Tarifas padrão inseridas ao criar uma organização, com a fonte de cada uma. O administrador pode
  * cadastrar novas tarifas em Custos e consumo; a vigente é a mais recente.
  */
 export const DEFAULT_PRICES: Array<{
@@ -11,6 +10,8 @@ export const DEFAULT_PRICES: Array<{
   cacheReadUsdPerMtok: string | null;
   cacheWriteUsdPerMtok: string | null;
   source: string;
+  /** Início da vigência (ISO). Sem valor: a partir da criação da organização. */
+  effectiveFrom?: string;
 }> = [
   {
     provider: "anthropic",
@@ -52,5 +53,57 @@ export const DEFAULT_PRICES: Array<{
     cacheReadUsdPerMtok: cacheRead,
     cacheWriteUsdPerMtok: null,
     source: `Tarifa de ${model} publicada por agregadores em out/2026 (US$${input} entrada / US$${output} saída por milhão de tokens${cacheRead ? `; US$${cacheRead} entrada em cache` : ""}). Conferir em https://openai.com/api/pricing e ajustar aqui se diferir.`,
+  })),
+  // Páginas oficiais lidas em 29/12/2026 (iguais às da migration 0009).
+  // O Sonnet 5.5 e o Sonnet 5 atendem recusas do Sonnet 5.6 pelo fallback do servidor.
+  ...(
+    [
+      ["claude-opus-5-6", "4.00", "20.00", "0.20", "5.00", ""],
+      ["claude-sonnet-5-6", "2.00", "10.00", "0.10", "2.50", ""],
+      ["claude-sonnet-5-5", "2.00", "10.00", "0.10", "2.50", " (reserva do Sonnet 5.6 em recusas)"],
+      ["claude-sonnet-5", "2.00", "10.00", "0.20", "2.50", " (reserva do Sonnet 5.6 em recusas)"],
+      [
+        "claude-haiku-5-5",
+        "0.10",
+        "0.50",
+        "0.01",
+        "0.125",
+        ", para pedidos de até 100 mil tokens (acima disso custa 5 vezes mais)",
+      ],
+    ] as const
+  ).map(([model, input, output, cacheRead, cacheWrite, note]) => ({
+    provider: "anthropic",
+    model,
+    inputUsdPerMtok: input,
+    outputUsdPerMtok: output,
+    cacheReadUsdPerMtok: cacheRead,
+    cacheWriteUsdPerMtok: cacheWrite,
+    source: `Página oficial da Anthropic, lida em 29/12/2026${note}: https://platform.claude.com/docs/en/about-claude/pricing`,
+  })),
+  {
+    provider: "muse",
+    model: "muse-spark-1.3",
+    inputUsdPerMtok: "1.25",
+    outputUsdPerMtok: "4.25",
+    cacheReadUsdPerMtok: "0.15",
+    cacheWriteUsdPerMtok: null,
+    source: "Página oficial da Meta, lida em 29/12/2026: https://dev.meta.ai/docs/pricing-rate-limits",
+  },
+  // A vigência da primeira é fixa (e não "agora"): numa organização criada em
+  // 2027, a tarifa de 2026 não pode passar por mais recente que a de 2027.
+  ...(
+    [
+      ["0.75", "3.75", "0.075", "2026-01-01T00:00:00Z", "preço até 31/12/2026"],
+      ["1.50", "7.50", "0.15", "2027-01-01T00:00:00Z", "preço a partir de 01/01/2027"],
+    ] as const
+  ).map(([input, output, cacheRead, effectiveFrom, note]) => ({
+    provider: "gemini",
+    model: "gemini-3.8-flash",
+    inputUsdPerMtok: input,
+    outputUsdPerMtok: output,
+    cacheReadUsdPerMtok: cacheRead,
+    cacheWriteUsdPerMtok: null,
+    source: `Página oficial do Google, lida em 29/12/2026, ${note}: https://aistudio.google.com/docs/pricing`,
+    effectiveFrom,
   })),
 ];

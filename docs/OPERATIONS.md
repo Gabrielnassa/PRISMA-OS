@@ -27,16 +27,18 @@ Veja `.env.example`. As essenciais:
 | `DATABASE_URL` | sim | Usuário de **login da aplicação** (não dono das tabelas) |
 | `MIGRATION_DATABASE_URL` | para migrations | Usuário proprietário do schema |
 | `APP_URL` | recomendada | URL pública (verificação de origem das rotas de API) |
-| `ANTHROPIC_API_KEY` | para IA | Chave da API Anthropic; sem ela a geração por IA fica indisponível (criação manual continua funcionando) |
+| `ANTHROPIC_API_KEY` | para IA | Chave da API Anthropic; as chaves de IA também podem ser salvas em Integrações. Sem nenhuma, a criação manual continua funcionando |
 | `ANTHROPIC_MODEL` | não | Padrão `claude-opus-5-5` |
 | `ANTHROPIC_EFFORT` | não | Vazio = esforço de cada skill (ideias `low`; textos e revisão `medium`). `low`…`max` força o mesmo esforço para todas |
 | `ANTHROPIC_FALLBACKS` | não | `default` (fallback do servidor em recusas por política) ou `off` |
 | `OPENAI_API_KEY` | para IA (alternativa) | Chave da API OpenAI (ChatGPT), criada em platform.openai.com → API keys. A assinatura do ChatGPT não inclui chave de API |
 | `OPENAI_MODEL` | não | Padrão `gpt-6.1-sol`. Outros da lista oficial do SDK: `gpt-6-astra` (topo, mais caro), `gpt-6.1-terra` (mais barato) |
 | `OPENAI_EFFORT` | não | Vazio = esforço de cada skill; `low`…`max` força o mesmo para todas |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | não | Gemini (Google). Modelo padrão `gemini-3.8-flash`. Para dados de clientes, chave com cobrança ativada |
+| `MUSE_API_KEY`, `MUSE_MODEL` | não | Muse (Meta), chave de dev.meta.ai. Modelo padrão `muse-spark-1.3` |
 | `STORAGE_LOCAL_DIR` | não | Diretório dos arquivos (padrão `./storage`) — use volume persistente |
 | `TRUST_PROXY` | não | `true` somente atrás de **um** proxy confiável que acrescenta o IP do cliente ao `X-Forwarded-For` (usa-se o último valor). Sem isso, o limite de tentativas de login usa o e-mail e um limite global para IP desconhecido |
-| `AI_PROVIDER` | não | `anthropic`, `openai`, `demo` (bloqueado em produção) ou `none`. Sem ele: Claude se houver `ANTHROPIC_API_KEY`, senão OpenAI |
+| `AI_PROVIDER` | não | `anthropic`, `openai`, `gemini` ou `muse`: qual IA vem primeiro na escolha automática (sem ele, Claude, se conectado). `demo` (bloqueado em produção) e `none` desligam as IAs de verdade |
 | `AI_TIMEOUT_MS` | não | Tempo limite por chamada à IA (padrão 180000) |
 | `JOB_LOCK_TIMEOUT_MS` | não | Reserva de uma tarefa sem renovação antes de ser considerada abandonada (padrão 600000; o worker renova a cada ¼ desse valor) |
 | `GENERATION_RATE_PER_MINUTE` | não | Gerações e chamadas interativas de IA por pessoa por minuto (padrão 10) |
@@ -45,7 +47,7 @@ Veja `.env.example`. As essenciais:
 | `META_ACCESS_TOKEN` | para o @ do Instagram | Token da Meta com `instagram_basic` e `pages_read_engagement` (veja abaixo). Sem ele, a sugestão de cores funciona só por imagens |
 | `META_IG_USER_ID` | para o @ do Instagram | ID numérico da conta comercial do Instagram **da agência** (quem faz a consulta) |
 | `META_GRAPH_VERSION` | não | Versão da Graph API (padrão `v23.0`) |
-| `APP_SECRET_KEY` | para redes, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
+| `APP_SECRET_KEY` | para salvar chaves de IA, redes, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
 | `META_APP_ID`, `META_APP_SECRET` | não | App da Meta (alternativa a salvar em Integrações; tem prioridade) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | não | App da TikTok (idem) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube (idem) |
@@ -120,7 +122,7 @@ Recomendações: backup diário com retenção de 30 dias, teste de restauraçã
 ## Verificação de saúde
 
 - `GET /api/health` — sem login; responde `200` quando banco, isolamento (RLS efetivo), fila e armazenamento estão OK e `503` caso contrário. Não expõe dados nem segredos.
-- Página **Integrações** — mesmo diagnóstico com detalhes e o botão "Testar conexão" (chamada mínima e real à IA, registrada na auditoria).
+- Página **Integrações** — mesmo diagnóstico com detalhes e o botão "Testar" (chamada mínima e real à IA, registrada na auditoria).
 - Alerta de worker: tarefas na fila há mais de 2 minutos aparecem como "worker possivelmente parado".
 
 ## Logs
@@ -187,22 +189,18 @@ O acesso é só leitura (`drive.readonly`), pelo fluxo oficial de conta de servi
 
 ## Redes sociais, aprovação pelo cliente e avisos
 
-- **Chave de criptografia**: `APP_SECRET_KEY` (32+ caracteres aleatórios, `openssl rand -hex 32`) protege, com AES-256-GCM, as chaves dos apps, os tokens das contas e a senha do e-mail guardados no banco. Os scripts do Mac (`~/.prisma-os/config.env`) e do Codespaces (`.devcontainer/.chave-secreta`, também copiada para cada backup) geram sozinhos. Trocar ou perder a chave obriga a cadastrar de novo as chaves dos apps, reconectar as contas e salvar o e-mail.
+- **Chave de criptografia**: `APP_SECRET_KEY` (32+ caracteres aleatórios, `openssl rand -hex 32`) protege, com AES-256-GCM, as chaves das IAs e dos apps, os tokens das contas e a senha do e-mail guardados no banco. Os scripts do Mac (`~/.prisma-os/config.env`) e do Codespaces (`.devcontainer/.chave-secreta`, também copiada para cada backup) geram sozinhos. Trocar ou perder a chave obriga a cadastrar de novo as chaves das IAs e dos apps, reconectar as contas e salvar o e-mail.
 - **Publicação**: guia completo em [REDES-SOCIAIS.md](REDES-SOCIAIS.md). A fila usa as tarefas `social.publish` (com `run_after` para agendamentos e até 6 tentativas que continuam do estado salvo em `publications.provider_state`) e `social.metrics` (um dia depois). As imagens para Instagram e TikTok ficam em `storage/publish/<id>/` só durante o envio, servidas por `/api/publico/publicacao/<id>/<arquivo>` com assinatura HMAC válida por 3 horas.
 - **Aprovação pelo cliente**: `/aprovar/<token>` (token de 192 bits, guardado só como hash, vale 14 dias e apenas para o pedido em que foi gerado). A decisão grava `approvals.decided_via = 'client_link'` e o nome informado, e confere o hash da versão como a aprovação da equipe.
 - **E-mail**: SMTP salvo em Integrações (Hostinger: `smtp.hostinger.com`, porta 465 com SSL). Tarefa `email.send`; sem SMTP, os avisos não são enfileirados.
 - **Webhooks**: POST JSON com `X-Prisma-Event`, `X-Prisma-Timestamp` e `X-Prisma-Signature: sha256=HMAC(segredo, "<timestamp>.<corpo>")`. Só `https` para endereços públicos; até 4 tentativas.
 - **Agenda**: `/api/agenda/<token>.ics`, por pessoa, com as pautas do mês anterior a dois meses à frente e as publicações agendadas.
 
-## ChatGPT (OpenAI) no lugar do Claude
+## IAs (Claude, ChatGPT, Gemini e Muse)
 
-O sistema funciona com qualquer um dos dois provedores; as skills, a fila, o controle de qualidade e os custos são os mesmos. Para usar a OpenAI:
+Chaves, escolha por tarefa, reserva e comparação: [IAS.md](IAS.md). As chaves podem ser salvas em Integrações ou definidas no servidor (variáveis acima; Mac: atalho **Configurar chave da IA** para Claude e ChatGPT; Codespaces: secrets com os mesmos nomes).
 
-1. Em platform.openai.com → API keys, crie uma chave e, em Billing, adicione saldo (a assinatura do ChatGPT Plus/Pro não serve para a API).
-2. Defina `OPENAI_API_KEY` (e `AI_PROVIDER=openai` se também houver chave da Anthropic). Servidor: variável de ambiente; Mac: atalho **Configurar chave da IA** → opção 2; Codespaces: secret `OPENAI_API_KEY`.
-3. Reinicie e use Integrações → "Testar conexão".
-
-Detalhes: Responses API com saída em JSON Schema estrito, esforço de raciocínio por skill e `store: false` (as respostas não ficam guardadas na conta da OpenAI). Tokens em cache são separados dos de entrada para cada parte ser cobrada pela sua tarifa. As tarifas iniciais (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`) vieram de agregadores porque o site da OpenAI não estava acessível na configuração: confira em openai.com/api/pricing e ajuste em Custos. Modelo sem tarifa cadastrada entra no teto por estimativa, como no fallback do Claude.
+As tarifas da OpenAI (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`) vieram de agregadores: confira em openai.com/api/pricing e ajuste em Custos. Modelo sem tarifa cadastrada entra no teto por estimativa.
 
 ## Instagram: cores da marca pelo @
 

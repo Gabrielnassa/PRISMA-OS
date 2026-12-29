@@ -164,6 +164,52 @@ describe("provedor Anthropic (API simulada)", () => {
     expect((captured[1]!.body.output_config as { effort: string }).effort).toBe("low");
   });
 
+  it("fallback do servidor só vai para os modelos que aceitam (Haiku não)", async () => {
+    const sentTo = async (model: string) => {
+      const captured: Captured[] = [];
+      await new AnthropicProvider({
+        apiKey: "sk-test",
+        model,
+        fallbacks: true,
+        timeoutMs: 10_000,
+        fetch: mockFetch([{ status: 200, body: { ...message('{"title":"x"}'), model } }], captured),
+      }).generateStructured({ ...req, effort: "low" });
+      return captured[0]!;
+    };
+    for (const model of ["claude-opus-5-6", "claude-sonnet-5-6"]) {
+      expect((await sentTo(model)).body.fallbacks).toBe("default");
+    }
+    const haiku = await sentTo("claude-haiku-5-5");
+    expect(haiku.body).not.toHaveProperty("fallbacks");
+    expect(haiku.headers.get("anthropic-beta") ?? "").not.toContain("server-side-fallback");
+    // Raciocínio adaptativo é o padrão do Haiku 5.5: basta o esforço, sem `thinking` nem amostragem.
+    expect((haiku.body.output_config as { effort: string }).effort).toBe("low");
+    for (const field of ["thinking", "temperature", "top_p", "top_k"]) expect(haiku.body).not.toHaveProperty(field);
+  });
+
+  it("crédito esgotado e esquema não atendido têm erro próprio", async () => {
+    const error = (status: number, type: string, text: string) => ({
+      status,
+      body: { type: "error", error: { type, message: text } },
+    });
+    for (const reply of [
+      error(402, "billing_error", "x"),
+      error(400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API."),
+    ]) {
+      const err = await provider(mockFetch([reply], []))
+        .generateStructured(req)
+        .catch((e) => e);
+      expect([err.code, err.retryable]).toEqual(["insufficient_quota", false]);
+    }
+    const err = await provider(
+      mockFetch([{ status: 200, body: message('{"title":"cort', "schema_enforcement_failed") }], []),
+    )
+      .generateStructured(req)
+      .catch((e) => e);
+    expect([err.code, err.retryable]).toEqual(["invalid_output", true]);
+    expect(err.usage.outputTokens).toBe(30);
+  });
+
   it("fallback do servidor: soma todas as tentativas cobradas, separadas por modelo", async () => {
     const body = {
       ...message('{"title":"Resgatado"}'),

@@ -20,6 +20,7 @@ import {
   formatUsd,
 } from "@/components/ui";
 import { PriceForm } from "./price-form";
+import { aiName } from "@/lib/ai-catalog";
 import { plural } from "@/lib/text";
 import { monthLabel } from "@/lib/content/editorial";
 
@@ -113,6 +114,45 @@ export default async function CostsPage() {
           </Table>
         </Card>
         <Card>
+          <CardHeader title="Por IA" />
+          <Table>
+            <thead>
+              <tr>
+                <Th>IA</Th>
+                <Th className="text-right">Execuções</Th>
+                <Th className="text-right">Tokens (entrada/saída)</Th>
+                <Th className="text-right">Custo</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.byAi.length === 0 ? (
+                <tr>
+                  <Td className="text-muted">Sem execuções no mês.</Td>
+                </tr>
+              ) : (
+                s.byAi.map((a) => (
+                  <tr key={a.provider}>
+                    <Td>{aiName(a.provider)}</Td>
+                    <Td className="text-right">
+                      {a.runs}
+                      {a.failed ? <span className="text-muted"> ({a.failed} sem sucesso)</span> : null}
+                    </Td>
+                    <Td className="tabular text-right text-sm whitespace-nowrap">
+                      {formatNumber(a.inputTokens)} / {formatNumber(a.outputTokens)}
+                    </Td>
+                    <Td className="tabular text-right text-sm">
+                      {formatUsd(a.costUsd, 4)}
+                      {a.estimatedUsd ? (
+                        <span className="block text-xs text-warn">+ {formatUsd(a.estimatedUsd, 4)} estimado</span>
+                      ) : null}
+                    </Td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </Table>
+        </Card>
+        <Card>
           <CardHeader title="Por skill" />
           <Table>
             <thead>
@@ -174,6 +214,7 @@ export default async function CostsPage() {
                       {RUN_STATUS[r.status]?.label ?? r.status}
                     </Dot>
                     {r.isDemo ? <Badge tone="warning">demo</Badge> : null}
+                    {r.isFallback ? <Badge title="A IA principal falhou e a reserva atendeu">reserva</Badge> : null}
                   </span>
                 </Td>
                 <Td className="tabular text-right text-sm whitespace-nowrap">
@@ -196,11 +237,11 @@ export default async function CostsPage() {
         </Table>
       </Card>
       <Card className="mt-6">
-        <CardHeader title="Tarifas" description="Vale a mais recente de cada modelo" />
+        <CardHeader title="Tarifas" description="Vale a mais recente de cada modelo que já começou" />
         <Table>
           <thead>
             <tr>
-              <Th>Provedor / modelo</Th>
+              <Th>IA / modelo</Th>
               <Th className="text-right">Entrada</Th>
               <Th className="text-right">Saída</Th>
               <Th className="text-right">Cache (leitura/escrita)</Th>
@@ -212,7 +253,7 @@ export default async function CostsPage() {
             {s.prices.map((p) => (
               <tr key={p.id}>
                 <Td className="whitespace-nowrap">
-                  <span className="text-muted">{p.provider} /</span>{" "}
+                  <span className="text-muted">{aiName(p.provider)} /</span>{" "}
                   <span className="tabular text-sm text-fg">{p.model}</span>
                 </Td>
                 <Td className="tabular text-right text-sm whitespace-nowrap">{formatUsd(Number(p.input))}</Td>

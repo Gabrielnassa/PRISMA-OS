@@ -14,7 +14,7 @@ import { currentMonth, getEditorialPlan, shiftMonth } from "@/server/services/ed
 import { getDriveLink } from "@/server/services/drive";
 import { approvedInMonth, clientChecklist } from "@/server/services/month";
 import { driveStatus } from "@/server/integrations/google-drive";
-import { getProvider } from "@/server/ai/gateway";
+import { providerStatus } from "@/server/ai/gateway";
 import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
@@ -464,10 +464,11 @@ async function EditorialTab({
   archived: boolean;
 }) {
   const month = requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : currentMonth();
-  const [overview, plan, delivered] = await Promise.all([
+  const [overview, plan, delivered, ai] = await Promise.all([
     getPackageOverview(auth, clientId),
     getEditorialPlan(auth, clientId, month),
     approvedInMonth(auth, clientId, month),
+    providerStatus(auth.organizationId, "planner.editorial"),
   ]);
   const { pkg, estimate, produced } = overview;
   const total = pkg.posts + pkg.carousels + pkg.stories + pkg.videos;
@@ -591,7 +592,7 @@ async function EditorialTab({
                 Defina o pacote mensal do cliente para montar a linha editorial.
               </p>
             ) : (
-              <ProposeForm clientId={clientId} month={month} hasPlan={Boolean(plan)} aiReady={Boolean(getProvider())} />
+              <ProposeForm clientId={clientId} month={month} hasPlan={Boolean(plan)} aiReady={ai.configured} />
             )}
           </div>
         ) : null}

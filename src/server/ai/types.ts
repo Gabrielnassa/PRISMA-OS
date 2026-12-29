@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { AiId } from "@/lib/ai-catalog";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -39,6 +40,13 @@ export interface StructuredResult<T> {
   durationMs: number;
 }
 
+export interface PingResult {
+  ok: boolean;
+  detail: string;
+  usage?: TokenUsage;
+  model?: string;
+}
+
 export interface ProviderStatus {
   configured: boolean;
   provider: string;
@@ -46,14 +54,16 @@ export interface ProviderStatus {
   model: string | null;
   isDemo: boolean;
   detail: string;
+  /** Quantas IAs estão conectadas (fora do modo de demonstração). */
+  connected: number;
 }
 
 export interface AiProvider {
-  readonly id: "anthropic" | "openai" | "demo";
+  readonly id: AiId | "demo";
   readonly label: string;
   readonly model: string;
   readonly isDemo: boolean;
   generateStructured<T>(req: StructuredRequest<T>, opts?: { signal?: AbortSignal }): Promise<StructuredResult<T>>;
   /** Chamada mínima real para verificar credenciais e disponibilidade. */
-  ping(): Promise<{ ok: boolean; detail: string; usage?: TokenUsage; model?: string }>;
+  ping(): Promise<PingResult>;
 }

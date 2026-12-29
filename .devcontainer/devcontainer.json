@@ -19,8 +19,16 @@
       "documentationUrl": "https://platform.claude.com"
     },
     "OPENAI_API_KEY": {
-      "description": "Opcional. Chave da API OpenAI (ChatGPT), criada em platform.openai.com > API keys. Usada quando não há chave da Anthropic ou com AI_PROVIDER=openai.",
+      "description": "Opcional. Chave da API OpenAI (ChatGPT), criada em platform.openai.com > API keys. As chaves de IA também podem ser salvas em Integrações.",
       "documentationUrl": "https://platform.openai.com/api-keys"
+    },
+    "GEMINI_API_KEY": {
+      "description": "Opcional. Chave da API do Gemini (Google), criada em aistudio.google.com. Para dados de clientes, use uma com cobrança ativada.",
+      "documentationUrl": "https://aistudio.google.com/api-keys"
+    },
+    "MUSE_API_KEY": {
+      "description": "Opcional. Chave da API do Muse (Meta), criada em dev.meta.ai.",
+      "documentationUrl": "https://dev.meta.ai"
     },
     "GOOGLE_SERVICE_ACCOUNT_JSON": {
       "description": "Opcional. Chave JSON (ou base64) de uma conta de serviço do Google com a API do Drive, para importar as fotos e vídeos das pastas dos clientes."

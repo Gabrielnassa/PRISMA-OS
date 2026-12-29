@@ -29,7 +29,7 @@ const EnvSchema = z.object({
     .default("prisma"),
   STORAGE_LOCAL_DIR: z.string().default("./storage"),
   MAX_UPLOAD_MB: z.coerce.number().min(1).max(200).default(15),
-  AI_PROVIDER: z.enum(["anthropic", "openai", "demo", "none"]).optional(),
+  AI_PROVIDER: z.enum(["anthropic", "openai", "gemini", "muse", "demo", "none"]).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).default("claude-opus-5-5"),
   // Opcional: substitui o esforço definido por skill (ideias "low", textos e revisão "medium").
@@ -39,6 +39,14 @@ const EnvSchema = z.object({
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_MODEL: z.string().min(1).default("gpt-6.1-sol"),
   OPENAI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).optional(),
+  // Gemini (Google; chave em aistudio.google.com) e Muse (Meta; chave em dev.meta.ai).
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]+$/)
+    .default("gemini-3.8-flash"),
+  MUSE_API_KEY: z.string().min(1).optional(),
+  MUSE_MODEL: z.string().min(1).default("muse-spark-1.3"),
   AI_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(600_000).default(180_000),
   GENERATION_RATE_PER_MINUTE: z.coerce.number().int().min(1).max(600).default(10),
   // "processo": um worker sempre ligado (npm run worker). "agendado": o site processa a fila

@@ -29,8 +29,13 @@ function rendererCheck(): HealthCheck {
 
 const minutesSince = (d: Date) => Math.floor((Date.now() - d.getTime()) / 60_000);
 
-/** Verificações operacionais sem expor segredos (usadas por /api/health e Integrações). */
-export async function healthChecks(): Promise<{ ok: boolean; checks: HealthCheck[] }> {
+/**
+ * Verificações operacionais sem expor segredos (usadas por /api/health e
+ * Integrações). Com a organização, a IA considera também as chaves salvas nela.
+ */
+export async function healthChecks(
+  organizationId: string | null = null,
+): Promise<{ ok: boolean; checks: HealthCheck[] }> {
   const checks: HealthCheck[] = [];
   const scheduled = env().WORKER_MODE === "agendado";
   // Com tarefa agendada, o que tem hora marcada pode esperar até a próxima chamada.
@@ -85,7 +90,7 @@ export async function healthChecks(): Promise<{ ok: boolean; checks: HealthCheck
     checks.push({ name: "Armazenamento", ok: false, detail: (err as Error).message });
   }
   checks.push(rendererCheck());
-  const ai = providerStatus();
+  const ai = await providerStatus(organizationId);
   checks.push({ name: "Provedor de IA", ok: ai.configured && !ai.isDemo, detail: ai.detail });
   return { ok: checks.filter((c) => c.name !== "Provedor de IA").every((c) => c.ok), checks };
 }

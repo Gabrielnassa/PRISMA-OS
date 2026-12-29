@@ -14,6 +14,7 @@ import {
 import { getProvider } from "../ai/gateway";
 import { runAiSkill } from "../orchestrator";
 import { OBJECTIVES, type Objective } from "@/lib/content/document";
+import { copywriterSkill } from "../skills/copywriter";
 import { EDITORIAL_FORMATS, editorialSkill, type EditorialFormat } from "../skills/editorial";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -268,7 +269,7 @@ export async function proposeEditorialPlan(
   let aiRunId: string | null = null;
   let isDemo = false;
   if (input.useAi) {
-    if (!getProvider())
+    if (!(await getProvider(auth.organizationId, editorialSkill.id)))
       throw new ValidationError("A IA não está conectada. Use “Montar manualmente” ou conecte a chave em Integrações.");
     const out = await runAiSkill(editorialSkill, {
       auth,
@@ -475,7 +476,7 @@ export async function approveEditorialPlan(auth: AuthContext, planId: string): P
       by: auth.userName,
     });
 
-  const mode = getProvider() ? "ai" : "manual";
+  const mode = (await getProvider(auth.organizationId, copywriterSkill.id)) ? "ai" : "manual";
   let created = 0;
   let stoppedBecause: string | null = null;
   let photoCursor = 0;

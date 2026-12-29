@@ -27,7 +27,7 @@ Sem a chave, você cria as peças pelos templates e escreve os textos no editor.
 
    Outro caminho: na aba **Settings do repositório**, menu **Secrets and variables > Codespaces > New repository secret**, com o mesmo nome e valor.
 3. Pare e abra o Codespace de novo (o GitHub também pode oferecer "Reload to apply").
-4. No PRISMA OS, confirme em **Integrações > Testar conexão**.
+4. No PRISMA OS, confirme em **Integrações > Testar**.
 
 O uso é cobrado na conta da Anthropic dona da chave. Crie a chave num workspace só para o PRISMA OS e defina um limite de gasto mensal no Console da Anthropic.
 

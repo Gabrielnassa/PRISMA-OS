@@ -63,8 +63,8 @@ export async function createOrganizationWithOwner(input: {
     for (const p of DEFAULT_PRICES) {
       await tx.query(
         `INSERT INTO provider_prices (organization_id, provider, model, input_usd_per_mtok, output_usd_per_mtok,
-           cache_read_usd_per_mtok, cache_write_usd_per_mtok, source)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           cache_read_usd_per_mtok, cache_write_usd_per_mtok, source, effective_from)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9::timestamptz, now()))`,
         [
           org.id,
           p.provider,
@@ -74,6 +74,7 @@ export async function createOrganizationWithOwner(input: {
           p.cacheReadUsdPerMtok,
           p.cacheWriteUsdPerMtok,
           p.source,
+          p.effectiveFrom ?? null,
         ],
       );
     }

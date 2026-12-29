@@ -12,34 +12,69 @@ import {
 } from "@/server/services/integration-apps";
 import { removeSmtp, saveSmtp, testSmtp } from "@/server/services/email";
 import { createWebhook, deleteWebhook, testWebhook } from "@/server/services/webhooks";
-import { assertCan } from "@/server/authz/permissions";
-import { getProvider } from "@/server/ai/gateway";
-import { IntegrationError, ProviderNotConfiguredError } from "@/server/errors";
-import { audit, userActor } from "@/server/services/audit";
-import { userCtx, withTx } from "@/server/db";
+import { removeAiKey, saveAiKey, saveAiRoute, testAiKey } from "@/server/services/ai-settings";
+import { IntegrationError, ValidationError } from "@/server/errors";
+import { AI_INFO, isAiId, type AiId } from "@/lib/ai-catalog";
 
-/** Chamada mínima real ao provedor para confirmar credenciais (custo de poucos tokens). */
-export async function testProviderAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
+// ---------------------------------------------------------------------------
+// IAs: chaves, teste e qual IA faz o quê
+// ---------------------------------------------------------------------------
+
+const nameOf = (id: string) => (isAiId(id) ? AI_INFO[id].name : "IA");
+
+export async function saveAiKeyAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const auth = await requireAuth();
   return runAction(async () => {
-    assertCan(auth.role, "integrations.test");
-    const provider = getProvider();
-    if (!provider) throw new ProviderNotConfiguredError();
-    const r = await provider.ping();
-    await withTx(userCtx(auth.userId), (tx) =>
-      audit(tx, userActor(auth), {
-        organizationId: auth.organizationId,
-        action: "integration.tested",
-        entityType: "integration",
-        entityId: provider.id,
-        metadata: { ok: r.ok, model: r.model ?? provider.model, usage: r.usage ?? null },
-      }),
-    );
-    // A mensagem do provedor já é segura (traduzida em mapAnthropicError) e é o diagnóstico que o administrador precisa.
+    const id = str(form, "ai");
+    const key = str(form, "key");
+    await saveAiKey(auth, id, { key, model: str(form, "model") });
+    refresh();
+    return { message: key ? `Chave do ${nameOf(id)} salva. Use Testar para conferir.` : "Modelo padrão salvo." };
+  });
+}
+
+export async function removeAiKeyAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const id = str(form, "ai");
+    await removeAiKey(auth, id);
+    refresh();
+    return { message: `Chave do ${nameOf(id)} removida.` };
+  });
+}
+
+/** Chamada mínima real à IA para confirmar a chave (custo de poucos tokens). */
+export async function testAiKeyAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const r = await testAiKey(auth, str(form, "ai"));
+    // A mensagem do provedor já é segura (traduzida no provedor) e é o diagnóstico que a administração precisa.
     if (!r.ok) throw new IntegrationError(r.detail, false);
     return {
       message: `${r.detail}${r.usage ? ` Consumo do teste: ${r.usage.inputTokens + r.usage.cacheReadTokens + r.usage.cacheWriteTokens} tokens de entrada, ${r.usage.outputTokens} de saída.` : ""}`,
     };
+  });
+}
+
+/** "gemini:modelo" ou "gemini:" (modelo padrão). */
+function parseRef(value: string): { id: AiId; model: string | null } {
+  const [id = "", ...model] = value.split(":");
+  if (!isAiId(id)) throw new ValidationError("IA desconhecida.");
+  return { id, model: model.join(":") || null };
+}
+
+export async function saveAiRouteAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const primary = str(form, "primary");
+    const fallback = str(form, "fallback");
+    await saveAiRoute(
+      auth,
+      str(form, "task"),
+      primary ? { primary: parseRef(primary), fallback: fallback ? parseRef(fallback) : null } : null,
+    );
+    refresh();
+    return { message: primary ? "Escolha salva." : "Tarefa no automático." };
   });
 }
 

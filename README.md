@@ -91,7 +91,7 @@ npm run admin:create -- --org "Minha Agência" --name "Seu Nome" --email voce@ag
 npm run dev                                   # http://localhost:3000
 ```
 
-Sem `ANTHROPIC_API_KEY` nem `OPENAI_API_KEY`, defina `AI_PROVIDER=demo` para testar o fluxo completo: os textos são montados a partir do próprio briefing, **sem IA**, e tudo fica identificado como "Demonstração" na interface e no banco. O modo demonstração é bloqueado quando `NODE_ENV=production`.
+Sem nenhuma chave de IA, defina `AI_PROVIDER=demo` para testar o fluxo completo: os textos são montados a partir do próprio briefing, **sem IA**, e tudo fica identificado como "Demonstração" na interface e no banco. O modo demonstração é bloqueado quando `NODE_ENV=production`.
 
 ## Comandos
 
@@ -117,6 +117,7 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, modelo de dados, fluxo de geração, motor de layout, skills
 - [docs/SECURITY.md](docs/SECURITY.md) — isolamento, autenticação, permissões, LGPD, injeção de prompt
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — implantação, variáveis, backup e restauração, saúde, logs, atualização
+- [docs/IAS.md](docs/IAS.md) — Claude, ChatGPT, Gemini e Muse: chaves, escolha por tarefa, reserva e comparação
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisões técnicas e alternativas consideradas
 

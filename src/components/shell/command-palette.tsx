@@ -19,6 +19,7 @@ const PAGES: Hit[] = [
   ["Mídia", "/midia"],
   ["Layouts", "/templates"],
   ["Skills", "/skills"],
+  ["Comparar IAs", "/comparar"],
   ["Integrações", "/integracoes"],
   ["Custos", "/custos"],
   ["Equipe", "/usuarios"],

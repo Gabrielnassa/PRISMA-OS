@@ -95,7 +95,7 @@ export default async function DashboardPage({
   ]);
   const weekAhead = upcoming.filter((p) => withinDays(p.scheduledAt, 7)).slice(0, 8);
   const periodLabel = DASHBOARD_PERIOD_LABELS[period].toLowerCase();
-  const provider = providerStatus();
+  const provider = await providerStatus(auth.organizationId);
 
   return (
     <>

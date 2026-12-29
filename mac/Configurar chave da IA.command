@@ -34,5 +34,5 @@ fi
 info "Aplicando..."
 compose up -d
 aguardar_site
-info "Para confirmar, entre no PRISMA OS e use Integrações > Testar conexão."
+info "Para confirmar, entre no PRISMA OS e use Integrações > Testar."
 pausar
