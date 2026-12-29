@@ -4,7 +4,7 @@
 
 Central operacional de marketing com IA para agências que atendem vários clientes: perfil de marca estruturado, criação de posts e carrosséis com IA, peças realmente renderizadas e editáveis, controle de qualidade, aprovação vinculada à versão exata, exportação, histórico e custos — com isolamento de dados por cliente no backend **e** no banco.
 
-> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. Geração de vídeo, sites e anúncios ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
+> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta são lidas e avaliadas (só leitura). Geração de vídeo, sites e criação de anúncios ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
 
 ## O que já funciona
 
@@ -115,6 +115,7 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, modelo de dados, fluxo de geração, motor de layout, skills
 - [docs/SECURITY.md](docs/SECURITY.md) — isolamento, autenticação, permissões, LGPD, injeção de prompt
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — implantação, variáveis, backup e restauração, saúde, logs, atualização
+- [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta: como conectar, como o veredito funciona, limites
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisões técnicas e alternativas consideradas
 

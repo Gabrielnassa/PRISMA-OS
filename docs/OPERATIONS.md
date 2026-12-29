@@ -45,7 +45,8 @@ Veja `.env.example`. As essenciais:
 | `META_ACCESS_TOKEN` | para o @ do Instagram | Token da Meta com `instagram_basic` e `pages_read_engagement` (veja abaixo). Sem ele, a sugestão de cores funciona só por imagens |
 | `META_IG_USER_ID` | para o @ do Instagram | ID numérico da conta comercial do Instagram **da agência** (quem faz a consulta) |
 | `META_GRAPH_VERSION` | não | Versão da Graph API (padrão `v23.0`) |
-| `APP_SECRET_KEY` | para redes, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
+| `META_ADS_VERSION` | não | Versão da API de Marketing da Meta usada em Campanhas (padrão `v27.0`; veja `docs/CAMPANHAS.md`) |
+| `APP_SECRET_KEY` | para redes, campanhas, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
 | `META_APP_ID`, `META_APP_SECRET` | não | App da Meta (alternativa a salvar em Integrações; tem prioridade) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | não | App da TikTok (idem) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube (idem) |
