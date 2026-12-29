@@ -25,6 +25,7 @@ import {
 } from "@/lib/content/document";
 import type { ContentStatus } from "@/lib/content/status";
 import { artDirectorSkill } from "../skills/art-director";
+import { copywriterSkill } from "../skills/copywriter";
 import { composeDocument, diffDocuments, productionNotes, slideKinds } from "../content/compose";
 import { renderDocument } from "../render/engine";
 import { runQualityChecks, type QualityReport } from "../quality/checks";
@@ -260,8 +261,7 @@ export async function createContent(
   }
   const input = parsed.data;
   if (input.mode === "ai") {
-    const provider = getProvider();
-    if (!provider) throw new ProviderNotConfiguredError();
+    if (!(await getProvider(auth.organizationId, copywriterSkill.id))) throw new ProviderNotConfiguredError();
   }
 
   return withTx(userCtx(auth.userId), async (tx) => {
@@ -1280,7 +1280,7 @@ export async function markGenerationFailed(tx: Queryable, contentItemId: string,
 /** Reprocessamento manual de uma geração que falhou (Workflow E). */
 export async function retryGeneration(auth: AuthContext, contentId: string): Promise<void> {
   assertCan(auth.role, "content.create");
-  if (!getProvider()) throw new ProviderNotConfiguredError();
+  if (!(await getProvider(auth.organizationId, copywriterSkill.id))) throw new ProviderNotConfiguredError();
   await withTx(userCtx(auth.userId), async (tx) => {
     const item = await lockItem(tx, auth, contentId);
     if (item.status !== "failed") throw new ConflictError("Só é possível reprocessar gerações que falharam.");

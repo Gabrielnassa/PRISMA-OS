@@ -8,8 +8,13 @@ export interface HealthCheck {
   detail: string;
 }
 
-/** Verificações operacionais sem expor segredos (usadas por /api/health e Integrações). */
-export async function healthChecks(): Promise<{ ok: boolean; checks: HealthCheck[] }> {
+/**
+ * Verificações operacionais sem expor segredos (usadas por /api/health e
+ * Integrações). Com a organização, a IA considera também as chaves salvas nela.
+ */
+export async function healthChecks(
+  organizationId: string | null = null,
+): Promise<{ ok: boolean; checks: HealthCheck[] }> {
   const checks: HealthCheck[] = [];
   try {
     const started = Date.now();
@@ -49,7 +54,7 @@ export async function healthChecks(): Promise<{ ok: boolean; checks: HealthCheck
   }
   const st = await storage().healthCheck();
   checks.push({ name: `Armazenamento (${storage().name})`, ok: st.ok, detail: st.detail });
-  const ai = providerStatus();
+  const ai = await providerStatus(organizationId);
   checks.push({ name: "Provedor de IA", ok: ai.configured && !ai.isDemo, detail: ai.detail });
   return { ok: checks.filter((c) => c.name !== "Provedor de IA").every((c) => c.ok), checks };
 }

@@ -3,7 +3,7 @@ import { many, one, userCtx, withTx } from "../db";
 import type { AuthContext } from "../auth/types";
 import type { ContentStatus } from "@/lib/content/status";
 import type { EditorialFormat } from "@/lib/content/editorial";
-import { getProvider } from "../ai/gateway";
+import { providerStatus } from "../ai/gateway";
 import { requireClient } from "./clients";
 
 /**
@@ -158,6 +158,7 @@ export async function clientChecklist(
       [clientId, `${m}-01`],
     );
   });
+  const ai = await providerStatus(auth.organizationId);
   const base = `/clientes/${clientId}`;
   return [
     {
@@ -199,12 +200,8 @@ export async function clientChecklist(
     {
       id: "ai",
       label: "IA conectada",
-      done: Boolean(getProvider() && !getProvider()!.isDemo),
-      hint: getProvider()
-        ? getProvider()!.isDemo
-          ? "Modo de demonstração"
-          : "Pronta"
-        : "Conecte a chave em Integrações",
+      done: ai.configured && !ai.isDemo,
+      hint: ai.configured ? (ai.isDemo ? "Modo de demonstração" : "Pronta") : "Conecte a chave em Integrações",
       href: "/integracoes",
     },
   ];
