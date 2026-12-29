@@ -94,7 +94,7 @@ export function ResultsForm({
       ))}
       {state.status === "error" ? <FormMessage state={state} /> : null}
       <div>
-        <SubmitButton>Salvar números</SubmitButton>
+        <SubmitButton variant="secondary">Salvar números</SubmitButton>
       </div>
     </ActionForm>
   );

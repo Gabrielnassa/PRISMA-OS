@@ -251,7 +251,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <thead>
               <tr>
                 <Th>Nome</Th>
-                <Th>Contato</Th>
+                <Th className="max-sm:hidden">Contato</Th>
                 {clientId ? null : <Th>Cliente</Th>}
                 <Th>Etapa</Th>
                 <Th>Origem</Th>
@@ -276,7 +276,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                         {l.name}
                       </Link>
                     </Td>
-                    <Td className="text-muted">
+                    <Td className="text-muted max-sm:hidden">
                       <span className="block max-w-56 truncate" title={l.email ?? l.phone ?? undefined}>
                         {l.email ?? l.phone ?? "—"}
                       </span>

@@ -29,9 +29,10 @@ export function visitSnippet({ visitUrl }: SnippetInput): string {
   return `<script>
 (function () {
   var s = window.sessionStorage;
+  var visita = "prisma_visita:" + location.pathname;
   try {
-    if (!s.getItem("prisma_visita")) {
-      s.setItem("prisma_visita", "1");
+    if (!s.getItem(visita)) {
+      s.setItem(visita, "1");
       fetch(${js(visitUrl)}, { method: "POST", keepalive: true }).catch(function () {});
     }
     if (/[?&]utm_/.test(location.search)) s.setItem("prisma_utm", location.search);

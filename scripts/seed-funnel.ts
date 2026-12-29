@@ -46,7 +46,7 @@ const NAMES = [
 ];
 const SOURCES: LeadSource[] = ["meta_ads", "google_ads", "meta_ads", "referral", "social", "seo", "meta_ads", "email"];
 const UTM: Partial<Record<LeadSource, [string, string, string]>> = {
-  meta_ads: ["facebook", "cpc", "matricula-verao"],
+  meta_ads: ["facebook", "cpc", "verao"],
   google_ads: ["google", "cpc", "busca-marca"],
   social: ["instagram", "social", "bio"],
   email: ["newsletter", "email", "novidades"],
@@ -61,9 +61,11 @@ async function insertLeads(
   count: number,
   landing: { id: string; ctas: [string, string] } | null,
   ticket: number,
+  /** Começa em outro ponto da lista, para os clientes não repetirem as mesmas pessoas. */
+  offset: number,
 ) {
   for (let i = 0; i < count; i++) {
-    const name = NAMES[i % NAMES.length]!;
+    const name = NAMES[(i * 5 + offset) % NAMES.length]!;
     const source = SOURCES[i % SOURCES.length]!;
     const stage = STAGES[i % STAGES.length]!;
     const received = 2 + i * 5;
@@ -77,7 +79,7 @@ async function insertLeads(
       lost: stage === "perdido" ? at(6) : null,
     };
     const [utmSource, utmMedium, utmCampaign] = UTM[source] ?? ["", "", ""];
-    const form = landing !== null && UTM[source] !== undefined;
+    const form = landing !== null && UTM[source] !== undefined && received < 60;
     const last = days.lost ?? days.customer ?? days.sql ?? days.mql ?? received;
     const lead = await one<{ id: string }>(
       tx,
@@ -93,7 +95,7 @@ async function insertLeads(
         org.organizationId,
         clientId,
         name,
-        `lead${i + 1}@exemplo.com`,
+        `${name.split(" ")[0]!.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()}.${offset + i}@exemplo.com`,
         `55119000${String(10_000 + i).slice(1)}0`,
         source,
         form ? "form" : "manual",
@@ -216,7 +218,7 @@ export async function seedFunnel(org: Org, clients: ReadonlyMap<string, string>)
       ctas: ["Saiba mais", "Agendar minha aula"],
       visits: 9,
     });
-    await insertLeads(tx, org, gym, 24, gymPage, 129);
+    await insertLeads(tx, org, gym, 24, gymPage, 129, 0);
     await insertMonths(
       tx,
       org,
@@ -263,7 +265,7 @@ export async function seedFunnel(org: Org, clients: ReadonlyMap<string, string>)
       ctas: ["Agendar", "Quero marcar meu check-up"],
       visits: 6,
     });
-    await insertLeads(tx, org, clinic, 14, clinicPage, 380);
+    await insertLeads(tx, org, clinic, 14, clinicPage, 380, 7);
     await insertMonths(
       tx,
       org,
@@ -283,7 +285,7 @@ export async function seedFunnel(org: Org, clients: ReadonlyMap<string, string>)
 
     // Studio: só parte dos números, para a tela mostrar o que falta.
     const studio = id("Studio Arco");
-    await insertLeads(tx, org, studio, 6, null, 8_500);
+    await insertLeads(tx, org, studio, 6, null, 8_500, 16);
     await insertMonths(tx, org, studio, [{ ad_spend: 600, revenue: 18_000 }, { ad_spend: 650 }]);
   });
 }

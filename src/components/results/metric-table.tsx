@@ -20,9 +20,10 @@ type Cell = MetricResult & { change: MetricChange | null };
 export function MetricValue({ id, cell }: { id: MetricId; cell: Cell }) {
   if (cell.value === null)
     return (
-      <span title={cell.reason} className="text-faint">
+      <span title={cell.reason} className="inline-flex justify-end gap-1.5 text-faint">
         <span aria-hidden>—</span>
         <span className="sr-only">Sem valor. {cell.reason}</span>
+        <span aria-hidden className="w-18" />
       </span>
     );
   const c = cell.change;
@@ -30,7 +31,7 @@ export function MetricValue({ id, cell }: { id: MetricId; cell: Cell }) {
     <span className="inline-flex items-baseline justify-end gap-1.5 whitespace-nowrap">
       {formatMetric(id, cell.value)}
       <span
-        className={cx("w-16 text-right text-xs", c?.direction === "worse" ? "text-warn" : "text-muted")}
+        className={cx("w-18 text-right text-xs", c?.direction === "worse" ? "text-warn" : "text-muted")}
         title={c ? "Mudança contra o mês anterior" : undefined}
       >
         {c && c.direction !== "same" ? formatChange(id, c) : ""}
@@ -65,7 +66,7 @@ export function MetricTable({
 }) {
   const groups = Object.keys(METRIC_GROUP_LABELS) as MetricGroup[];
   return (
-    <div className="overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
+    <div className="relative overflow-x-auto" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full text-left text-base">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -81,7 +82,7 @@ export function MetricTable({
                 aria-current={i === months.length - 1 ? "date" : undefined}
               >
                 {/* Alinha com o número, não com a mudança ao lado dele. */}
-                <span className="inline-block pr-[70px]">{shortMonth(m.month)}</span>
+                <span className="inline-block pr-[78px]">{shortMonth(m.month)}</span>
               </th>
             ))}
             {period ? (

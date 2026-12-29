@@ -245,5 +245,7 @@ describe("código para a página de destino", () => {
     const s = visitSnippet({ ...input, visitUrl: "https://x.com/</script>" });
     expect(s.match(/<\/script>/g)).toHaveLength(1);
     expect(visitSnippet(input)).toContain(input.visitUrl);
+    // Duas páginas no mesmo domínio contam separadas.
+    expect(visitSnippet(input)).toContain('"prisma_visita:" + location.pathname');
   });
 });

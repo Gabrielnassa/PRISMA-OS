@@ -70,7 +70,7 @@ export default async function ResultsPage({
           ) : null}
           <section>
             <SectionTitle>Clientes em {monthLabel(month).toLowerCase()}</SectionTitle>
-            <div className="overflow-x-auto" role="region" aria-label="Métricas por cliente" tabIndex={0}>
+            <div className="relative overflow-x-auto" role="region" aria-label="Métricas por cliente" tabIndex={0}>
               <table className="w-full text-left text-base">
                 <thead>
                   <tr>

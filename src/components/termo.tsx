@@ -76,7 +76,7 @@ export function Termo({ id, children }: { id: string; children?: ReactNode }) {
         onBlur={hide}
         onMouseEnter={show}
         onMouseLeave={hideSoon}
-        className="cursor-help rounded-sm text-left tracking-[inherit] text-inherit underline decoration-control decoration-dotted underline-offset-4 [font:inherit] hover:decoration-fg"
+        className="cursor-help rounded-sm text-left tracking-[inherit] text-inherit [text-transform:inherit] underline decoration-control decoration-dotted underline-offset-4 [font:inherit] hover:decoration-fg"
       >
         {children ?? term.sigla}
       </button>
