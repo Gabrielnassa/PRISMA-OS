@@ -39,7 +39,7 @@ import { saveAppCredentials } from "../../src/server/services/integration-apps";
 import { updateMember } from "../../src/server/services/users";
 import { addDays, dateInTimeZone } from "../../src/lib/ads/dates";
 import { addMember, FakeProvider, newOrg } from "./helpers";
-import { fakeFetch, type FakeReply } from "../support/fake-fetch";
+import { fakeFetch } from "../support/fake-fetch";
 import { metaAdsLoginRoutes, metaAdsRoutes, type FakeAdAccount } from "../support/fake-meta-ads";
 
 afterEach(() => setSocialFetch(undefined));

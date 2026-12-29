@@ -51,6 +51,7 @@ import { BrandForm } from "./brand-form";
 import { AddMemoryForm } from "./memory-panel";
 import { BudgetForm, ClientSettingsForm } from "./settings-forms";
 import { ChoosePageForm } from "./redes-panel";
+import { TrafficTab } from "./trafego-tab";
 import { disconnectAccountAction } from "../actions";
 import {
   listAccounts,
@@ -72,6 +73,7 @@ const TABS = [
   ["memoria", "Memória"],
   ["arquivos", "Arquivos"],
   ["redes", "Redes"],
+  ["trafego", "Tráfego"],
   ["conteudos", "Conteúdos"],
 ] as const;
 
@@ -138,6 +140,9 @@ export default async function ClientPage({
           escolher={escolher}
           archived={client.status === "archived"}
         />
+      ) : null}
+      {tab === "trafego" ? (
+        <TrafficTab auth={auth} clientId={client.id} archived={client.status === "archived"} />
       ) : null}
       {tab === "editorial" ? (
         <EditorialTab auth={auth} clientId={client.id} month={mes} archived={client.status === "archived"} />

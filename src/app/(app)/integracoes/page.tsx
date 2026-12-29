@@ -16,6 +16,7 @@ import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
 import { TestProviderForm } from "./test-form";
 import { AppKeysForm, SmtpForm, SmtpTestButton, WebhookForm } from "./forms";
+import { AdsConnectionCard } from "./ads-card";
 import { removeAppAction, removeSmtpAction, webhookOpAction } from "./actions";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -127,8 +128,13 @@ function AppCard({ s, canManage }: { s: AppStatus; canManage: boolean }) {
   );
 }
 
-export default async function IntegrationsPage() {
+export default async function IntegrationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; erro?: string }>;
+}) {
   const auth = await requireAuth();
+  const { ok, erro } = await searchParams;
   const canManage = can(auth.role, "integrations.manage");
   const [{ checks }, provider, instagram, drive] = [
     await healthChecks(),
@@ -145,6 +151,11 @@ export default async function IntegrationsPage() {
     <>
       <PageHeader title="Integrações" description="Chaves dos apps, redes sociais, e-mail e avisos automáticos" />
 
+      {ok || erro ? (
+        <div className="mb-6">
+          <Alert tone={erro ? "danger" : "success"}>{erro ?? ok}</Alert>
+        </div>
+      ) : null}
       {!vault && canManage ? (
         <div className="mb-6">
           <Alert tone="danger" title="Falta a chave de criptografia do servidor">
@@ -179,6 +190,11 @@ export default async function IntegrationsPage() {
       <p className="mt-3 text-base text-muted">
         Depois de salvar as chaves, conecte as contas de cada cliente na página do cliente, aba Redes.
       </p>
+
+      <div id="campanhas" className="mt-10 scroll-mt-16">
+        <SectionTitle>Campanhas</SectionTitle>
+        <AdsConnectionCard auth={auth} />
+      </div>
 
       <SectionTitle className="mt-10">Produção</SectionTitle>
       <div className="grid gap-6 lg:grid-cols-2">

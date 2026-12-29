@@ -37,6 +37,7 @@ export function CreateForm({
   providerReady,
   providerDemo,
   initialBriefing,
+  initialTitle,
 }: {
   clients: Array<{ id: string; name: string }>;
   clientId: string | null;
@@ -46,6 +47,8 @@ export function CreateForm({
   providerDemo: boolean;
   /** Texto inicial do briefing (ex.: resultado de uma skill personalizada). */
   initialBriefing?: string;
+  /** Título inicial (ex.: ideia vinda de uma campanha). */
+  initialTitle?: string;
 }) {
   const router = useRouter();
   const [state, action] = useActionState(createContentAction, { status: "idle" });
@@ -53,7 +56,7 @@ export function CreateForm({
   const [requestId] = useState(() => uuid());
   const [format, setFormat] = useState<ContentFormat>("carousel");
   const [objective, setObjective] = useState<Objective>("education");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [briefing, setBriefing] = useState(initialBriefing ?? "");
   const [selected, setSelected] = useState<string[]>([]);
   const aspects = FORMAT_ASPECTS[format];

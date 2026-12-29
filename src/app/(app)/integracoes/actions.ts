@@ -11,6 +11,7 @@ import {
   type AppProvider,
 } from "@/server/services/integration-apps";
 import { removeSmtp, saveSmtp, testSmtp } from "@/server/services/email";
+import { connectSystemUser, disconnectAds, refreshAdAccounts } from "@/server/services/ads-connections";
 import { createWebhook, deleteWebhook, testWebhook } from "@/server/services/webhooks";
 import { assertCan } from "@/server/authz/permissions";
 import { getProvider } from "@/server/ai/gateway";
@@ -126,5 +127,32 @@ export async function webhookOpAction(_prev: ActionState, form: FormData): Promi
     await testWebhook(auth, id);
     refresh();
     return { message: "Teste enviado. O resultado aparece aqui em alguns segundos." };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Campanhas da Meta
+// ---------------------------------------------------------------------------
+
+export async function connectSystemUserAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const r = await connectSystemUser(auth, str(form, "token"));
+    refresh();
+    return r;
+  });
+}
+
+export async function adsConnectionOpAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    if (str(form, "op") === "disconnect") {
+      await disconnectAds(auth, str(form, "id"));
+      refresh();
+      return { message: "Conexão removida." };
+    }
+    const r = await refreshAdAccounts(auth);
+    refresh();
+    return r;
   });
 }
