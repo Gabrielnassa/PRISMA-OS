@@ -145,7 +145,7 @@ async function UseTab({
       />
     );
   const fixedClient = skill.clientId ? { id: skill.clientId, name: skill.clientName ?? "cliente" } : null;
-  const provider = providerStatus();
+  const provider = await providerStatus(auth.organizationId, "custom");
   return (
     <RunPanel
       skillId={skill.id}

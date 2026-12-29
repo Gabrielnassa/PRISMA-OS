@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { requireAuth } from "@/server/auth/next";
 import { healthChecks } from "@/server/services/health";
-import { providerStatus } from "@/server/ai/gateway";
 import { instagramStatus } from "@/server/integrations/instagram";
 import { driveStatus } from "@/server/integrations/google-drive";
 import { can } from "@/server/authz/permissions";
@@ -14,7 +13,7 @@ import { listWebhooks, WEBHOOK_EVENT_LABELS, WEBHOOK_EVENTS } from "@/server/ser
 import { Alert, Badge, Card, CardHeader, Dot, PageHeader, SectionTitle, formatDateTime } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
-import { TestProviderForm } from "./test-form";
+import { AiSection } from "./ai-section";
 import { AppKeysForm, SmtpForm, SmtpTestButton, WebhookForm } from "./forms";
 import { removeAppAction, removeSmtpAction, webhookOpAction } from "./actions";
 
@@ -59,8 +58,7 @@ const APP_STEPS: Record<AppProvider, ReactNode[]> = {
   ],
 };
 
-function StatusBadge({ ok, demo }: { ok: boolean; demo?: boolean }) {
-  if (demo) return <Badge tone="warning">Demonstração</Badge>;
+function StatusBadge({ ok }: { ok: boolean }) {
   return ok ? <Badge tone="success">Conectado</Badge> : <Badge>Não conectado</Badge>;
 }
 
@@ -130,12 +128,9 @@ function AppCard({ s, canManage }: { s: AppStatus; canManage: boolean }) {
 export default async function IntegrationsPage() {
   const auth = await requireAuth();
   const canManage = can(auth.role, "integrations.manage");
-  const [{ checks }, provider, instagram, drive] = [
-    await healthChecks(),
-    providerStatus(),
-    instagramStatus(),
-    driveStatus(),
-  ];
+  const { checks } = await healthChecks(auth.organizationId);
+  const instagram = instagramStatus();
+  const drive = driveStatus();
   const [apps, smtp, webhooks] = canManage
     ? await Promise.all([listAppStatus(auth), getSmtpStatus(auth), listWebhooks(auth)])
     : [null, null, null];
@@ -143,12 +138,12 @@ export default async function IntegrationsPage() {
   const vault = secretsConfigured();
   return (
     <>
-      <PageHeader title="Integrações" description="Chaves dos apps, redes sociais, e-mail e avisos automáticos" />
+      <PageHeader title="Integrações" description="IAs, redes sociais, e-mail e avisos automáticos" />
 
       {!vault && canManage ? (
         <div className="mb-6">
           <Alert tone="danger" title="Falta a chave de criptografia do servidor">
-            As chaves dos apps, as conexões dos clientes e a senha do e-mail ficam criptografadas com{" "}
+            As chaves das IAs e dos apps, as conexões dos clientes e a senha do e-mail ficam criptografadas com{" "}
             {code("APP_SECRET_KEY")}. Defina esse valor (32 caracteres aleatórios ou mais; gere com{" "}
             {code("openssl rand -base64 32")}) na configuração do servidor e reinicie. Os scripts de instalação já fazem
             isso sozinhos.
@@ -163,7 +158,9 @@ export default async function IntegrationsPage() {
         </div>
       ) : null}
 
-      <SectionTitle>Redes sociais</SectionTitle>
+      <AiSection auth={auth} />
+
+      <SectionTitle className="mt-10">Redes sociais</SectionTitle>
       {apps ? (
         <div className="grid gap-6 lg:grid-cols-3">
           {apps.map((s) => (
@@ -182,30 +179,6 @@ export default async function IntegrationsPage() {
 
       <SectionTitle className="mt-10">Produção</SectionTitle>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Inteligência artificial"
-            actions={<StatusBadge ok={provider.configured} demo={provider.configured && provider.isDemo} />}
-          />
-          <div className="space-y-3 p-5 text-base">
-            <p className="text-fg">{provider.label}</p>
-            <p className="text-muted">{provider.detail}</p>
-            {provider.configured && can(auth.role, "integrations.test") ? <TestProviderForm disabled={false} /> : null}
-            {!provider.configured ? (
-              <ol className="list-decimal space-y-1 pl-5 text-muted">
-                <li>
-                  Crie uma chave em console.anthropic.com (Claude) ou platform.openai.com (ChatGPT). A assinatura do
-                  ChatGPT não inclui a chave; o uso da API é cobrado à parte.
-                </li>
-                <li>
-                  Defina {code("ANTHROPIC_API_KEY")} ou {code("OPENAI_API_KEY")} na configuração do servidor. Com as
-                  duas, {code("AI_PROVIDER")} escolhe qual usar.
-                </li>
-                <li>Reinicie o sistema e use Testar conexão.</li>
-              </ol>
-            ) : null}
-          </div>
-        </Card>
         <Card>
           <CardHeader
             title="Google Drive"

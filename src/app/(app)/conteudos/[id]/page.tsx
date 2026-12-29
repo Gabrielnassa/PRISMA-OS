@@ -88,7 +88,7 @@ export default async function ContentPage({
     getClient(auth, detail.clientId),
     listMedia(auth, { clientId: detail.clientId, imagesOnly: true, limit: 200 }),
   ]);
-  const provider = providerStatus();
+  const provider = await providerStatus(auth.organizationId, "quality.ai-review");
   const approvedVersion =
     detail.status === "approved" ? detail.versions.find((v) => v.id === detail.approvedVersionId) : undefined;
   const members = await assignableMembers(auth, detail.clientId);

@@ -43,7 +43,7 @@ export default async function CreatePage({
   const cliente = fromSkill?.clientId ?? clienteParam;
   const clientId = clients.some((c) => c.id === cliente) ? cliente! : clients.length === 1 ? clients[0]!.id : null;
   const images = clientId ? await listMedia(auth, { clientId, imagesOnly: true, limit: 60 }) : { items: [] };
-  const provider = providerStatus();
+  const provider = await providerStatus(auth.organizationId);
   return (
     <>
       <PageHeader title="Criar conteúdo" />
