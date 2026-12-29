@@ -11,8 +11,13 @@ describe("permissões por papel", () => {
   it("somente aprovadores e administradores aprovam", () => {
     expect(ROLES.filter((r) => can(r, "content.approve"))).toEqual(["owner", "admin", "reviewer"]);
   });
-  it("leitura não edita nem comenta, mas exporta", () => {
-    expect(permissionsFor("viewer")).toEqual(["content.export"]);
+  it("leitura não edita nem comenta, mas exporta e vê campanhas", () => {
+    expect(permissionsFor("viewer")).toEqual(["content.export", "ads.view"]);
+  });
+  it("campanhas: criação cuida das metas, só a administração conecta a Meta", () => {
+    expect(ROLES.filter((r) => can(r, "ads.view"))).toEqual([...ROLES]);
+    expect(ROLES.filter((r) => can(r, "ads.manage"))).toEqual(["owner", "admin", "editor"]);
+    expect(ROLES.filter((r) => can(r, "ads.connect"))).toEqual(["owner", "admin"]);
   });
   it("criação não gerencia usuários nem custos", () => {
     expect(can("editor", "users.manage")).toBe(false);

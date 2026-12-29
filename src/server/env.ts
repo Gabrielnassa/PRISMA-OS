@@ -68,6 +68,13 @@ const EnvSchema = z.object({
     .regex(/^v\d+\.\d+$/)
     .catch("v23.0")
     .default("v23.0"),
+  // API de Marketing da Meta (Campanhas). Versão própria: a das redes sociais não muda junto.
+  META_ADS_VERSION: z
+    .string()
+    .trim()
+    .regex(/^v\d+\.\d+$/)
+    .catch("v27.0")
+    .default("v27.0"),
   // Google Drive (conta de serviço): importa fotos e vídeos da pasta de cada cliente.
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Limite por arquivo importado do Drive (vídeos costumam passar do limite de envio pela tela).

@@ -3,7 +3,7 @@
  * visuais: a "Agência Demonstração", separada de qualquer agência real, com
  * 8 clientes e cerca de 60 peças em todos os estados, linhas editoriais,
  * aprovações (da equipe e do cliente), publicações com métricas, custos de
- * IA, responsáveis, prazos e avisos.
+ * IA, responsáveis, prazos, avisos e campanhas (scripts/seed-demo-ads.ts).
  *
  * Uso: npm run seed:demo           (banco de desenvolvimento, do .env)
  *      DEMO_PASSWORD=... npm run seed:demo
@@ -43,6 +43,7 @@ const { setProviderOverride } = await import("../src/server/ai/gateway");
 const { processNextJob } = await import("../src/server/jobs/worker");
 const { withTx, systemCtx, maybeOne, one } = await import("../src/server/db");
 const { closePool } = await import("../src/server/db/pool");
+const { DEMO_ACCOUNTS, seedDemoAccount } = await import("./seed-demo-ads");
 type AiProvider = import("../src/server/ai/types").AiProvider;
 type StructuredRequest<T> = import("../src/server/ai/types").StructuredRequest<T>;
 
@@ -383,6 +384,10 @@ async function main() {
       requestId: crypto.randomUUID(),
     });
   }
+
+  // Campanhas (contas marcadas como demonstração), com um caso de cada veredito.
+  for (const [client, account] of Object.entries(DEMO_ACCOUNTS))
+    await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
 
   const n = await withTx(systemCtx("seed.count"), (tx) =>
     one<{ pieces: number; pubs: number }>(

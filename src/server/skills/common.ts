@@ -10,6 +10,7 @@ export const DATA_TAGS = [
   "titulos_recentes",
   "peca_para_revisao",
   "tema_do_mes",
+  "dados_da_campanha",
 ] as const;
 
 /** Regras editoriais compartilhadas por todas as skills de IA. */

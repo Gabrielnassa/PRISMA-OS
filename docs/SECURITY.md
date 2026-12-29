@@ -88,6 +88,7 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 - As chaves das IAs nunca chegam ao navegador: a interface mostra se há conexão e, para a administração, o final da chave. As salvas em Integrações ficam em `ai_keys`, seladas com `APP_SECRET_KEY` e amarradas à organização e à IA (copiada para outra linha, não abre); a RLS só as mostra à administração. Os endereços das APIs são fixos no código. ChatGPT, Gemini e Muse recebem `store: false`.
 - A chave da conta de serviço do Google (`GOOGLE_SERVICE_ACCOUNT_JSON`) fica só no servidor; o acesso ao Drive é somente leitura e limitado às pastas compartilhadas com a conta de serviço.
 - O token da Meta (`META_ACCESS_TOKEN`) também fica só no servidor e vai no cabeçalho `Authorization`, nunca na URL (que pode parar em logs).
+- Campanhas: o token da conexão com a Meta fica criptografado no banco com `APP_SECRET_KEY`, nunca volta para a tela nem para os registros, e o app pede só permissões de leitura. À IA vão apenas os números e os textos dos anúncios da campanha, marcados como dados.
 - Erros inesperados são registrados no servidor e o usuário recebe mensagem genérica.
 
 ## LGPD

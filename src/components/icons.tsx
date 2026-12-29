@@ -111,6 +111,12 @@ export const Icon = {
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </svg>
   ),
+  campaigns: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M4 10v4a1 1 0 001 1h3l9 4.5v-15L8 9H5a1 1 0 00-1 1z" />
+      <path d="M8 15l1.5 5M20.5 10v4" />
+    </svg>
+  ),
   menu: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <path d="M4 6h16M4 12h16M4 18h16" />
