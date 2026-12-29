@@ -64,9 +64,9 @@ Com o Docker aberto, o PRISMA OS continua rodando mesmo se você fechar a janela
 
 - Crie a chave no Console da Anthropic (platform.claude.com). Recomendado: um workspace só para o PRISMA OS e um **limite de gasto mensal**.
 - O uso é cobrado na conta dona da chave, separado da assinatura do Claude.
-- Gastam créditos: "Gerar com IA", "Sugerir pautas", "Revisar com IA" e "Testar conexão". Editar, renderizar, exportar, o controle de qualidade e criar pelo template não gastam.
+- Gastam créditos: "Gerar com IA", "Sugerir pautas", "Revisar com IA" e "Testar". Editar, renderizar, exportar, o controle de qualidade e criar pelo template não gastam.
 - O custo de cada geração aparece em **Custos**. Dá para definir um teto mensal por cliente.
-- Depois de configurar a chave, confirme em **Integrações > Testar conexão**.
+- Depois de configurar a chave, confirme em **Integrações > Testar**.
 
 ## Backups
 
