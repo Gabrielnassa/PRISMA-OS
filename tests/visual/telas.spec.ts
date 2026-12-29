@@ -37,9 +37,10 @@ async function snap(page: Page, name: string) {
     .evaluateAll((els) => els.forEach((e) => (e.textContent = "Detalhe do ambiente")));
   // Dígitos de largura fixa: sem isso, a hora do dia muda a largura de uma data e, no celular, a
   // quebra de linha (e a altura da página) muda junto. As máscaras cobrem o texto, não o layout.
+  // A grade do calendário tem 4 a 6 semanas conforme o mês: altura fixa, já que o conteúdo fica mascarado.
   await page.addStyleTag({
     content:
-      "nextjs-portal{display:none!important} *{transition:none!important;font-variant-numeric:tabular-nums!important}",
+      "nextjs-portal{display:none!important} *{transition:none!important;font-variant-numeric:tabular-nums!important} [data-calendario]{height:900px!important;overflow:hidden!important}",
   });
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, mask: dynamic(page) });
 }
@@ -149,6 +150,7 @@ test.describe("telas com login", () => {
     ["/custos", "23-custos"],
     ["/usuarios", "24-equipe"],
     ["/historico", "25-historico"],
+    ["/integracoes/assistentes", "32-assistentes"],
     ["/configuracoes", "26-configuracoes"],
     ["/avisos", "27-avisos"],
   ] as const) {

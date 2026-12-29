@@ -14,7 +14,9 @@ export interface Member {
   email: string;
   role: Role;
   isActive: boolean;
+  /** Só a conta principal vê o último acesso das outras pessoas. */
   lastLoginAt: string | null;
+  isPrincipal: boolean;
   clientIds: string[];
 }
 
@@ -30,14 +32,16 @@ export async function listMembers(auth: AuthContext): Promise<Member[]> {
       deactivated_at: Date | null;
       last_access_at: Date | null;
       client_ids: string[] | null;
+      is_principal: boolean;
     }>(
       tx,
       `SELECT m.user_id, u.name, u.email, m.role, m.deactivated_at, m.last_access_at,
-              array_remove(array_agg(ca.client_id), NULL) AS client_ids
-       FROM memberships m JOIN users u ON u.id = m.user_id
+              array_remove(array_agg(ca.client_id), NULL) AS client_ids,
+              o.principal_user_id IS NOT DISTINCT FROM m.user_id AS is_principal
+       FROM memberships m JOIN users u ON u.id = m.user_id JOIN organizations o ON o.id = m.organization_id
        LEFT JOIN client_access ca ON ca.user_id = m.user_id AND ca.organization_id = m.organization_id
        WHERE m.organization_id = $1
-       GROUP BY m.user_id, u.name, u.email, m.role, m.deactivated_at, m.last_access_at
+       GROUP BY m.user_id, u.name, u.email, m.role, m.deactivated_at, m.last_access_at, o.principal_user_id
        ORDER BY u.name`,
       [auth.organizationId],
     );
@@ -47,7 +51,8 @@ export async function listMembers(auth: AuthContext): Promise<Member[]> {
       email: r.email,
       role: r.role,
       isActive: r.deactivated_at === null,
-      lastLoginAt: r.last_access_at?.toISOString() ?? null,
+      lastLoginAt: auth.isPrincipal || r.user_id === auth.userId ? (r.last_access_at?.toISOString() ?? null) : null,
+      isPrincipal: r.is_principal,
       clientIds: r.client_ids ?? [],
     }));
   });
@@ -123,6 +128,7 @@ export async function resetTemporaryPassword(
   if (!target) throw new NotFoundError("Usuário não encontrado.");
   if (target.role === "owner" && auth.role !== "owner")
     throw new ForbiddenError("Somente proprietários redefinem a senha de proprietários.");
+  if (target.is_principal) throw new ForbiddenError("Só a própria pessoa troca a senha da conta principal.");
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
   await withTx(systemCtx("users.reset_password"), async (tx) => {
@@ -153,10 +159,12 @@ export async function resetTemporaryPassword(
 async function loadTarget(auth: AuthContext, userId: string) {
   if (!z.string().uuid().safeParse(userId).success) throw new NotFoundError("Usuário não encontrado.");
   return withTx(userCtx(auth.userId), (tx) =>
-    maybeOne<{ role: Role }>(tx, "SELECT role FROM memberships WHERE organization_id = $1 AND user_id = $2", [
-      auth.organizationId,
-      userId,
-    ]),
+    maybeOne<{ role: Role; is_principal: boolean }>(
+      tx,
+      `SELECT m.role, o.principal_user_id IS NOT DISTINCT FROM m.user_id AS is_principal
+       FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.organization_id = $1 AND m.user_id = $2`,
+      [auth.organizationId, userId],
+    ),
   );
 }
 
@@ -170,6 +178,8 @@ export async function updateMember(
   if (!target) throw new NotFoundError("Usuário não encontrado.");
   if ((target.role === "owner" || input.role === "owner") && auth.role !== "owner")
     throw new ForbiddenError("Somente proprietários alteram proprietários.");
+  if (target.is_principal && userId !== auth.userId)
+    throw new ForbiddenError("A conta principal não pode ser alterada por outra pessoa.");
   if (userId === auth.userId && (input.role !== auth.role || !input.isActive))
     throw new ValidationError("Você não pode alterar o próprio papel nem se desativar.");
   const clientIds = z.array(z.string().uuid()).max(500).parse(input.clientIds);
@@ -244,4 +254,33 @@ export async function changeOwnPassword(auth: AuthContext, input: { current: str
     );
   });
   await revokeAllSessions(auth.userId, { exceptSessionId: auth.sessionId });
+}
+
+/** Troca o próprio login (e-mail). Pede a senha atual e encerra as outras sessões. */
+export async function changeOwnEmail(auth: AuthContext, input: { email: string; password: string }): Promise<string> {
+  const parsed = z.string().trim().toLowerCase().max(200).email().safeParse(input.email);
+  if (!parsed.success) throw new ValidationError("E-mail inválido.", { email: "Confira o endereço." });
+  const email = parsed.data;
+  await withTx(systemCtx("users.change_email"), async (tx) => {
+    const user = await one<{ email: string; password_hash: string }>(
+      tx,
+      "SELECT email, password_hash FROM users WHERE id = $1 FOR UPDATE",
+      [auth.userId],
+    );
+    if (!(await verifyPassword(input.password, user.password_hash)))
+      throw new ValidationError("A senha não confere.", { password: "Senha incorreta." });
+    if (user.email === email) throw new ValidationError("Este já é o seu login.", { email: "Informe outro e-mail." });
+    if (await maybeOne(tx, "SELECT 1 FROM users WHERE email = $1", [email]))
+      throw new ConflictError("Este e-mail não pode ser usado. Escolha outro.");
+    await tx.query("UPDATE users SET email = $2 WHERE id = $1", [auth.userId, email]);
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      action: "user.email_changed",
+      entityType: "user",
+      entityId: auth.userId,
+      metadata: { from: user.email, to: email },
+    });
+  });
+  await revokeAllSessions(auth.userId, { exceptSessionId: auth.sessionId });
+  return email;
 }

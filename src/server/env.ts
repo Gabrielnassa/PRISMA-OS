@@ -74,6 +74,8 @@ const EnvSchema = z.object({
   TIKTOK_CLIENT_SECRET: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().trim().optional(),
+  // Sites extras que podem receber o login de um assistente por MCP (separados por vírgula).
+  MCP_REDIRECT_HOSTS: z.string().default(""),
   TRUST_PROXY: z
     .enum(["true", "false"])
     .default("false")

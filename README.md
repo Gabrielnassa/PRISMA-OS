@@ -26,7 +26,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Aprovação vinculada ao hash da versão; alteração exige nova aprovação; reprovação vira sugestão revisável na memória | Aprovações |
 | Exportação PNG/ZIP (com legenda e textos alternativos) da versão aprovada; rascunhos identificados | Conteúdos → Exportar |
 | Dashboard com dados reais e filtros por cliente, período, canal e status | Início |
-| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Histórico, Custos |
+| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Atividade (conta principal), Custos |
 | Saúde do sistema e teste real de conexão com a IA | Integrações, `GET /api/health` |
 | IA à escolha: Claude (Anthropic) ou ChatGPT (OpenAI), com custos por modelo nos dois | Integrações, `.env` |
 | Pacote mensal por cliente com custo de IA estimado e linha editorial do mês (IA propõe, equipe aprova, peças criadas com as fotos do cliente) | Clientes → Linha editorial |
@@ -44,7 +44,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Link do mês: o cliente aprova ou pede ajuste em todas as peças pendentes num só link | Aprovações |
 | Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações), em PDF ou por link para o cliente | Cliente → Relatório do mês |
 | Responsável e prazo por peça (prazo vem da data da pauta), "Minhas tarefas" e próximos 7 dias nas redes | Peça, Início |
-| Avisos dentro do sistema (sino), busca rápida (Ctrl+K), histórico da agência e prévia do feed do Instagram | Menu, Histórico, Cliente → Redes |
+| Avisos dentro do sistema (sino), busca rápida (Ctrl+K), atividade da equipe e prévia do feed do Instagram | Menu, Atividade, Cliente → Redes |
 | Hospedagem na Hostinger sem VPS, com banco e arquivos no Supabase (`npm run hospedar` prepara tudo e copia os dados) | [docs/HOSTINGER.md](docs/HOSTINGER.md) |
 | Instalação num servidor (Hostinger) com HTTPS automático, backup diário e atualização em um comando | [servidor/LEIA-ME.md](servidor/LEIA-ME.md) |
 
@@ -101,6 +101,7 @@ Sem `ANTHROPIC_API_KEY` nem `OPENAI_API_KEY`, defina `AI_PROVIDER=demo` para tes
 | `npm run dev:web` / `npm run worker` | Cada processo separadamente |
 | `npm run db:migrate` | Aplica migrations pendentes (usa `MIGRATION_DATABASE_URL`) |
 | `npm run admin:create -- --org … --name … --email …` | Cria organização e proprietário |
+| `npm run acessos` | Deixa só dois logins: a conta principal e a do sócio |
 | `npm run member:add -- --org … --email … --role …` | Operador: vincula uma conta existente a outra organização |
 | `npm run user:reset-password -- --email …` | Operador: define uma senha nova (quem esqueceu a sua) e libera o bloqueio de login |
 | `npm run build` / `npm start` | Build e execução de produção |

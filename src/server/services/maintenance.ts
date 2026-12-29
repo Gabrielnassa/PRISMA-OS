@@ -25,6 +25,16 @@ export async function runMaintenance(): Promise<Record<string, number>> {
     );
     await run("sessions", "DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
     await run("loginAttempts", "DELETE FROM login_attempts WHERE created_at < now() - interval '30 days'");
+    await run("mcpCodes", "DELETE FROM mcp_codes WHERE expires_at < now() - interval '1 day'");
+    // Renovações já trocadas ficam alguns dias: é o que permite perceber o reuso de uma chave copiada.
+    await run(
+      "mcpTokens",
+      "DELETE FROM mcp_tokens WHERE expires_at < now() - interval '1 day' OR used_at < now() - interval '7 days'",
+    );
+    await run(
+      "mcpClients",
+      "DELETE FROM mcp_clients k WHERE k.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM mcp_connections c WHERE c.client_id = k.id AND c.revoked_at IS NULL)",
+    );
     const pubs = await tx.query<{ id: string }>(
       "SELECT id FROM publications WHERE status IN ('published', 'failed', 'cancelled') AND updated_at < now() - interval '1 day' AND updated_at > now() - interval '8 days'",
     );

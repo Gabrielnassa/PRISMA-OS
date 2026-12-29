@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireAuth } from "@/server/auth/next";
 import { bool, runAction, str, type ActionState } from "@/server/actions";
 import { updateOrganization } from "@/server/services/organizations";
-import { changeOwnPassword } from "@/server/services/users";
+import { changeOwnEmail, changeOwnPassword } from "@/server/services/users";
 import { ValidationError } from "@/server/errors";
 
 export async function orgSettingsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -30,6 +30,16 @@ export async function passwordAction(_prev: ActionState, form: FormData): Promis
     return { message: "Senha alterada. Outras sessões foram encerradas." };
   });
   if (result.status === "ok" && str(form, "redirectTo") === "/") redirect("/");
+  if (result.status === "ok") refresh();
+  return result;
+}
+
+export async function emailAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  const result = await runAction<undefined>(async () => {
+    const email = await changeOwnEmail(auth, { email: str(form, "email"), password: str(form, "password") });
+    return { message: `Login trocado. No próximo acesso, entre com ${email}.` };
+  });
   if (result.status === "ok") refresh();
   return result;
 }

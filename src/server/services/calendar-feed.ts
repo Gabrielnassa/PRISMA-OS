@@ -56,12 +56,18 @@ export async function createCalendarFeed(auth: AuthContext): Promise<string> {
 }
 
 export async function revokeCalendarFeed(auth: AuthContext): Promise<void> {
-  await withTx(userCtx(auth.userId), (tx) =>
-    tx.query("DELETE FROM calendar_feeds WHERE organization_id = $1 AND user_id = $2", [
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const { rowCount } = await tx.query("DELETE FROM calendar_feeds WHERE organization_id = $1 AND user_id = $2", [
       auth.organizationId,
       auth.userId,
-    ]),
-  );
+    ]);
+    if (rowCount)
+      await audit(tx, userActor(auth), {
+        organizationId: auth.organizationId,
+        action: "calendar.feed_removed",
+        entityType: "calendar_feed",
+      });
+  });
 }
 
 /** Texto em ICS: escapa vírgula, ponto e vírgula, barra e quebra de linha; dobra linhas longas. */

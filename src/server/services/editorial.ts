@@ -359,6 +359,14 @@ export async function updateEditorialItem(
       "UPDATE editorial_items SET title = $2, brief = $3, cta = $4, objective = $5, format = $6, planned_date = $7::date WHERE id = $1",
       [itemId, d.title, d.brief, d.cta, d.objective, d.format, d.plannedDate],
     );
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: item.client_id,
+      action: "editorial.item_updated",
+      entityType: "editorial_item",
+      entityId: itemId,
+      metadata: { title: d.title },
+    });
   });
 }
 

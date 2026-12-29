@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     userName: auth.userName,
     roleLabel: ROLE_LABELS[auth.role],
     isAdmin: can(auth.role, "users.manage"),
+    isPrincipal: auth.isPrincipal,
     unread: await unreadCount(auth),
     ai: provider.configured
       ? provider.isDemo

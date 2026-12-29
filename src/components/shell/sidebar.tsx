@@ -9,8 +9,8 @@ import { PrismaWordmark } from "../brand/logo";
 import { logoutAction } from "@/app/(app)/actions";
 import { CommandPalette, SearchButton } from "./command-palette";
 
-/** `admin`: só aparece para proprietários e administradores (as páginas também recusam os demais). */
-type Item = { href: string; label: string; icon: keyof typeof Icon; admin?: boolean };
+/** `admin`: só aparece para proprietários e administradores (as páginas também recusam os demais). `principal`: só para a conta principal. */
+type Item = { href: string; label: string; icon: keyof typeof Icon; admin?: boolean; principal?: boolean };
 
 const SECTIONS: Array<{ title: string; items: Item[] }> = [
   {
@@ -39,7 +39,7 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
       { href: "/integracoes", label: "Integrações", icon: "integrations" },
       { href: "/custos", label: "Custos", icon: "costs", admin: true },
       { href: "/usuarios", label: "Equipe", icon: "users", admin: true },
-      { href: "/historico", label: "Histórico", icon: "reports", admin: true },
+      { href: "/historico", label: "Atividade", icon: "reports", principal: true },
       { href: "/configuracoes", label: "Configurações", icon: "settings" },
     ],
   },
@@ -50,6 +50,7 @@ export interface ShellInfo {
   userName: string;
   roleLabel: string;
   isAdmin: boolean;
+  isPrincipal: boolean;
   unread: number;
   ai: { state: "ready" | "demo" | "off"; label: string; detail: string };
 }
@@ -63,7 +64,17 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
 }
 
-function Nav({ pathname, onNavigate, isAdmin }: { pathname: string; onNavigate?: () => void; isAdmin: boolean }) {
+function Nav({
+  pathname,
+  onNavigate,
+  isAdmin,
+  isPrincipal,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+  isAdmin: boolean;
+  isPrincipal: boolean;
+}) {
   return (
     <nav aria-label="Navegação principal" className="flex flex-col gap-5">
       {SECTIONS.map((section) => (
@@ -71,7 +82,7 @@ function Nav({ pathname, onNavigate, isAdmin }: { pathname: string; onNavigate?:
           <div className="mb-1 px-2 text-xs font-medium tracking-[0.05em] text-muted uppercase">{section.title}</div>
           <ul className="flex flex-col gap-px">
             {section.items
-              .filter((item) => isAdmin || !item.admin)
+              .filter((item) => (isAdmin || !item.admin) && (isPrincipal || !item.principal))
               .map((item) => {
                 const IconCmp = Icon[item.icon];
                 const active = isActive(pathname, item.href);
@@ -177,7 +188,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
   }, [open]);
   return (
     <>
-      <CommandPalette />
+      <CommandPalette isPrincipal={info.isPrincipal} />
       <aside className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
           <Link href="/" aria-label="PRISMA OS, início">
@@ -186,7 +197,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
         </div>
         <Workspace name={info.organizationName} />
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-          <Nav pathname={pathname} isAdmin={info.isAdmin} />
+          <Nav pathname={pathname} isAdmin={info.isAdmin} isPrincipal={info.isPrincipal} />
         </div>
         <Footer info={info} />
       </aside>
@@ -239,7 +250,12 @@ export function Sidebar({ info }: { info: ShellInfo }) {
             </div>
             <Workspace name={info.organizationName} />
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-              <Nav pathname={pathname} onNavigate={() => setOpen(false)} isAdmin={info.isAdmin} />
+              <Nav
+                pathname={pathname}
+                onNavigate={() => setOpen(false)}
+                isAdmin={info.isAdmin}
+                isPrincipal={info.isPrincipal}
+              />
             </div>
             <Footer info={info} />
           </div>

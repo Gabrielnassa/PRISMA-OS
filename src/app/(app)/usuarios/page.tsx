@@ -37,14 +37,19 @@ export default async function UsersPage() {
                 <div className="text-sm text-muted">{m.email}</div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge>{ROLE_LABELS[m.role]}</Badge>
+                  {m.isPrincipal ? <Badge>Conta principal</Badge> : null}
                   {!m.isActive ? <Badge tone="danger">Inativo</Badge> : null}
                 </div>
-                <div className="mt-1 text-xs text-muted">Último acesso: {formatDateTime(m.lastLoginAt)}</div>
-                {m.userId !== auth.userId && (m.role !== "owner" || auth.role === "owner") ? (
+                {auth.isPrincipal || m.userId === auth.userId ? (
+                  <div className="mt-1 text-xs text-muted">Último acesso: {formatDateTime(m.lastLoginAt)}</div>
+                ) : null}
+                {m.userId !== auth.userId && !m.isPrincipal && (m.role !== "owner" || auth.role === "owner") ? (
                   <ResetPasswordForm userId={m.userId} email={m.email} />
                 ) : null}
               </div>
-              {m.role === "owner" && auth.role !== "owner" ? (
+              {m.isPrincipal && m.userId !== auth.userId ? (
+                <p className="text-sm text-muted">Só a própria pessoa altera a conta principal.</p>
+              ) : m.role === "owner" && auth.role !== "owner" ? (
                 <p className="text-sm text-muted">Somente proprietários alteram proprietários.</p>
               ) : (
                 <MemberForm

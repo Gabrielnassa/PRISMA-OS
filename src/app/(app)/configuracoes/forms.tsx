@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Field, Input, Textarea } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
-import { orgSettingsAction, passwordAction } from "./actions";
+import { emailAction, orgSettingsAction, passwordAction } from "./actions";
 
 export function OrgSettingsForm({
   org,
@@ -81,6 +81,26 @@ export function PasswordForm({ redirectTo, stacked = false }: { redirectTo?: str
         <SubmitButton variant={stacked ? "primary" : "secondary"} className={stacked ? "h-10 w-full" : undefined}>
           {stacked ? "Salvar e continuar" : "Alterar senha"}
         </SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function EmailForm() {
+  const [state, action] = useActionState(emailAction, { status: "idle" });
+  return (
+    <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-5 md:grid-cols-2">
+      <Field label="Novo e-mail de login" htmlFor="em-new">
+        <Input id="em-new" name="email" type="email" autoComplete="email" required maxLength={200} />
+      </Field>
+      <Field label="Sua senha" htmlFor="em-password" hint="Para confirmar que é você.">
+        <Input id="em-password" name="password" type="password" autoComplete="current-password" required />
+      </Field>
+      <div className="md:col-span-2">
+        <FormMessage state={state} />
+      </div>
+      <div>
+        <SubmitButton variant="secondary">Trocar login</SubmitButton>
       </div>
     </ActionForm>
   );

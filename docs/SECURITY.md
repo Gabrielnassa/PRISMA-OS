@@ -26,6 +26,9 @@ Testes: `tests/integration/isolation.test.ts` (organizações, membros sem atrib
 ## Autenticação e sessões
 
 - Senhas com **scrypt** (N=2¹⁵, r=8, p=1, sal aleatório) e comparação em tempo constante; e-mail inexistente consome o mesmo tempo (hash fictício).
+- Conta principal: uma por agência (`organizations.principal_user_id`). Só ela vê a página Atividade e o último acesso das outras pessoas; o banco aplica a mesma regra em `audit_logs` (as demais veem o que elas próprias fizeram e a trilha das peças dos clientes que acessam). Outra pessoa proprietária não altera, não desativa e não redefine a senha dela. Trocar a conta principal só pelo servidor (`npm run acessos`).
+- Trocar o próprio login ou senha pede a senha atual, encerra as outras sessões e fica registrado.
+- Assistentes por MCP (`/api/mcp`): OAuth com PKCE, login da própria pessoa, acesso de 1 hora com renovação trocada a cada uso, só o hash no banco, retorno só para endereços conhecidos (`MCP_REDIRECT_HOSTS` amplia). As ferramentas usam os mesmos serviços das telas, com o papel da pessoa; nenhuma aprova, publica, apaga ou muda verba.
 - Política mínima: 10 caracteres com letras e números. Usuários convidados recebem senha temporária que **expira em 7 dias** e cuja troca é **obrigatória**: enquanto não for trocada, todas as páginas levam a `/trocar-senha` e as rotas de API respondem 403.
 - Sessão: token de 256 bits; só o SHA-256 é guardado. Cookie `httpOnly`, `SameSite=Lax`, `Secure` em produção, expiração configurável (`SESSION_TTL_HOURS`).
 - Troca de senha e redefinição revogam as outras sessões. A desativação de um membro vale **só para a organização** que a fez (`memberships.deactivated_at`) e revoga apenas as sessões abertas nessa organização; um administrador não consegue bloquear a conta de alguém em outra agência.

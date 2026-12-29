@@ -46,5 +46,7 @@ export function Textarea(props: ComponentProps<"textarea">) {
 }
 
 export function Select(props: ComponentProps<"select">) {
-  return <select {...props} className={cx(inputClass, "seta h-8 pr-8 max-md:h-11", props.className)} />;
+  // Uma largura própria (w-48) substitui a largura total: as duas classes juntas deixariam a total valendo.
+  const base = /(^|\s)w-/.test(props.className ?? "") ? inputClass.replace(/(^|\s)w-full(?=\s|$)/, "") : inputClass;
+  return <select {...props} className={cx(base, "seta h-8 pr-8 max-md:h-11", props.className)} />;
 }

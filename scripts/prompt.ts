@@ -7,9 +7,10 @@ import { Writable } from "node:stream";
  * a linha (Backspace, por exemplo). Ctrl+C e Ctrl+D encerram sem alterar nada.
  */
 function readLine(question: string, hidden: boolean): Promise<string> {
-  if (hidden) process.stdout.write(question);
   const output = hidden ? new Writable({ write: (_chunk, _encoding, done) => done() }) : process.stdout;
   const rl = readline.createInterface({ input: process.stdin, output, terminal: Boolean(process.stdin.isTTY) });
+  // A pergunta só aparece com o terminal já sem eco: nem quem digita rápido vê a senha na tela.
+  if (hidden) process.stdout.write(question);
   return new Promise((resolve) => {
     let answered = false;
     rl.on("SIGINT", () => {

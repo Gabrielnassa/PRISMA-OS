@@ -3,7 +3,7 @@
  * controle e qualquer valor que, interpretado pelo navegador, saia da origem.
  */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || next.length > 500) return "/";
+  if (!next || next.length > 2000) return "/";
   if (/[\\\u0000-\u001f\u007f]/.test(next)) return "/";
   if (!next.startsWith("/") || next.startsWith("//")) return "/";
   try {

@@ -22,14 +22,14 @@ const PAGES: Hit[] = [
   ["Integrações", "/integracoes"],
   ["Custos", "/custos"],
   ["Equipe", "/usuarios"],
-  ["Histórico", "/historico"],
+  ["Atividade", "/historico"],
   ["Configurações", "/configuracoes"],
 ].map(([title, href]) => ({ kind: "page" as const, id: href!, title: title!, detail: "Página", href: href! }));
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Busca rápida: Ctrl+K (ou ⌘K) em qualquer tela. */
-export function CommandPalette() {
+export function CommandPalette({ isPrincipal }: { isPrincipal: boolean }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -61,7 +61,8 @@ export function CommandPalette() {
   }, [open]);
 
   useEffect(() => {
-    const pages = q.trim() ? PAGES.filter((p) => norm(p.title).includes(norm(q.trim()))) : PAGES.slice(0, 7);
+    const allowed = PAGES.filter((p) => isPrincipal || p.href !== "/historico");
+    const pages = q.trim() ? allowed.filter((p) => norm(p.title).includes(norm(q.trim()))) : allowed.slice(0, 7);
     if (q.trim().length < 2) {
       const t = setTimeout(() => {
         setHits(pages);
@@ -84,7 +85,7 @@ export function CommandPalette() {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [q]);
+  }, [q, isPrincipal]);
 
   function close() {
     ref.current?.close();

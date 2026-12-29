@@ -20,7 +20,7 @@ export async function apiAuth(): Promise<AuthContext> {
  */
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
-  if (!origin) throw new ForbiddenError("Requisição sem origem identificável.");
+  if (!origin || !URL.canParse(origin)) throw new ForbiddenError("Requisição sem origem identificável.");
   const originHost = new URL(origin).host;
   const allowed = new Set<string>();
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");

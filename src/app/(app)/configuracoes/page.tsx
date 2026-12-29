@@ -3,7 +3,7 @@ import { requireAuth } from "@/server/auth/next";
 import { getOrganization } from "@/server/services/organizations";
 import { can } from "@/server/authz/permissions";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
-import { OrgSettingsForm, PasswordForm } from "./forms";
+import { EmailForm, OrgSettingsForm, PasswordForm } from "./forms";
 
 export const metadata: Metadata = { title: "Configurações" };
 
@@ -24,10 +24,19 @@ export default async function SettingsPage() {
           canEdit={can(auth.role, "org.manage")}
         />
       </Card>
+      <Card id="login" className="mb-6">
+        <CardHeader title="Meu login" description={auth.email} />
+        <EmailForm />
+      </Card>
       <Card id="senha">
-        <CardHeader title="Minha senha" description={auth.email} />
+        <CardHeader title="Minha senha" />
         <PasswordForm />
       </Card>
+      {auth.isPrincipal ? null : (
+        <p className="mt-6 text-sm text-muted">
+          O que é feito no PRISMA OS fica registrado e pode ser visto pela conta principal da agência.
+        </p>
+      )}
     </>
   );
 }

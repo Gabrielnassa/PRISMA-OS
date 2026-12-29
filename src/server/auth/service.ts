@@ -145,10 +145,12 @@ export async function resolveSession(token: string | undefined | null): Promise<
       organization_id: string;
       organization_name: string;
       role: string;
+      is_principal: boolean;
     }>(
       tx,
       `SELECT s.id AS session_id, s.last_seen_at, u.id AS user_id, u.name AS user_name, u.email,
-              u.must_change_password, o.id AS organization_id, o.name AS organization_name, m.role
+              u.must_change_password, o.id AS organization_id, o.name AS organization_name, m.role,
+              o.principal_user_id IS NOT DISTINCT FROM u.id AS is_principal
        FROM sessions s
        JOIN users u ON u.id = s.user_id AND u.is_active
        JOIN organizations o ON o.id = s.organization_id
@@ -169,6 +171,7 @@ export async function resolveSession(token: string | undefined | null): Promise<
       organizationName: row.organization_name,
       role: row.role,
       mustChangePassword: row.must_change_password,
+      isPrincipal: row.is_principal,
     };
   });
 }

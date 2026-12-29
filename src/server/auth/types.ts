@@ -10,4 +10,6 @@ export interface AuthContext {
   organizationName: string;
   role: Role;
   mustChangePassword: boolean;
+  /** Conta principal da agência: a única que vê a atividade das outras pessoas. */
+  isPrincipal: boolean;
 }

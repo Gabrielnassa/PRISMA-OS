@@ -140,9 +140,18 @@ export async function saveSmtp(
 
 export async function removeSmtp(auth: AuthContext): Promise<void> {
   assertCan(auth.role, "integrations.manage");
-  await withTx(userCtx(auth.userId), (tx) =>
-    tx.query("DELETE FROM integration_apps WHERE organization_id = $1 AND provider = 'smtp'", [auth.organizationId]),
-  );
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const { rowCount } = await tx.query(
+      "DELETE FROM integration_apps WHERE organization_id = $1 AND provider = 'smtp'",
+      [auth.organizationId],
+    );
+    if (rowCount)
+      await audit(tx, userActor(auth), {
+        organizationId: auth.organizationId,
+        action: "integration.smtp_removed",
+        entityType: "integration_app",
+      });
+  });
 }
 
 export async function smtpConfig(organizationId: string): Promise<SmtpConfig | null> {

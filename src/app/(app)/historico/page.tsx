@@ -1,13 +1,24 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
-import { can } from "@/server/authz/permissions";
 import { listClients } from "@/server/services/clients";
-import { listHistory, type HistoryEntry } from "@/server/services/history";
+import { listHistory, teamActivity, type HistoryEntry } from "@/server/services/history";
 import { AUDIT_GROUPS, AUDIT_LABELS } from "@/lib/audit-labels";
-import { Card, EmptyState, PageHeader, Select, buttonClass, formatDateTime } from "@/components/ui";
+import {
+  Card,
+  EmptyState,
+  PageHeader,
+  SectionTitle,
+  Select,
+  Table,
+  Td,
+  Th,
+  buttonClass,
+  formatDateTime,
+  formatRelative,
+} from "@/components/ui";
 
-export const metadata: Metadata = { title: "Histórico" };
+export const metadata: Metadata = { title: "Atividade" };
 
 /** Link para o que a ação tocou, quando faz sentido abrir. */
 function target(e: HistoryEntry): string | null {
@@ -29,29 +40,75 @@ function detail(e: HistoryEntry): string {
   if (typeof m.note === "string" && m.note) parts.push(`“${m.note.slice(0, 120)}”`);
   if (typeof m.filename === "string") parts.push(m.filename);
   if (typeof m.title === "string") parts.push(m.title);
+  if (typeof m.from === "string" && typeof m.to === "string") parts.push(`${m.from} → ${m.to}`);
+  if (typeof m.app === "string") parts.push(m.app);
   return parts.join(" · ");
 }
 
 export default async function HistoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cliente?: string; tipo?: string; pagina?: string }>;
+  searchParams: Promise<{ cliente?: string; tipo?: string; pessoa?: string; pagina?: string }>;
 }) {
   const auth = await requireAuth();
-  if (!can(auth.role, "audit.view"))
-    return <EmptyState title="Acesso restrito" description="O histórico da agência fica com a administração." />;
+  if (!auth.isPrincipal)
+    return <EmptyState title="Acesso restrito" description="A atividade da equipe fica com a conta principal." />;
   const sp = await searchParams;
-  const clients = await listClients(auth, { includeArchived: true });
+  const [clients, people] = await Promise.all([listClients(auth, { includeArchived: true }), teamActivity(auth)]);
+  const personId = people.some((p) => p.userId === sp.pessoa) ? sp.pessoa : undefined;
   const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente : undefined;
   const group = sp.tipo && sp.tipo in AUDIT_GROUPS ? sp.tipo : undefined;
   const page = Math.max(1, Number(sp.pagina) || 1);
-  const { items, total, pageSize } = await listHistory(auth, { clientId, group, page });
+  const { items, total, pageSize } = await listHistory(auth, { clientId, group, personId, page });
   const href = (p: number) =>
-    `/historico?${new URLSearchParams({ ...(clientId ? { cliente: clientId } : {}), ...(group ? { tipo: group } : {}), pagina: String(p) })}`;
+    `/historico?${new URLSearchParams({ ...(clientId ? { cliente: clientId } : {}), ...(group ? { tipo: group } : {}), ...(personId ? { pessoa: personId } : {}), pagina: String(p) })}`;
   return (
     <>
-      <PageHeader title="Histórico" description="Tudo o que foi feito no sistema, por quem e quando" />
+      <PageHeader
+        title="Atividade"
+        description="O que cada pessoa fez no sistema. Só a conta principal vê esta página."
+      />
+      <SectionTitle>Últimos 7 dias</SectionTitle>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Pessoa</Th>
+            <Th className="text-right">Entradas</Th>
+            <Th className="text-right">Peças e pautas</Th>
+            <Th className="text-right">Aprovações</Th>
+            <Th className="text-right">Publicações</Th>
+            <Th className="text-right">Outras</Th>
+            <Th>Última ação</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {people.map((p) => (
+            <tr key={p.userId}>
+              <Td>
+                <Link href={`/historico?pessoa=${p.userId}`} className="font-medium text-fg hover:underline">
+                  {p.name}
+                </Link>
+              </Td>
+              {[p.logins, p.content, p.approvals, p.publications, p.other].map((n, i) => (
+                <Td key={i} className="tabular text-right">
+                  {n}
+                </Td>
+              ))}
+              <Td className="text-muted">{p.lastAt ? formatRelative(p.lastAt) : "Nenhuma"}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <SectionTitle className="mt-10">Registro completo</SectionTitle>
       <form className="mb-6 flex flex-wrap gap-2" action="/historico">
+        <Select name="pessoa" defaultValue={personId ?? ""} aria-label="Pessoa" className="w-48">
+          <option value="">Todas as pessoas</option>
+          {people.map((p) => (
+            <option key={p.userId} value={p.userId}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
         <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente" className="w-60">
           <option value="">Todos os clientes</option>
           {clients.map((c) => (
@@ -82,7 +139,9 @@ export default async function HistoryPage({
               const d = detail(e);
               return (
                 <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-5 py-3 text-base">
-                  <span className="tabular w-32 shrink-0 text-sm text-muted">{formatDateTime(e.createdAt)}</span>
+                  <span className="tabular w-36 shrink-0 text-sm whitespace-nowrap text-muted">
+                    {formatDateTime(e.createdAt)}
+                  </span>
                   <span className="min-w-0 flex-1">
                     {link ? (
                       <Link href={link} className="font-medium text-fg hover:underline">

@@ -59,6 +59,7 @@ export async function createOrganizationWithOwner(input: {
       org.id,
       user.id,
     ]);
+    await tx.query("UPDATE organizations SET principal_user_id = $2 WHERE id = $1", [org.id, user.id]);
     for (const p of DEFAULT_PRICES) {
       await tx.query(
         `INSERT INTO provider_prices (organization_id, provider, model, input_usd_per_mtok, output_usd_per_mtok,
