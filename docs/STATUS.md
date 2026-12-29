@@ -27,6 +27,7 @@ Objetivo da etapa (seções 25, 26 e 30): fundação do PRISMA OS e o ciclo comp
 | Google Drive | Pasta do Drive por cliente; "Importar agora" traz fotos, vídeos e PDFs para a biblioteca (até 25 por clique, sem repetir), pela API oficial com conta de serviço (só leitura) |
 | Operação do mês | Painel com o mês de cada cliente (produzido × contratado, linha editorial, pendências com atalho), calendário das pautas de todos os clientes, entrega do mês em ZIP (só versões aprovadas), copiar legenda, duplicar peça, primeiros passos do cliente, filtro por cliente em Aprovações |
 | IA à escolha | Claude (Anthropic) ou ChatGPT (OpenAI) pelo mesmo gateway, skills, fila, qualidade e custos |
+| Funil e resultados | Leads por cliente com etapas (MQL, SQL, cliente), histórico, CSV e recebimento de formulários de qualquer site por endereço secreto; páginas de destino com conversão e comparação de botões; gerador de UTM; números do mês com ROI, ROAS, CAC, LTV, MRR, ARR, churn e CPL, dizendo o que falta; NPS por link público; glossário; anonimização e retenção de leads ([FUNIL.md](FUNIL.md)). Investimento em anúncios é digitado até a leitura das contas ser ligada |
 | Gestão | Dashboard com dados reais e filtros por cliente, período, canal e status; custos por execução e por cliente, tarifas com fonte, tetos mensais; integrações com diagnóstico e teste real; usuários e permissões; configurações |
 
 Módulos das fases 3–6 (estratégias, calendário, automações, relatórios, sites, campanhas) aparecem no menu como "próximas fases", desabilitados — nada é simulado.
