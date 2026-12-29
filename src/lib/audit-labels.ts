@@ -49,6 +49,9 @@ export const AUDIT_LABELS: Record<string, string> = {
   "integration.app_removed": "Chaves de app removidas",
   "integration.smtp_saved": "E-mail configurado",
   "integration.tested": "Teste da IA",
+  "integration.ai_key_saved": "Chave de IA salva",
+  "integration.ai_key_removed": "Chave de IA removida",
+  "integration.ai_route_saved": "IA da tarefa alterada",
   "webhook.created": "Webhook criado",
   "webhook.deleted": "Webhook removido",
   "calendar.feed_created": "Endereço da agenda gerado",
@@ -58,6 +61,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "price.added": "Tarifa cadastrada",
   "ai.run_succeeded": "Execução de IA concluída",
   "ai.run_failed": "Execução de IA falhou",
+  "ai.comparison_created": "IAs comparadas",
+  "ai.comparison_voted": "Voto na comparação de IAs",
 };
 
 export const AUDIT_GROUPS: Record<string, string> = {
