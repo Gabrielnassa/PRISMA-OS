@@ -101,6 +101,12 @@ export interface ClientDeletionSummary {
   memories: number;
   skills: number;
   aiRuns: number;
+  /** Dados pessoais do funil: leads (com o histórico) e respostas de NPS. */
+  leads: number;
+  npsResponses: number;
+  landingPages: number;
+  /** Meses com números de resultado informados. */
+  resultMonths: number;
   /** Gerações na fila ou em andamento: a exclusão espera por elas. */
   inProgress: boolean;
 }
@@ -113,6 +119,10 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     memories: number;
     skills: number;
     ai_runs: number;
+    leads: number;
+    nps_responses: number;
+    landing_pages: number;
+    result_months: number;
     busy: boolean;
   }>(
     tx,
@@ -122,6 +132,10 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
             (SELECT count(*)::int FROM client_memories WHERE client_id = $1) AS memories,
             (SELECT count(*)::int FROM custom_skills WHERE client_id = $1) AS skills,
             (SELECT count(*)::int FROM ai_runs WHERE client_id = $1) AS ai_runs,
+            (SELECT count(*)::int FROM leads WHERE client_id = $1) AS leads,
+            (SELECT count(*)::int FROM nps_responses WHERE client_id = $1) AS nps_responses,
+            (SELECT count(*)::int FROM landing_pages WHERE client_id = $1) AS landing_pages,
+            (SELECT count(*)::int FROM client_monthly_results WHERE client_id = $1) AS result_months,
             EXISTS (SELECT 1 FROM content_items WHERE client_id = $1 AND status = 'generating')
               OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND status IN ('queued', 'running')) AS busy`,
     [client.id],
@@ -134,6 +148,10 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     memories: r.memories,
     skills: r.skills,
     aiRuns: r.ai_runs,
+    leads: r.leads,
+    npsResponses: r.nps_responses,
+    landingPages: r.landing_pages,
+    resultMonths: r.result_months,
     inProgress: r.busy,
   };
 }
@@ -146,8 +164,8 @@ export async function getClientDeletionSummary(auth: AuthContext, clientId: stri
 
 /**
  * Exclui o cliente e tudo dele: perfil da marca, memória, arquivos, conteúdos
- * (versões, aprovações, comentários), limite de custos, tarefas e skills
- * exclusivas. A pessoa confirma digitando o nome do cliente.
+ * (versões, aprovações, comentários), leads e histórico, páginas de destino,
+ * resultados, NPS, limite de custos, tarefas e skills exclusivas. A pessoa confirma digitando o nome do cliente.
  */
 export async function deleteClient(
   auth: AuthContext,
@@ -197,6 +215,10 @@ export async function deleteClient(
         memories: summary.memories,
         skills: summary.skills,
         aiRuns: summary.aiRuns,
+        leads: summary.leads,
+        npsResponses: summary.npsResponses,
+        landingPages: summary.landingPages,
+        resultMonths: summary.resultMonths,
       },
     });
     return { summary, keys };

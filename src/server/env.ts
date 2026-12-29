@@ -56,6 +56,9 @@ const EnvSchema = z.object({
   TIKTOK_CLIENT_SECRET: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().trim().optional(),
+  // Retenção de leads (LGPD): depois de tantos meses sem mudança, o lead que não
+  // virou cliente é anonimizado pela limpeza periódica. Vazio: não anonimiza sozinho.
+  LEAD_RETENTION_MONTHS: z.coerce.number().int().min(1).max(120).optional(),
   TRUST_PROXY: z
     .enum(["true", "false"])
     .default("false")
