@@ -555,6 +555,10 @@ describe("diagnósticos", () => {
     expect(sent).not.toContain(TOKEN);
     expect((await listDiagnoses(owner, open!.entityId))[0]!.ai?.explanation).toBe(ai.explanation);
 
+    // "Explicar de novo" pede outra resposta, sem reaproveitar a guardada.
+    await explainDiagnosis(owner, open!.id);
+    expect(provider.requests).toHaveLength(2);
+
     const idea = await getDiagnosisBriefing(owner, open!.id, 0);
     expect(idea).toMatchObject({ clientId, title: "Ideia de demonstração" });
     expect(idea!.text).toContain("Agende já");

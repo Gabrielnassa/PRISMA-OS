@@ -318,7 +318,11 @@ export async function explainDiagnosis(auth: AuthContext, diagnosisId: string): 
   }
   const ai: DiagnosisAi = { ...r.output, isDemo: r.isDemo, model: r.model, at: new Date().toISOString() };
   await withTx(userCtx(auth.userId), (tx) =>
-    tx.query("UPDATE ad_diagnoses SET ai = $2 WHERE id = $1", [d.id, JSON.stringify(ai)]),
+    // Conta a tentativa também no acerto: "Explicar de novo" pede um texto novo, não o mesmo guardado.
+    tx.query("UPDATE ad_diagnoses SET ai = $2, ai_attempts = ai_attempts + 1 WHERE id = $1", [
+      d.id,
+      JSON.stringify(ai),
+    ]),
   );
   return ai;
 }
