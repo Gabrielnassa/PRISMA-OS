@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/ads/auto-refresh";
 import { CampaignTable, type Sort, type SortKey } from "@/components/ads/campaign-table";
-import { Alert, EmptyState, LinkButton, PageHeader, Select, buttonClass } from "@/components/ui";
+import { Alert, Badge, EmptyState, LinkButton, PageHeader, Select, buttonClass, cx } from "@/components/ui";
 import { COLUMN_IDS, COLUMNS_COOKIE, parseColumns } from "@/lib/ads/columns";
 import { shortDate } from "@/lib/ads/dates";
 import { VERDICT_LABELS, VERDICTS, type Verdict } from "@/lib/ads/verdict";
@@ -130,8 +130,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         />
       ) : (
         <>
-          <form className="mb-4 flex flex-wrap items-center gap-2" action="/campanhas" aria-label="Filtros">
-            <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente" className="w-56 max-md:w-full">
+          <form
+            className="mb-4 grid gap-2 md:grid-cols-[220px_180px_180px_auto_auto] md:items-center md:justify-start"
+            action="/campanhas"
+            aria-label="Filtros"
+          >
+            <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente">
               <option value="">Todos os clientes</option>
               {clients
                 .filter((c) => c.status !== "archived" || c.id === clientId)
@@ -141,7 +145,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   </option>
                 ))}
             </Select>
-            <Select name="veredito" defaultValue={verdict ?? ""} aria-label="Veredito" className="w-44">
+            <Select name="veredito" defaultValue={verdict ?? ""} aria-label="Veredito">
               <option value="">Todos os vereditos</option>
               {VERDICTS.map((v) => (
                 <option key={v} value={v}>
@@ -149,7 +153,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 </option>
               ))}
             </Select>
-            <Select name="periodo" defaultValue={period} aria-label="Período" className="w-44">
+            <Select name="periodo" defaultValue={period} aria-label="Período">
               {PERIODS.map((p) => (
                 <option key={p} value={p}>
                   {PERIOD_LABELS[p]}
@@ -162,9 +166,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <input type="hidden" name="dir" value={sort.dir} />
               </>
             ) : null}
-            <button type="submit" className={buttonClass("secondary")}>
+            <button type="submit" className={cx(buttonClass("secondary"), "justify-self-start")}>
               Filtrar
             </button>
+            {visible.some((r) => r.isDemo) ? <Badge className="justify-self-start">Dados de demonstração</Badge> : null}
           </form>
 
           {visible.length ? (
@@ -173,11 +178,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 rows={visible}
                 columns={columns}
                 showClient={!clientId}
-                sort={sort}
+                sort={sort ?? { key: "veredito", dir: "asc" }}
                 sortHref={(k) =>
                   href({
                     ordem: k,
-                    dir: sort?.key === k ? (sort.dir === "asc" ? "desc" : "asc") : FIRST_DIR(k),
+                    dir: (sort?.key ?? "veredito") === k ? (sort?.dir === "desc" ? "asc" : "desc") : FIRST_DIR(k),
                   })
                 }
               />
@@ -185,7 +190,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <p className="tabular">
                   {plural(rows.length, "campanha", "campanhas")}
                   {window?.days ? ` · ${shortDate(window.since)} a ${shortDate(window.until)}, sem contar hoje` : ""}
-                  {" · o veredito olha sempre os últimos dias definidos nas regras do cliente"}
+                  {" · o período não muda o veredito"}
                 </p>
                 {pages > 1 ? (
                   <nav aria-label="Páginas" className="flex items-center gap-3">

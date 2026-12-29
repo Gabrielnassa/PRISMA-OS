@@ -4,7 +4,6 @@ import { SyncButton } from "@/components/ads/sync-button";
 import { InlineAction } from "@/components/inline-action";
 import {
   Alert,
-  Badge,
   Dot,
   EmptyState,
   LinkButton,
@@ -187,7 +186,7 @@ export async function TrafficTab({
                 Atualizado
               </Th>
               {canManage ? (
-                <Th scope="col">
+                <Th scope="col" className="relative">
                   <span className="sr-only">Ações</span>
                 </Th>
               ) : null}
@@ -198,11 +197,7 @@ export async function TrafficTab({
               <tr key={a.id} className="hover:bg-surface">
                 <Td>
                   <span className="font-medium">{a.name || a.externalId}</span>{" "}
-                  {a.isDemo ? (
-                    <Badge className="ml-1">Dados de demonstração</Badge>
-                  ) : (
-                    <span className="tabular font-mono text-sm text-muted">{a.externalId}</span>
-                  )}
+                  {a.isDemo ? null : <span className="tabular font-mono text-sm text-muted">{a.externalId}</span>}
                 </Td>
                 <Td>
                   <AccountStatus account={a} />
@@ -250,7 +245,7 @@ export async function TrafficTab({
 const isReading = (a: AdAccount) => a.connected && (a.syncStatus === "pending" || a.syncStatus === "syncing");
 
 function AccountStatus({ account: a }: { account: AdAccount }) {
-  if (a.isDemo) return <Dot>Sem leitura</Dot>;
+  if (a.isDemo) return <Dot>Dados de demonstração</Dot>;
   if (!a.connected) return <Dot tone="danger">Reconectar</Dot>;
   if (a.syncStatus === "error") return <Dot tone="danger">Falhou</Dot>;
   if (isReading(a)) return <Dot>{a.lastSyncedAt ? "Atualizando" : "Primeira leitura"}</Dot>;

@@ -4,7 +4,7 @@ import { COLUMNS, CPL_HELP, type ColumnId } from "@/lib/ads/columns";
 import { formatChange, formatCount, formatDecimal, formatMoney, formatPercent, formatRoas } from "@/lib/ads/format";
 import { costLabel, RESULT_LABELS } from "@/lib/ads/results";
 import type { CampaignRow } from "@/server/services/ads-campaigns";
-import { Badge, Table, Td, Th, cx, formatDateTime, formatRelative } from "../ui";
+import { Table, Td, Th, cx, formatDateTime, formatRelative } from "../ui";
 import { Term } from "./term";
 import { VerdictDot } from "./verdict-dot";
 
@@ -160,7 +160,6 @@ export function CampaignTable({
                   <Link href={`/campanhas/${r.id}`} className="font-medium text-fg underline-offset-4 hover:underline">
                     {r.name}
                   </Link>
-                  {r.isDemo ? <Badge className="ml-2">Demonstração</Badge> : null}
                 </Td>
                 {showClient ? <Td className="whitespace-nowrap">{r.clientName}</Td> : null}
                 {COLUMNS.filter((c) => columns.includes(c.id)).flatMap((c) => {

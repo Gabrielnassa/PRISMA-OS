@@ -37,7 +37,7 @@ export function ColumnPicker({ selected }: { selected: ColumnId[] }) {
       <summary className={cx(buttonClass("secondary"), "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
         Colunas
       </summary>
-      <div className="absolute right-0 z-20 mt-1 w-56 rounded-md border border-line bg-surface p-3 shadow-[0_4px_16px_rgb(0_0_0/0.35)]">
+      <div className="absolute right-0 z-20 mt-1 w-60 rounded-md border border-line bg-surface p-3 shadow-[0_4px_16px_rgb(0_0_0/0.35)]">
         <ActionForm action={action} state={state} key={selected.join(".")}>
           <fieldset>
             <legend className="mb-2 text-sm text-muted">Colunas visíveis</legend>
@@ -50,10 +50,10 @@ export function ColumnPicker({ selected }: { selected: ColumnId[] }) {
               ))}
             </div>
           </fieldset>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex items-center justify-between gap-1">
             <SubmitButton size="sm">Aplicar</SubmitButton>
             <SubmitButton size="sm" variant="ghost" name="op" value="padrao">
-              Voltar ao padrão
+              Usar o padrão
             </SubmitButton>
           </div>
         </ActionForm>

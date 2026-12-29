@@ -54,11 +54,13 @@ export function DailyChart({
     return () => observer.disconnect();
   }, []);
 
-  const money = (v: number) =>
+  // Casas decimais iguais nas três marcas do eixo, só quando a metade não é inteira.
+  const money = (v: number, max: number) =>
     new Intl.NumberFormat("pt-BR", {
       style: "currency",
       currency: axis.currency,
-      maximumFractionDigits: v < 10 ? 2 : 0,
+      minimumFractionDigits: Number.isInteger(max / 2) ? 0 : 2,
+      maximumFractionDigits: Number.isInteger(max / 2) ? 0 : 2,
     })
       .format(v)
       .replace(/[\u00a0\u202f]/g, " ");
@@ -102,7 +104,7 @@ export function DailyChart({
       <g key={v}>
         <line x1={LEFT} x2={width} y1={y(v, max)} y2={y(v, max)} className="stroke-line" strokeWidth={1} />
         <text x={LEFT - 8} y={y(v, max) + 4} textAnchor="end" className="tabular fill-muted font-mono text-xs">
-          {money(v)}
+          {money(v, max)}
         </text>
       </g>
     ));
@@ -139,7 +141,7 @@ export function DailyChart({
       >
         <figure>
           <figcaption className="mb-1 text-sm text-muted">{costName} por dia</figcaption>
-          <svg viewBox={`0 0 ${width} ${HEIGHT + 2}`} className="block w-full" aria-hidden>
+          <svg viewBox={`0 0 ${width} ${HEIGHT + 6}`} className="block w-full" aria-hidden>
             {grid(costMax)}
             {goal ? (
               <>
