@@ -133,6 +133,16 @@ const BUDGET: readonly ActionType[] = ["reduzir_verba", "aumentar_verba"];
 /** "Dobrar" e "metade" passam do limite sem usar algarismos. */
 const BIG_CHANGE = /\b(dobr\w*|duplic\w*|triplic\w*|metade|quadruplic\w*)\b/i;
 
+/** "Reduza a verba em 40%", "corte 40% do orçamento": a porcentagem pode até existir nos dados, mas a mudança não. */
+const BUDGET_MOVES = [
+  /(?:aument|reduz|sub[ai]|cort|diminu|baix|elev)\w*[^.;]*?\b(?:verba|orçamento)\b[^.;]*?\b(?:em|por|até)\s+(\d+(?:[.,]\d+)?)\s*%/gi,
+  /(?:aument|reduz|sub[ai]|cort|diminu|baix|elev)\w*\s+(?:cerca de\s+|até\s+|em\s+)?(\d+(?:[.,]\d+)?)\s*%\s+(?:d?[aeo]\s+)?(?:verba|orçamento)\b/gi,
+];
+const movesTooMuch = (text: string) =>
+  BUDGET_MOVES.some((re) =>
+    [...text.matchAll(re)].some((m) => Number(m[1]!.replace(",", ".")) > MAX_BUDGET_CHANGE_PCT),
+  );
+
 /**
  * Fica só com o que passa na conferência. Explicação com número desconhecido
  * vira texto vazio (o serviço trata como resposta recusada); ações e ideias
@@ -144,7 +154,7 @@ export function checkTrafficOutput(
 ): TrafficDiagnosisOutput {
   const allowed = allowedNumbers(input);
   const known = (text: string, extra: number[] = []) =>
-    numbersIn(text).every((n) => allowed.has(n) || extra.includes(n));
+    !movesTooMuch(text) && numbersIn(text).every((n) => allowed.has(n) || extra.includes(n));
   const actions = output.actions
     .filter((a) => {
       const pct = a.budgetChangePct;
