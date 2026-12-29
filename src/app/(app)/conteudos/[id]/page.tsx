@@ -31,6 +31,7 @@ import { ContentEditor } from "./editor";
 import { GenerationStatus } from "./generation-status";
 import { QualityPanel } from "./quality-panel";
 import { AiReviewPanel, ApprovalPanel, CommentsPanel, RetryPanel } from "./review-panels";
+import { captionOf, suggestTimes } from "@/server/services/best-time";
 import { PublishForm } from "@/components/publish-form";
 import { AssignmentForm } from "./assignment";
 import { assignableMembers } from "@/server/services/tasks";
@@ -111,9 +112,7 @@ export default async function ContentPage({
           const urlProblem = publicUrlProblem();
           return {
             versionNumber: approvedVersion.number,
-            caption: [approvedDoc.document.caption, approvedDoc.document.hashtags.join(" ")]
-              .filter(Boolean)
-              .join("\n\n"),
+            caption: captionOf(approvedDoc.document),
             accounts: accounts.map((a) => ({
               id: a.id,
               network: a.network,
@@ -131,6 +130,15 @@ export default async function ContentPage({
           };
         })()
       : null;
+  const mainNetwork = publish?.accounts.find((a) => !a.blocked)?.network;
+  const suggestions = mainNetwork
+    ? await suggestTimes(auth, {
+        clientId: detail.clientId,
+        network: mainNetwork,
+        story: detail.format === "story",
+        dueDate: detail.dueDate,
+      })
+    : [];
   const canEdit =
     can(auth.role, "content.edit") &&
     ["draft", "in_review", "awaiting_approval", "approved", "rejected", "failed"].includes(detail.status) &&
@@ -328,7 +336,7 @@ export default async function ContentPage({
                   defaultCaption={publish.caption}
                   defaultTitle={detail.title}
                   isVideo={false}
-                  suggestedAt={detail.dueDate && detail.dueDate > todayBrasilia() ? `${detail.dueDate}T10:00` : null}
+                  suggestions={suggestions}
                 />
               </div>
             </Card>

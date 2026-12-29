@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "./form";
 import { Field, Input, Select, Textarea, cx } from "./ui";
 import { useToastAction } from "./toast";
+import { toLocalInput, whenLabel } from "@/lib/best-time";
 import { scheduleAction, tiktokOptionsAction } from "@/app/(app)/publicacoes/actions";
 
 export interface PublishAccount {
@@ -24,10 +25,7 @@ const PRIVACY: Record<string, string> = {
 };
 
 /** Agora em Brasília, no formato do campo datetime-local. */
-function nowLocal(offsetMin = 0): string {
-  const d = new Date(Date.now() + offsetMin * 60_000 - 3 * 3600_000);
-  return d.toISOString().slice(0, 16);
-}
+const nowLocal = (offsetMin = 0) => toLocalInput(new Date(Date.now() + offsetMin * 60_000).toISOString());
 
 /**
  * Publicar ou agendar: escolha das contas, horário, legenda e as opções que
@@ -39,19 +37,20 @@ export function PublishForm({
   defaultCaption,
   defaultTitle,
   isVideo,
-  suggestedAt,
+  suggestions = [],
 }: {
   target: { contentId?: string; mediaAssetId?: string };
   accounts: PublishAccount[];
   defaultCaption: string;
   defaultTitle: string;
   isVideo: boolean;
-  /** Data e hora sugeridas (horário de Brasília, "AAAA-MM-DDTHH:MM"), ex.: a data da pauta. */
-  suggestedAt?: string | null;
+  /** Melhores horários para este perfil, do mais indicado para o menos. */
+  suggestions?: Array<{ at: string; reason: string }>;
 }) {
   const [state, action] = useToastAction(scheduleAction);
   const [selected, setSelected] = useState<string[]>(accounts.filter((a) => !a.blocked).map((a) => a.id));
-  const [when, setWhen] = useState<"now" | "later">(suggestedAt ? "later" : "now");
+  const [when, setWhen] = useState<"now" | "later">(suggestions.length ? "later" : "now");
+  const [scheduledAt, setScheduledAt] = useState(suggestions[0] ? toLocalInput(suggestions[0].at) : nowLocal(60));
   const [caption, setCaption] = useState(defaultCaption);
   const [tiktok, loadTikTok, loadingTikTok] = useActionState(tiktokOptionsAction, { status: "idle" });
   const chosen = accounts.filter((a) => selected.includes(a.id));
@@ -124,19 +123,46 @@ export function PublishForm({
           <input type="radio" name="when" value="later" checked={when === "later"} onChange={() => setWhen("later")} />{" "}
           Agendar
         </label>
-        {when === "later" && suggestedAt ? (
-          <span className="text-sm text-muted">Sugerido pela data da pauta</span>
-        ) : null}
         {when === "later" ? (
           <Input
             type="datetime-local"
             name="scheduledAt"
             aria-label="Data e hora (Brasília)"
             min={nowLocal()}
-            defaultValue={suggestedAt ?? nowLocal(60)}
+            value={scheduledAt}
+            onChange={(e) => setScheduledAt(e.target.value)}
             required
             className="w-auto"
           />
+        ) : null}
+        {when === "later" && suggestions.length ? (
+          <div className="w-full">
+            <div className="mb-1 text-sm text-muted">Melhores horários</div>
+            <ul className="divide-y divide-line border-y border-line">
+              {suggestions.map((s) => {
+                const active = toLocalInput(s.at) === scheduledAt;
+                return (
+                  <li key={s.at}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setScheduledAt(toLocalInput(s.at))}
+                      className={cx(
+                        "flex w-full flex-wrap items-baseline gap-x-3 px-2 py-1.5 text-left text-base hover:bg-surface-2",
+                        active ? "bg-surface-2" : null,
+                      )}
+                    >
+                      <span className={cx("tabular w-32 shrink-0 text-fg", active ? "font-medium" : null)}>
+                        {whenLabel(s.at)}
+                      </span>
+                      <span className="min-w-0 flex-1 text-sm text-muted">{s.reason}</span>
+                      {active ? <span className="text-sm text-fg">Escolhido</span> : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : null}
       </fieldset>
 

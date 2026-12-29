@@ -13,6 +13,7 @@ import {
   type PublicationStatus,
 } from "@/server/services/publications";
 import { Card, CardHeader, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui";
+import { countUnscheduled, suggestTimes } from "@/server/services/best-time";
 import { PublicationList } from "@/components/publication-list";
 import { PublishForm } from "@/components/publish-form";
 
@@ -43,6 +44,10 @@ export default async function PublicationsPage({
   const video = videos.find((v) => v.id === sp.video);
   const accounts = video && clientId ? await listAccounts(auth, clientId) : [];
   const urlProblem = publicUrlProblem();
+  const mainAccount = accounts.find((a) => a.status === "active");
+  const suggestions =
+    mainAccount && clientId ? await suggestTimes(auth, { clientId, network: mainAccount.network }) : [];
+  const waiting = clientId && canPublish ? await countUnscheduled(auth, clientId) : 0;
 
   return (
     <>
@@ -51,12 +56,20 @@ export default async function PublicationsPage({
         description="Posts agendados e publicados nas redes dos clientes"
         actions={
           canPublish && !videoMode ? (
-            <a
-              href={`/publicacoes?enviar=video${clientId ? `&cliente=${clientId}` : ""}`}
-              className={buttonClass("secondary")}
-            >
-              Publicar vídeo
-            </a>
+            <>
+              <a
+                href={`/publicacoes?enviar=video${clientId ? `&cliente=${clientId}` : ""}`}
+                className={buttonClass("secondary")}
+              >
+                Publicar vídeo
+              </a>
+              <a
+                href={`/publicacoes/agendar${clientId ? `?cliente=${clientId}` : ""}`}
+                className={buttonClass("primary")}
+              >
+                {waiting ? `Agendar aprovadas (${waiting})` : "Agendar aprovadas"}
+              </a>
+            </>
           ) : null
         }
       />
@@ -107,6 +120,7 @@ export default async function PublicationsPage({
                 defaultCaption=""
                 defaultTitle={video.filename.replace(/\.[a-z0-9]+$/i, "")}
                 isVideo
+                suggestions={suggestions}
                 accounts={accounts.map((a) => ({
                   id: a.id,
                   network: a.network,

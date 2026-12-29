@@ -1,6 +1,7 @@
 import { maybeOne, systemCtx, withTx } from "../db";
 import { everyMinutes } from "@/lib/schedule-time";
 import { runMaintenance } from "../services/maintenance";
+import { syncDuePostHistory } from "../services/best-time";
 
 /**
  * Tarefas recorrentes. Cada uma diz quando roda de novo; o estado fica em
@@ -18,6 +19,7 @@ export interface ScheduledTask {
 
 export const SCHEDULED_TASKS: ScheduledTask[] = [
   { key: "manutencao", next: everyMinutes(60), startNow: true, run: () => runMaintenance() },
+  { key: "historico-posts", next: everyMinutes(60), startNow: true, run: (now) => syncDuePostHistory(now) },
 ];
 
 /** Uma execução interrompida libera a tarefa depois deste prazo. */

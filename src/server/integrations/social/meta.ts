@@ -333,6 +333,121 @@ export async function instagramMetrics(o: { mediaId: string; token: string; vers
   return m;
 }
 
+/** Um post já publicado no perfil, com o que basta para comparar horários. */
+export interface HistoryPost {
+  externalId: string;
+  kind: string;
+  excerpt: string;
+  permalink: string | null;
+  postedAt: string;
+  interactions: number;
+}
+
+const HISTORY_PAGE = 50;
+const HISTORY_PAGES = 6;
+
+/** Percorre as páginas do mais novo para o mais antigo até `since` ou o limite de páginas. */
+async function readHistory<T>(
+  first: string,
+  token: string,
+  since: Date,
+  toPost: (raw: T) => HistoryPost | null,
+): Promise<HistoryPost[]> {
+  const out: HistoryPost[] = [];
+  let url: string | undefined = first;
+  for (let page = 0; url && page < HISTORY_PAGES; page++) {
+    const body: { data?: T[]; paging?: { next?: string } } = await call(
+      url,
+      { headers: { Authorization: `Bearer ${token}` } },
+      "ler os posts do perfil",
+    );
+    const posts = (body.data ?? []).flatMap((raw) => toPost(raw) ?? []);
+    out.push(...posts.filter((p) => new Date(p.postedAt) >= since));
+    if (posts.some((p) => new Date(p.postedAt) < since)) break;
+    url = body.paging?.next;
+  }
+  return out;
+}
+
+const excerpt = (text: string | undefined) => (text ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+const isoDate = (value: string | undefined) => {
+  const d = new Date(value ?? "");
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+/** Posts do Instagram (feed e reels). Stories não vêm nesta lista. */
+export function instagramHistory(o: {
+  igId: string;
+  token: string;
+  version: string;
+  since: Date;
+}): Promise<HistoryPost[]> {
+  type Raw = {
+    id: string;
+    timestamp?: string;
+    media_type?: string;
+    media_product_type?: string;
+    caption?: string;
+    permalink?: string;
+    like_count?: number;
+    comments_count?: number;
+  };
+  const q = new URLSearchParams({
+    fields: "id,timestamp,media_type,media_product_type,caption,permalink,like_count,comments_count",
+    limit: String(HISTORY_PAGE),
+  });
+  return readHistory<Raw>(`${graph(o.version, `${o.igId}/media`)}?${q}`, o.token, o.since, (r) => {
+    const postedAt = isoDate(r.timestamp);
+    if (!postedAt || r.media_product_type === "AD" || r.media_product_type === "STORY") return null;
+    // Sem a contagem de curtidas (o perfil pode escondê-la), o post não entra na comparação.
+    if (typeof r.like_count !== "number") return null;
+    return {
+      externalId: r.id,
+      kind: (r.media_product_type === "REELS" ? "REELS" : (r.media_type ?? "")).slice(0, 40),
+      excerpt: excerpt(r.caption),
+      permalink: r.permalink ?? null,
+      postedAt,
+      interactions: r.like_count + (r.comments_count ?? 0),
+    };
+  });
+}
+
+/** Posts publicados pela Página do Facebook. */
+export function facebookHistory(o: {
+  pageId: string;
+  token: string;
+  version: string;
+  since: Date;
+}): Promise<HistoryPost[]> {
+  type Raw = {
+    id: string;
+    created_time?: string;
+    message?: string;
+    permalink_url?: string;
+    shares?: { count?: number };
+    reactions?: { summary?: { total_count?: number } };
+    comments?: { summary?: { total_count?: number } };
+  };
+  const q = new URLSearchParams({
+    fields:
+      "id,created_time,message,permalink_url,shares,reactions.limit(0).summary(total_count),comments.limit(0).summary(total_count)",
+    limit: String(HISTORY_PAGE),
+  });
+  return readHistory<Raw>(`${graph(o.version, `${o.pageId}/published_posts`)}?${q}`, o.token, o.since, (r) => {
+    const postedAt = isoDate(r.created_time);
+    if (!postedAt) return null;
+    return {
+      externalId: r.id,
+      kind: "POST",
+      excerpt: excerpt(r.message),
+      permalink: r.permalink_url ?? null,
+      postedAt,
+      interactions:
+        (r.reactions?.summary?.total_count ?? 0) + (r.comments?.summary?.total_count ?? 0) + (r.shares?.count ?? 0),
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Facebook (Página)
 // ---------------------------------------------------------------------------

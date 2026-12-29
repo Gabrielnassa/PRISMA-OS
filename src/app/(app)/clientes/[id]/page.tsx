@@ -51,6 +51,8 @@ import { BrandForm } from "./brand-form";
 import { AddMemoryForm } from "./memory-panel";
 import { BudgetForm, ClientSettingsForm } from "./settings-forms";
 import { ChoosePageForm } from "./redes-panel";
+import { clientBestTimes } from "@/server/services/best-time";
+import { BestTimesCard } from "@/components/best-times";
 import { disconnectAccountAction } from "../actions";
 import {
   listAccounts,
@@ -675,7 +677,7 @@ async function RedesTab({
   archived: boolean;
 }) {
   const canConnect = can(auth.role, "social.connect") && !archived;
-  const [accounts, ready, pubs, pending, feed] = await Promise.all([
+  const [accounts, ready, pubs, pending, feed, times] = await Promise.all([
     listAccounts(auth, clientId),
     Promise.all(
       APP_PROVIDERS.map(
@@ -685,6 +687,7 @@ async function RedesTab({
     listPublications(auth, { clientId, limit: 8 }),
     escolher ? pendingPages(auth, escolher).catch(() => null) : null,
     feedPreview(auth, clientId),
+    clientBestTimes(auth, clientId),
   ]);
   const configured = Object.fromEntries(ready) as Record<AppProvider, boolean>;
   return (
@@ -736,6 +739,7 @@ async function RedesTab({
           );
         })}
       </div>
+      <BestTimesCard clientId={clientId} items={times} canRefresh={can(auth.role, "social.publish") && !archived} />
       {feed.length ? (
         <Card>
           <CardHeader

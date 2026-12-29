@@ -12,6 +12,8 @@ import { currentMonth, getEditorialPlan } from "../services/editorial";
 import { listPublications } from "../services/publications";
 import { monthlyReport } from "../services/reports";
 import { myTasks } from "../services/tasks";
+import { clientBestTimes, suggestTimes } from "../services/best-time";
+import { CONFIDENCE_LABELS, slotLabel, slotReason, whenLabel } from "@/lib/best-time";
 import { publicBase } from "../services/integration-apps";
 import type { McpScope } from "./oauth";
 
@@ -353,6 +355,33 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
       const c = await findClient(auth, a.cliente);
       await addMemory(auth, c.id, { kind: a.tipo, content: a.texto });
       return { ok: true, cliente: c.name };
+    },
+  }),
+  defineTool({
+    name: "melhor_horario",
+    title: "Melhor dia e horário para postar",
+    description:
+      "Melhores dias e horários do perfil do cliente por rede, calculados pelo histórico dele (ou por um estudo, quando faltam posts), e as próximas datas livres. Horário de Brasília. Não agenda nada.",
+    scope: "ler",
+    input: z.object({ cliente: ClientRef }),
+    run: async (auth, { cliente }) => {
+      const { id, name } = await findClient(auth, cliente);
+      const times = await clientBestTimes(auth, id);
+      return {
+        cliente: name,
+        redes: await Promise.all(
+          times.map(async (t) => ({
+            rede: t.networkLabel,
+            base: t.confidence === "inicial" ? `estudo mundial da ${t.study.name}` : `${t.sample} posts do perfil`,
+            confianca: CONFIDENCE_LABELS[t.confidence],
+            horarios: t.slots.map((s) => ({ quando: slotLabel(s), motivo: slotReason(s, t.study) })),
+            testar: t.toTest ? slotLabel(t.toTest) : null,
+            proximas_datas: (await suggestTimes(auth, { clientId: id, network: t.network })).map((x) =>
+              whenLabel(x.at),
+            ),
+          })),
+        ),
+      };
     },
   }),
 ];
