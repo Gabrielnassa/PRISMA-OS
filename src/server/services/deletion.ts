@@ -123,7 +123,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
             (SELECT count(*)::int FROM custom_skills WHERE client_id = $1) AS skills,
             (SELECT count(*)::int FROM ai_runs WHERE client_id = $1) AS ai_runs,
             EXISTS (SELECT 1 FROM content_items WHERE client_id = $1 AND status = 'generating')
-              OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND status IN ('queued', 'running')) AS busy`,
+              OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND type <> 'ads.sync' AND status IN ('queued', 'running')) AS busy`,
     [client.id],
   );
   return {
