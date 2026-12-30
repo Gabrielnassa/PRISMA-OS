@@ -42,23 +42,32 @@ export function Termo({ id, children }: { id: string; children?: ReactNode }) {
     const b = button.current;
     if (!open || !p || !b) return;
     p.showPopover?.();
-    const r = b.getBoundingClientRect();
-    const w = p.offsetWidth;
-    const h = p.offsetHeight;
-    p.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
-    p.style.top = `${r.bottom + 6 + h > window.innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6}px`;
+    const place = () => {
+      const r = b.getBoundingClientRect();
+      const w = p.offsetWidth;
+      const h = p.offsetHeight;
+      p.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+      p.style.top = `${r.bottom + 6 + h > window.innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : r.bottom + 6}px`;
+    };
+    // Chegar com o Tab rola a página até o termo: a dica acompanha em vez de sumir.
+    const onScroll = () => {
+      const r = b.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) hide();
+      else place();
+    };
+    place();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
     const onPointer = (e: PointerEvent) => {
       if (!b.contains(e.target as Node) && !p.contains(e.target as Node)) hide();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", hide);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", hide);
       if (p.isConnected) p.hidePopover?.();
     };

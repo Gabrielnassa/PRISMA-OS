@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach } from "vitest";
 import { resetEnvCache } from "../../src/server/env";
+import { systemCtx, withTx } from "../../src/server/db";
 import { closePool } from "../../src/server/db/pool";
 import { setProviderOverride } from "../../src/server/ai/gateway";
 import { setStorageDriver } from "../../src/server/storage";
@@ -16,6 +17,11 @@ process.env.APP_SECRET_KEY = "chave-de-teste-com-mais-de-32-caracteres-012345678
 process.env.APP_URL = "https://prisma.teste.example";
 resetEnvCache();
 setStorageDriver(undefined);
+
+// O banco é o mesmo para todos os arquivos: tarefas que outro deixou na fila não rodam neste.
+beforeAll(() =>
+  withTx(systemCtx("test"), (tx) => tx.query("UPDATE jobs SET status = 'cancelled' WHERE status = 'queued'")),
+);
 
 beforeEach(() => {
   setProviderOverride(undefined);

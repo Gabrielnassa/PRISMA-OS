@@ -33,11 +33,17 @@ export function Term({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    // Chegar com o Tab rola a página até a sigla: a dica acompanha em vez de sumir.
+    const follow = () => {
+      const box = ref.current?.getBoundingClientRect();
+      if (!box || box.bottom < 0 || box.top > window.innerHeight) close();
+      else open();
+    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", follow, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", follow, true);
     };
   }, [at]);
 

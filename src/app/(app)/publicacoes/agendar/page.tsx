@@ -24,7 +24,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       <PageHeader
         eyebrow={<a href="/publicacoes">Publicações</a>}
         title="Agendar peças aprovadas"
-        description="Cada peça recebe o próximo melhor horário livre do perfil, no máximo uma por dia. Confira, ajuste e confirme."
+        description="Cada peça recebe o próximo melhor horário livre do perfil, no máximo uma por dia no feed e uma nos stories. Confira, ajuste e confirme."
       />
       <form className="mb-5 flex flex-wrap gap-2" action="/publicacoes/agendar">
         <Select name="cliente" defaultValue={client?.id ?? ""} aria-label="Cliente" className="w-60" required>

@@ -56,17 +56,24 @@ describe("escolha da IA de cada tarefa", () => {
       expect(canFallBack(code), code).toBe(false);
   });
 
-  it("tarefas: skills de IA do sistema, skills da agência numa só e campanhas futuras", () => {
+  it("tarefas: skills de IA do sistema, skills da agência numa só, Consultor e campanhas", () => {
     expect(AI_TASKS.map((t) => t.key)).toEqual([
       "planner.editorial",
       "planner.ideas",
       "copywriter.social",
       "quality.ai-review",
+      "consultant.chat",
+      "consultant.strategy",
+      "consultant.creative",
+      "consultant.traffic",
+      "consultant.funnel",
+      "consultant.report",
+      "traffic.diagnosis",
       "custom",
     ]);
     expect(taskForSkill("custom:123")).toBe("custom");
-    expect(taskForSkill("traffic.verdict")).toBe("traffic.verdict");
-    expect(findAiTask("traffic.verdict")).toMatchObject({ key: "traffic.verdict" });
+    expect(taskForSkill("traffic.diagnosis")).toBe("traffic.diagnosis");
+    expect(findAiTask("traffic.diagnosis")).toMatchObject({ key: "traffic.diagnosis" });
     expect(findAiTask("art-director.rules")).toBeNull();
     expect(findAiTask("qualquer")).toBeNull();
   });
