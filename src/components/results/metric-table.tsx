@@ -153,7 +153,7 @@ export function MetricTable({
                         aria-current={id === chosen ? "true" : undefined}
                         aria-label={`Ver a evolução de ${METRICS[id].sigla}`}
                         className={cx(
-                          "text-sm hover:text-fg hover:underline",
+                          "text-sm whitespace-nowrap hover:text-fg hover:underline",
                           id === chosen ? "text-fg" : "text-muted",
                         )}
                       >

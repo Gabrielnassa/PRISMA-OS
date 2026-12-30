@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const auth = await getAuth();
   if (!auth || auth.mustChangePassword) return NextResponse.redirect(new URL("/login", url), 303);
   try {
-    return NextResponse.redirect(await startAdsLogin(auth), 303);
+    return NextResponse.redirect(await startAdsLogin(auth, { write: url.searchParams.get("mudancas") === "1" }), 303);
   } catch (err) {
     return NextResponse.redirect(new URL(`/integracoes?erro=${encodeURIComponent(toUserMessage(err))}`, url), 303);
   }

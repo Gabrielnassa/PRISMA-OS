@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { RESULT_LABELS } from "@/lib/ads/results";
 import type { MonthlyReport } from "@/server/services/reports";
 import { NETWORK_LABELS } from "@/server/services/social-accounts";
 import { monthLabel } from "@/lib/content/editorial";
@@ -20,6 +22,17 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
       <div className="text-sm text-muted">{label}</div>
       <div className="mt-1 text-lg leading-none font-semibold text-fg">{value}</div>
       {hint ? <div className="mt-1.5 text-xs text-muted">{hint}</div> : null}
+    </div>
+  );
+}
+
+const money = (v: number, currency: string) => v.toLocaleString("pt-BR", { style: "currency", currency });
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b border-line py-2">
+      <dt className="text-muted">{label}</dt>
+      <dd className="tabular font-medium text-fg">{value}</dd>
     </div>
   );
 }
@@ -166,6 +179,32 @@ export function ReportView({
         <Kpi label="Ajustes pedidos" value={fmt(r.approvals.adjustments)} />
         <Kpi label="Tempo médio até a decisão" value={hours(r.approvals.avgHours)} />
       </section>
+
+      {r.ads || r.leads ? (
+        <section data-dia className="mt-10 break-inside-avoid">
+          <h2 className="text-md font-semibold text-fg">Anúncios e leads</h2>
+          <dl className="mt-3 border-t border-line text-base">
+            {(r.ads ?? []).map((a) => (
+              <Fragment key={a.currency}>
+                <Row label="Investimento em anúncios da Meta" value={money(a.spend, a.currency)} />
+                {a.results.map((x) => (
+                  <Row
+                    key={x.type}
+                    label={`Resultado: ${RESULT_LABELS[x.type].many}`}
+                    value={`${x.count.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}${x.cost === null ? "" : `, a ${money(x.cost, a.currency)} cada`}`}
+                  />
+                ))}
+              </Fragment>
+            ))}
+            {r.leads ? (
+              <>
+                <Row label="Leads recebidos" value={fmt(r.leads.received)} />
+                <Row label="Leads que viraram clientes" value={fmt(r.leads.customers)} />
+              </>
+            ) : null}
+          </dl>
+        </section>
+      ) : null}
 
       {r.editorial.planned ? (
         <p className="mt-6 text-base text-muted">

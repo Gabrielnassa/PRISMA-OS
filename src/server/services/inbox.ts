@@ -132,3 +132,17 @@ export async function openInboxItem(auth: AuthContext, id: string): Promise<stri
   const href = row[0]?.href;
   return href && href.startsWith("/") && !href.startsWith("//") ? href : "/avisos";
 }
+
+/** Pendências do menu: peças esperando decisão e publicações que falharam nos últimos 30 dias. */
+export async function menuCounts(auth: AuthContext): Promise<{ approvals: number; failedPublications: number }> {
+  return withTx(userCtx(auth.userId), (tx) =>
+    one<{ approvals: number; failedPublications: number }>(
+      tx,
+      `SELECT (SELECT count(*)::int FROM approvals a JOIN clients c ON c.id = a.client_id AND c.status <> 'archived'
+               WHERE a.organization_id = $1 AND a.status = 'pending') AS approvals,
+              (SELECT count(*)::int FROM publications p JOIN clients c ON c.id = p.client_id AND c.status <> 'archived'
+               WHERE p.organization_id = $1 AND p.status = 'failed' AND p.updated_at > now() - interval '30 days') AS "failedPublications"`,
+      [auth.organizationId],
+    ),
+  );
+}

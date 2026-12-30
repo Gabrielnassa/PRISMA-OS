@@ -24,6 +24,15 @@ quem faltou. A análise roda em segundo plano: na Hostinger, anda a cada chamada
 
 A IA de cada tarefa se escolhe em Integrações, "Qual IA faz o quê". Tudo conta no teto do cliente.
 
+## Resumo automático
+
+As mesmas regras alimentam o Início ("Precisa de você") e um aviso às 7h30 (horário de São Paulo), sem IA e sem custo:
+
+- **Segunda**: todos os pontos ruins, no sino, e a lista completa por e-mail, se o e-mail estiver configurado em Integrações.
+- **Terça a sexta**: só o que ficou ruim desde o último aviso, no sino. Sem novidade, sem aviso.
+
+Cada pessoa recebe só os clientes que acessa. Depende da tarefa agendada (na Hostinger, `/api/tarefas`).
+
 ## Cuidados
 
 - Nome, telefone e e-mail de leads nunca vão para a IA: só as contagens (há teste).

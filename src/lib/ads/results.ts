@@ -196,6 +196,11 @@ export function deliveryLabel(status: string | null): string {
 /** Moedas sem centavos na API da Meta: o orçamento já vem na unidade cheia. */
 const WHOLE_UNIT = new Set(["CLP", "COP", "CRC", "HUF", "ISK", "IDR", "JPY", "KRW", "PYG", "TWD", "VND"]);
 
+/** Valor na moeda → orçamento para a API (menor unidade, inteiro). */
+export function budgetToApi(value: number, currency: string): number {
+  return Math.round(WHOLE_UNIT.has(currency) ? value : value * 100);
+}
+
 /** Orçamento da API (menor unidade da moeda, em texto) → valor na moeda. */
 export function budgetFromApi(raw: string | number | null | undefined, currency: string): number | null {
   const n = Number(raw ?? 0);

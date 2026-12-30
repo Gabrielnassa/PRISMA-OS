@@ -30,7 +30,10 @@
   --radius-*: initial;
   --radius-sm: 4px;
   --radius-md: 6px;
+}
 
+/* `inline`: a classe usa a variável do próprio trecho. Sem isso, data-theme num elemento não muda as cores dentro dele. */
+@theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

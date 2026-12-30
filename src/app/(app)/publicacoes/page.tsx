@@ -13,6 +13,7 @@ import {
   type PublicationStatus,
 } from "@/server/services/publications";
 import { Card, CardHeader, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
 import { countUnscheduled, suggestTimes } from "@/server/services/best-time";
 import { PublicationList } from "@/components/publication-list";
 import { PublishForm } from "@/components/publish-form";
@@ -141,7 +142,7 @@ export default async function PublicationsPage({
         </Card>
       ) : null}
 
-      <form className="mb-6 flex flex-wrap gap-2" action="/publicacoes" aria-label="Filtros">
+      <FilterForm className="mb-6 flex flex-wrap gap-2" action="/publicacoes" label="Filtros">
         <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente" className="w-60">
           <option value="">Todos os clientes</option>
           {clients.map((c) => (
@@ -158,10 +159,7 @@ export default async function PublicationsPage({
             </option>
           ))}
         </Select>
-        <button type="submit" className={buttonClass("secondary")}>
-          Filtrar
-        </button>
-      </form>
+      </FilterForm>
 
       {items.length === 0 ? (
         <EmptyState

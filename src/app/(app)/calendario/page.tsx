@@ -8,7 +8,8 @@ import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
 import { STATUS_LABELS } from "@/lib/content/status";
 import { calendarFeedStatus } from "@/server/services/calendar-feed";
 import { FeedPanel } from "./feed-panel";
-import { Card, EmptyState, LinkButton, PageHeader, Select, buttonClass, cx } from "@/components/ui";
+import { Card, EmptyState, LinkButton, PageHeader, Select, cx } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
 
 export const metadata: Metadata = { title: "Calendário" };
 
@@ -92,7 +93,7 @@ export default async function CalendarPage({
           </span>
         }
       />
-      <form className="mb-6 flex flex-wrap gap-2" action="/calendario">
+      <FilterForm className="mb-6 flex flex-wrap gap-2" action="/calendario">
         <input type="hidden" name="mes" value={month} />
         <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente" className="max-w-xs">
           <option value="">Todos os clientes</option>
@@ -102,9 +103,6 @@ export default async function CalendarPage({
             </option>
           ))}
         </Select>
-        <button type="submit" className={buttonClass("secondary")}>
-          Filtrar
-        </button>
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
           <span className="flex items-center gap-1.5">
             <span className="size-1.5 rounded-full bg-muted" />
@@ -123,7 +121,7 @@ export default async function CalendarPage({
             Aprovada ou feita
           </span>
         </span>
-      </form>
+      </FilterForm>
 
       {entries.length === 0 ? (
         <EmptyState

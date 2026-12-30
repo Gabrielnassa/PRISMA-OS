@@ -6,6 +6,8 @@ import { listMedia, MEDIA_KINDS, MEDIA_KIND_LABELS, type MediaKind } from "@/ser
 import { listClients } from "@/server/services/clients";
 import { can } from "@/server/authz/permissions";
 import { Card, CardHeader, Input, PageHeader, Select } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { plural } from "@/lib/text";
 import { MediaGrid } from "@/components/media-grid";
 import { MediaUploader } from "@/components/media-uploader";
 import { deleteMediaAction } from "./actions";
@@ -45,7 +47,7 @@ export default async function MediaPage({
       ) : can(auth.role, "media.upload") ? (
         <p className="mb-4 text-base text-muted">Para enviar arquivos, escolha um cliente no filtro.</p>
       ) : null}
-      <form className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_180px_auto]" action="/midia">
+      <FilterForm className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_180px_auto]" action="/midia">
         <Input
           name="q"
           defaultValue={sp.q ?? ""}
@@ -72,16 +74,16 @@ export default async function MediaPage({
           type="submit"
           className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-surface px-3.5 text-base font-medium text-fg transition-colors hover:border-control hover:bg-surface"
         >
-          Filtrar
+          Buscar
         </button>
-      </form>
+      </FilterForm>
       <MediaGrid
         items={items}
         showClient={!clientId}
         deleteAction={can(auth.role, "media.delete") ? deleteMediaAction : undefined}
       />
       <div className="mt-4 flex justify-between text-base text-muted">
-        <span>{total} arquivo(s)</span>
+        <span>{plural(total, "arquivo", "arquivos")}</span>
         <span className="flex gap-3">
           {page > 1 ? <Link href={pageHref(page - 1)}>← Anterior</Link> : null}
           {page * PAGE < total ? <Link href={pageHref(page + 1)}>Próxima →</Link> : null}

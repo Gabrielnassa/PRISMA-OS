@@ -65,7 +65,9 @@ export default async function SkillsPage({ searchParams }: { searchParams: Promi
                       <Badge>{s.clientName ? `Só ${s.clientName}` : "Todos os clientes"}</Badge>
                       {s.source === "skill_md" ? <Badge tone="ember">SKILL.md</Badge> : null}
                       {s.status === "archived" ? <Badge tone="warning">arquivada</Badge> : null}
-                      {s.runsThisMonth ? <Badge tone="info">{s.runsThisMonth} uso(s) no mês</Badge> : null}
+                      {s.runsThisMonth ? (
+                        <Badge tone="info">{plural(s.runsThisMonth, "uso", "usos")} no mês</Badge>
+                      ) : null}
                     </div>
                   </div>
                 </Card>

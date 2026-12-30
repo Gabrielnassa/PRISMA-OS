@@ -122,3 +122,53 @@ export async function notifyPublicationFailed(
     });
   });
 }
+
+/** Pedido de mudança em campanha: avisa a administração (menos quem pediu). */
+export async function notifyAdActionRequested(o: {
+  organizationId: string;
+  requestedBy: string;
+  requestedByName: string;
+  clientName: string;
+  name: string;
+  summary: string;
+  reason: string;
+}): Promise<void> {
+  await safe(async () => {
+    const admins = await withTx(systemCtx("notify.ad_approvers"), (tx) =>
+      many<{ user_id: string }>(
+        tx,
+        "SELECT user_id FROM memberships WHERE organization_id = $1 AND deactivated_at IS NULL AND role IN ('owner', 'admin') AND user_id <> $2",
+        [o.organizationId, o.requestedBy],
+      ),
+    );
+    const ids = admins.map((a) => a.user_id);
+    const title = `Para aprovar na Meta: ${o.name}`;
+    const body = `${o.clientName}. ${o.summary}. Pedido por ${o.requestedByName}.`;
+    await notifyUsers(o.organizationId, ids, { kind: "ads.change_requested", title, body, href: "/campanhas" });
+    await queueEmail(o.organizationId, {
+      to: await emailsOf(o.organizationId, ids),
+      subject: title,
+      text: [body, o.reason ? `Motivo: ${o.reason}` : "", `Decidir: ${link("/campanhas")}`]
+        .filter(Boolean)
+        .join("\n\n"),
+    });
+  });
+}
+
+export async function notifyAdActionDecided(o: {
+  organizationId: string;
+  requestedBy: string;
+  campaignId: string;
+  name: string;
+  summary: string;
+  result: string;
+}): Promise<void> {
+  await safe(() =>
+    notifyUsers(o.organizationId, [o.requestedBy], {
+      kind: "ads.change_decided",
+      title: `${o.summary}: ${o.name}`,
+      body: o.result,
+      href: `/campanhas/${o.campaignId}`,
+    }),
+  );
+}

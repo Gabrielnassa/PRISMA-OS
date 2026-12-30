@@ -262,7 +262,7 @@ export function assessClient(f: ClientFacts): Finding[] {
         id: `campaign-${c.id}`,
         tone: c.verdict === "ruim" ? "ruim" : "melhorar",
         area: "trafego",
-        title: c.name,
+        title: `Anúncios: ${c.name}`,
         detail: c.summary,
         action: c.recommendation,
         href: `/campanhas/${c.id}`,

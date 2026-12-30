@@ -1,13 +1,13 @@
 # Campanhas da Meta
 
-O PRISMA lê as campanhas de Facebook e Instagram dos clientes, mostra os números e diz, com regras fixas, quais estão boas, quais pedem atenção e quais estão ruins. **É só leitura**: nada é criado, pausado ou alterado na Meta. "Feito" e "Descartar" registram a decisão da equipe no PRISMA.
+O PRISMA lê as campanhas de Facebook e Instagram dos clientes, mostra os números e diz, com regras fixas, quais estão boas, quais pedem atenção e quais estão ruins. Também pausa, religa e muda a verba diária, **sempre com a aprovação de uma pessoa da administração**. "Feito" e "Descartar" só registram a decisão da equipe no PRISMA.
 
 ## Como conectar
 
 1. **Chaves do app.** Em **Integrações**, salve o ID e a chave secreta do app da Meta no cartão Instagram e Facebook. É o mesmo app da publicação, com o mesmo endereço de retorno (`https://SEU-DOMINIO/api/conexoes/meta/retorno`). No painel da Meta, adicione ao app o caso de uso da **API de Marketing**.
 2. **Conexão da agência.** No cartão **Meta Ads**, proprietário ou administrador escolhe um dos caminhos:
    - **Entrar com o Facebook**: o acesso vale cerca de 60 dias e depois pede um novo login.
-   - **Token de usuário do sistema**: criado no Gerenciador de Negócios, sem vencimento. É o indicado para uso contínuo. Marque `ads_read` e `business_management` e dê ao usuário acesso às contas de anúncios.
+   - **Token de usuário do sistema**: criado no Gerenciador de Negócios, sem vencimento. É o indicado para uso contínuo. Marque `ads_read` e `business_management` e dê ao usuário acesso às contas de anúncios. Para mudar campanhas pelo PRISMA, marque também `ads_management`.
 3. **Conta de cada cliente.** Em **Clientes → cliente → Tráfego**, ligue a conta de anúncios. Os últimos 90 dias começam a ser lidos na hora, em segundo plano.
 4. **Meta do cliente** (na mesma aba): resultado buscado, custo ou ROAS desejado e verba do mês. Sem meta, cada campanha é comparada com o histórico da própria conta.
 
@@ -16,7 +16,7 @@ O PRISMA lê as campanhas de Facebook e Instagram dos clientes, mostra os númer
 | Contas | O que é preciso |
 | --- | --- |
 | Administradas no Gerenciador de Negócios da agência | Acesso padrão: funciona sem revisão |
-| De terceiros | Revisão do app (App Review) com **acesso avançado** a `ads_read` |
+| De terceiros | Revisão do app (App Review) com **acesso avançado** a `ads_read` (e a `ads_management`, para mudar campanhas) |
 
 O nível maior de consultas da API de Marketing (Full) só é liberado depois de 500 chamadas em 15 dias, com menos de 15% de erros. Até lá o limite é menor: a leitura espera e continua sozinha.
 
@@ -26,6 +26,8 @@ O nível maior de consultas da API de Marketing (Full) só é liberado depois de
 | --- | --- |
 | Ver campanhas dos clientes a que tem acesso | todos |
 | Ligar contas, definir metas, marcar recomendações, pedir explicação à IA | proprietário, administrador, criação |
+| Pedir mudança em campanha | proprietário, administrador, criação |
+| Aprovar e aplicar mudança em campanha | proprietário, administrador |
 | Conectar a agência à Meta | proprietário, administrador |
 
 ## Leitura dos números
@@ -69,19 +71,32 @@ Todos os limites podem ser mudados por cliente em **Tráfego → Meta → Regras
 
 **Explicar com IA** usa a skill `traffic.diagnosis` para escrever o diagnóstico em linguagem simples e propor ideias de criativo, que abrem a tela Criar já preenchida. A IA não muda o veredito. Respostas com números que não estão nos dados da campanha, ou com mudança de verba acima de 20%, são descartadas. Sem chave de IA, o resto do módulo funciona igual.
 
+## Mudar campanhas pelo PRISMA
+
+Na página da campanha, **Mudar na Meta** pausa, religa ou muda a verba diária da campanha, de um conjunto ou de um anúncio. A conexão precisa da permissão `ads_management`: em **Integrações → Meta Ads**, use **Entrar e permitir mudanças** ou um token com essa permissão. Sem ela, tudo continua só leitura.
+
+1. Criação pede e a administração recebe o aviso. Os pedidos ficam no topo de **Campanhas**. Quem administra pode aplicar direto, com confirmação.
+2. Na aprovação, o PRISMA lê a campanha de novo. Se ela mudou desde o pedido, nada é feito.
+3. A mudança é enviada uma vez e conferida com outra leitura.
+4. Se a Meta não responder com clareza, a mudança fica **A conferir**. O botão **Conferir na Meta** só pergunta como ficou; nunca envia de novo.
+5. A lista mostra o gasto, os resultados e o custo por dia nos 7 dias antes e nos dias completos depois. É uma comparação simples: outras mudanças do período também contam.
+
+Limites: até 20% de verba por vez, uma mudança de verba por dia em cada item, e só verba diária (verba total se muda no Gerenciador). Pedido, decisão e resultado ficam em Atividade.
+
 ## Limites desta etapa
 
 - Só Meta. Google Ads e TikTok Ads ficam para depois.
-- Nada é escrito na Meta: pausar, mudar verba e criar anúncios são de outra etapa.
+- Criar campanha, conjunto ou anúncio na Meta continua no Gerenciador de Anúncios.
 - Desligar uma conta apaga do PRISMA as campanhas, os números e os diagnósticos dela. Na Meta nada muda.
 - Remover a conexão mantém os números já lidos, mas eles param de atualizar.
 
 ## O que foi testado
 
-**Contra uma API simulada, nunca contra a Meta real**: login, token de usuário do sistema, lista de contas, paginação, relatórios assíncronos, limite de consultas, token vencido, conta grande demais e alcance por período. Os formatos seguem a documentação pública da API de Marketing v27.0. Confirme na primeira conexão real:
+**Contra uma API simulada, nunca contra a Meta real**: login, token de usuário do sistema, lista de contas, paginação, relatórios assíncronos, limite de consultas, token vencido, conta grande demais, alcance por período e mudanças de situação e de verba. Os formatos seguem a documentação pública da API de Marketing v27.0. Confirme na primeira conexão real:
 
 - os tipos de resultado de cada objetivo, conferindo leads, conversas e compras com o Gerenciador de Anúncios;
 - o tempo da primeira leitura em contas com muitos anúncios;
-- os dados da fase de aprendizado.
+- os dados da fase de aprendizado;
+- a primeira pausa e a primeira mudança de verba, numa campanha pequena, conferindo no Gerenciador.
 
 As regras do veredito têm testes unitários; o isolamento entre clientes, testes com PostgreSQL. Os dados de demonstração (`npm run seed:demo`) trazem três contas fictícias, identificadas na tela, que nunca são lidas da Meta.

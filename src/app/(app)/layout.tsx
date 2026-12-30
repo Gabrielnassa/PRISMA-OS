@@ -3,18 +3,29 @@ import { providerStatus } from "@/server/ai/gateway";
 import { can, ROLE_LABELS } from "@/server/authz/permissions";
 import { Sidebar, type ShellInfo } from "@/components/shell/sidebar";
 import { ToastProvider } from "@/components/toast";
-import { unreadCount } from "@/server/services/inbox";
+import { pendingAdActions } from "@/server/services/ads-actions";
+import { menuCounts, unreadCount } from "@/server/services/inbox";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAuth();
-  const provider = await providerStatus(auth.organizationId);
+  const [provider, unread, counts, adActions] = await Promise.all([
+    providerStatus(auth.organizationId),
+    unreadCount(auth),
+    menuCounts(auth),
+    pendingAdActions(auth),
+  ]);
   const info: ShellInfo = {
     organizationName: auth.organizationName,
     userName: auth.userName,
     roleLabel: ROLE_LABELS[auth.role],
     isAdmin: can(auth.role, "users.manage"),
     isPrincipal: auth.isPrincipal,
-    unread: await unreadCount(auth),
+    unread,
+    counts: {
+      "/aprovacoes": { n: counts.approvals, label: "aguardando aprovação" },
+      "/campanhas": { n: adActions, label: "mudanças para decidir" },
+      "/publicacoes": { n: counts.failedPublications, label: "com falha" },
+    },
     ai: provider.configured
       ? provider.isDemo
         ? { state: "demo", label: "IA em demonstração", detail: provider.detail }

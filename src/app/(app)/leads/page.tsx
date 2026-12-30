@@ -25,6 +25,7 @@ import {
   formatDateTime,
   formatRelative,
 } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
 import { formatMetric } from "@/lib/metrics";
 import { pageParam } from "@/lib/page-param";
 import { plural } from "@/lib/text";
@@ -156,7 +157,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <Alert tone="success" title={plural(imported, "lead importado", "leads importados")} />
         </div>
       ) : null}
-      <form className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" action="/leads" role="search">
+      <FilterForm className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" action="/leads" role="search">
         <Input
           name="q"
           defaultValue={search}
@@ -215,7 +216,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         </Select>
         <div className="flex items-center gap-3">
           <Button type="submit" variant="secondary">
-            Filtrar
+            Buscar
           </Button>
           {filtered ? (
             <Link href="/leads" className="text-base text-muted hover:text-fg hover:underline">
@@ -223,7 +224,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             </Link>
           ) : null}
         </div>
-      </form>
+      </FilterForm>
       {funnel.leads > 0 ? (
         <div className="mb-4">
           <Funnel f={funnel} />

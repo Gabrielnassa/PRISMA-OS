@@ -4,7 +4,7 @@
 
 Central operacional de marketing com IA para agências que atendem vários clientes: perfil de marca estruturado, criação de posts e carrosséis com IA, peças realmente renderizadas e editáveis, controle de qualidade, aprovação vinculada à versão exata, exportação, histórico e custos — com isolamento de dados por cliente no backend **e** no banco.
 
-> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta são lidas e avaliadas (só leitura). Geração de vídeo, sites e criação de anúncios ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
+> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta são lidas e avaliadas; pausar, religar e mudar a verba passam pela aprovação da administração. Geração de vídeo, sites e criação de anúncios ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
 
 ## O que já funciona
 
@@ -42,7 +42,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Webhooks assinados (HMAC) para n8n, Zapier e Make | Integrações → Webhooks |
 | Agenda privada (ICS) com pautas e publicações para Google Agenda, Apple Calendário ou Outlook | Calendário |
 | Link do mês: o cliente aprova ou pede ajuste em todas as peças pendentes num só link | Aprovações |
-| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações), em PDF ou por link para o cliente | Cliente → Relatório do mês |
+| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações, anúncios e leads), em PDF ou por link; no link, anúncios e leads só entram se você marcar | Cliente → Relatório do mês |
 | Responsável e prazo por peça (prazo vem da data da pauta), "Minhas tarefas" e próximos 7 dias nas redes | Peça, Início |
 | Avisos dentro do sistema (sino), busca rápida (Ctrl+K), atividade da equipe e prévia do feed do Instagram | Menu, Atividade, Cliente → Redes |
 | Hospedagem na Hostinger sem VPS, com banco e arquivos no Supabase (`npm run hospedar` prepara tudo e copia os dados) | [docs/HOSTINGER.md](docs/HOSTINGER.md) |

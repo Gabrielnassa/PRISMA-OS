@@ -43,6 +43,9 @@ import {
   type CampaignDetail,
 } from "@/server/services/ads-campaigns";
 import { DIAGNOSIS_STATUS_LABELS, type Diagnosis } from "@/server/services/ads-diagnoses";
+import { AdActionList } from "@/components/ads/action-list";
+import { listAdActions } from "@/server/services/ads-actions";
+import { ChangeForm } from "./change-form";
 import { DiagnosisActions, ExplainButton } from "./diagnosis-panel";
 
 export const metadata: Metadata = { title: "Campanha" };
@@ -68,6 +71,7 @@ export default async function CampaignPage({
   const { campaign: c, diagnosis, history, evaluation } = detail;
   const account = (await listAdAccounts(auth, c.clientId)).find((a) => a.id === c.accountId);
   const canManage = can(auth.role, "ads.manage");
+  const changes = await listAdActions(auth, { campaignId: c.id });
   const provider = await providerStatus(auth.organizationId, "traffic.diagnosis");
   const reading = account?.connected && (account.syncStatus === "pending" || account.syncStatus === "syncing");
   const cost = costLabel(c.resultType);
@@ -134,6 +138,39 @@ export default async function CampaignPage({
           />
         ) : null}
       </div>
+
+      {(canManage && account && !account.isDemo) || changes.length ? (
+        <section aria-labelledby="mudar" className="mt-8">
+          <h2 id="mudar" className="mb-3 text-base font-semibold text-fg">
+            Mudar na Meta
+          </h2>
+          {canManage && account && !account.isDemo ? (
+            account.canChange ? (
+              <ChangeForm
+                currency={c.currency}
+                canApply={can(auth.role, "ads.approve")}
+                targets={[{ ...c, level: "campaign" as const }, ...detail.adsets, ...detail.ads].map((t) => ({
+                  id: t.id,
+                  level: t.level,
+                  name: t.name,
+                  paused: t.effectiveStatus === "PAUSED",
+                  dailyBudget: t.dailyBudget,
+                }))}
+              />
+            ) : (
+              <p className="max-w-2xl text-base text-muted">
+                A conexão com a Meta é só de leitura. Para pausar, religar ou mudar a verba por aqui, a administração
+                entra de novo em Integrações, Meta Ads, com a opção de permitir mudanças.
+              </p>
+            )
+          ) : null}
+          {changes.length ? (
+            <div className="mt-6">
+              <AdActionList items={changes} canApprove={can(auth.role, "ads.approve")} />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <nav aria-label="Período" className="mt-8 mb-6 flex flex-wrap gap-x-5 gap-y-1 text-base">
         {PERIODS.map((p) => (
@@ -270,7 +307,9 @@ function Recommendation({
         ) : null}
       </div>
       {canManage ? (
-        <p className="text-sm text-muted">Feito e Descartar só registram a decisão aqui. Nada muda na Meta.</p>
+        <p className="text-sm text-muted">
+          Feito e Descartar só registram a decisão aqui. Para mudar a campanha, use Mudar na Meta.
+        </p>
       ) : null}
       {d.ai ? (
         <div className="border-t border-line pt-4">

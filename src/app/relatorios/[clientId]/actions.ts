@@ -9,5 +9,9 @@ export async function reportLinkAction(
   form: FormData,
 ): Promise<ActionState<{ url: string; expiresAt: string }>> {
   const auth = await requireAuth();
-  return runAction(async () => ({ data: await createReportLink(auth, str(form, "clientId"), str(form, "month")) }));
+  return runAction(async () => ({
+    data: await createReportLink(auth, str(form, "clientId"), str(form, "month"), {
+      sales: str(form, "sales") === "1",
+    }),
+  }));
 }

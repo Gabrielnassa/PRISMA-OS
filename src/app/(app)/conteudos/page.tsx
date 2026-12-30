@@ -7,6 +7,8 @@ import { listClients } from "@/server/services/clients";
 import { can } from "@/server/authz/permissions";
 import { CONTENT_STATUSES, STATUS_LABELS, type ContentStatus } from "@/lib/content/status";
 import { Alert, Card, EmptyState, Input, LinkButton, PageHeader, Select } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { plural } from "@/lib/text";
 import { ContentTable } from "@/components/content-table";
 import { toContentRows } from "@/components/content-rows";
 import { deleteContentsAction } from "./actions";
@@ -48,7 +50,7 @@ export default async function ContentsPage({
         title="Conteúdos"
         actions={can(auth.role, "content.create") ? <LinkButton href="/criar">Criar conteúdo</LinkButton> : null}
       />
-      <form className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_220px_auto]" action="/conteudos">
+      <FilterForm className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_220px_auto]" action="/conteudos">
         <label className="sr-only" htmlFor="q">
           Buscar
         </label>
@@ -73,9 +75,9 @@ export default async function ContentsPage({
           type="submit"
           className="inline-flex h-9 items-center justify-center rounded-md border border-line bg-surface px-3.5 text-base font-medium text-fg transition-colors hover:border-control hover:bg-surface"
         >
-          Filtrar
+          Buscar
         </button>
-      </form>
+      </FilterForm>
       {sp.excluido === "1" ? (
         <div className="mb-6">
           <Alert tone="success" title="Conteúdo excluído">
@@ -93,7 +95,7 @@ export default async function ContentsPage({
             footer={
               <div className="flex items-center justify-between px-5 py-3 text-base text-muted">
                 <span>
-                  {total} conteúdo(s) · página {page} de {Math.max(1, Math.ceil(total / PAGE))}
+                  {plural(total, "conteúdo", "conteúdos")} · página {page} de {Math.max(1, Math.ceil(total / PAGE))}
                 </span>
                 <span className="flex gap-3">
                   {page > 1 ? (

@@ -15,7 +15,7 @@ export default defineConfig({
   testDir: "tests/visual",
   snapshotPathTemplate: "{testDir}/__snapshots__/{projectName}/{arg}{ext}",
   timeout: 120_000,
-  expect: { timeout: 20_000, toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: "disabled", caret: "hide" } },
+  expect: { timeout: 20_000, toHaveScreenshot: { maxDiffPixelRatio: 0.005, animations: "disabled", caret: "hide" } },
   fullyParallel: false,
   workers: 1,
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report-visual" }]],

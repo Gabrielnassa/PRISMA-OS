@@ -47,6 +47,8 @@ const MATRIX = {
   "ads.view": ["owner", "admin", "editor", "reviewer", "viewer"],
   "ads.manage": ["owner", "admin", "editor"],
   "ads.connect": ["owner", "admin"],
+  // Aprovar e aplicar mudanças na Meta (gastam o dinheiro do cliente).
+  "ads.approve": ["owner", "admin"],
   "approval.share": ["owner", "admin", "editor", "reviewer"],
   "skills.manage": ["owner", "admin"],
   "skills.run": ["owner", "admin", "editor"],

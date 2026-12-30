@@ -76,7 +76,7 @@ export default async function PublicApprovalPage({ params }: { params: Promise<{
   const a = await getPublicApproval(token);
   const pending = a ? a.items.filter((i) => i.status === "pending").length : 0;
   return (
-    <main className="min-h-dvh bg-bg px-4 py-8 sm:px-8">
+    <main data-theme="light" className="min-h-dvh bg-bg px-4 py-8 sm:px-8">
       <div className="mx-auto max-w-5xl">
         <PrismaWordmark />
         {!a ? (
@@ -92,7 +92,7 @@ export default async function PublicApprovalPage({ params }: { params: Promise<{
               <div className="text-base text-muted">
                 {a.organizationName} · para {a.clientName}
               </div>
-              <h1 className="mt-1 text-lg leading-tight font-semibold text-fg md:text-lg">
+              <h1 className="mt-1 text-lg leading-tight font-semibold text-fg">
                 {a.scope === "client" ? "Peças para aprovar" : (a.items[0]?.title ?? "Aprovação")}
               </h1>
               <p className="mt-2 text-base text-muted">

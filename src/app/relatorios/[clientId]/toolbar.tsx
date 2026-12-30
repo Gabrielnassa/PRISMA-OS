@@ -14,6 +14,7 @@ export function ReportToolbar({
   nextHref,
   backHref,
   canShare,
+  hasSales,
 }: {
   clientId: string;
   clientName: string;
@@ -22,6 +23,8 @@ export function ReportToolbar({
   nextHref: string;
   backHref: string;
   canShare: boolean;
+  /** Há anúncios ou leads no mês para oferecer no link. */
+  hasSales: boolean;
 }) {
   const [link, create, creating] = useActionState(reportLinkAction, { status: "idle" });
   const url = link.status === "ok" ? link.data?.url : undefined;
@@ -55,9 +58,15 @@ export function ReportToolbar({
               </a>
             </>
           ) : (
-            <form action={create}>
+            <form action={create} className="flex flex-wrap items-center gap-3">
               <input type="hidden" name="clientId" value={clientId} />
               <input type="hidden" name="month" value={month} />
+              {hasSales ? (
+                <label className="flex items-center gap-1.5 text-base text-muted">
+                  <input type="checkbox" name="sales" value="1" />
+                  Mostrar anúncios e leads no link
+                </label>
+              ) : null}
               <Button type="submit" size="sm" disabled={creating}>
                 {creating ? "Gerando..." : "Link para o cliente"}
               </Button>

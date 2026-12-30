@@ -175,7 +175,7 @@ export function SearchButton({ className }: { className?: string }) {
     >
       <Icon.search width={15} height={15} />
       <span className="flex-1 text-left">Buscar</span>
-      <kbd className="text-xs text-faint">Ctrl K</kbd>
+      <kbd className="text-xs text-muted">Ctrl K</kbd>
     </button>
   );
 }

@@ -1,7 +1,8 @@
 import { maybeOne, systemCtx, withTx } from "../db";
-import { everyMinutes } from "@/lib/schedule-time";
+import { dailyAt, everyMinutes } from "@/lib/schedule-time";
 import { runMaintenance } from "../services/maintenance";
 import { enqueueDueAdsSyncs } from "../services/ads-sync";
+import { sendDigests } from "../services/digest";
 import { syncDuePostHistory } from "../services/best-time";
 
 /**
@@ -27,6 +28,7 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: async (now) => ({ enqueued: await enqueueDueAdsSyncs(now) }),
   },
   { key: "historico-posts", next: everyMinutes(60), startNow: true, run: (now) => syncDuePostHistory(now) },
+  { key: "resumo", next: dailyAt(7, 30), run: (now) => sendDigests(now) },
 ];
 
 /** Uma execução interrompida libera a tarefa depois deste prazo. */

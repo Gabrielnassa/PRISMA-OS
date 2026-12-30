@@ -3,13 +3,16 @@ import { IntegrationError } from "../errors";
 import { form, readJson, socialFetch } from "./social/http";
 
 /**
- * API de Marketing da Meta, só leitura: contas de anúncios, campanhas,
- * conjuntos, anúncios e números (insights). O token vai no cabeçalho, toda
+ * API de Marketing da Meta: contas de anúncios, campanhas, conjuntos,
+ * anúncios e números (insights). A única escrita é updateEntity (situação e
+ * verba diária), chamada só por ads-actions.ts depois da aprovação. O token vai no cabeçalho, toda
  * chamada leva appsecret_proof (um token vazado sem a chave do app não serve)
  * e as páginas seguintes são pedidas pelo cursor, nunca pela URL que a Meta
  * devolve (ela traz o token). Nenhum token entra em mensagem de erro ou log.
  */
 
+/** Permissão da Meta para mudar campanhas; pedida só quando a administração escolhe. */
+export const WRITE_SCOPE = "ads_management";
 /** Só leitura. business_management é o que mostra as contas compartilhadas com a empresa. */
 export const META_ADS_SCOPES = ["ads_read", "business_management"];
 
@@ -119,13 +122,19 @@ export function adsError(status: number, e: GraphError, action: string, usage: U
   );
 }
 
-export function metaAdsAuthUrl(o: { appId: string; redirectUri: string; state: string; version: string }): string {
+export function metaAdsAuthUrl(o: {
+  appId: string;
+  redirectUri: string;
+  state: string;
+  version: string;
+  write?: boolean;
+}): string {
   const p = new URLSearchParams({
     client_id: o.appId,
     redirect_uri: o.redirectUri,
     state: o.state,
     response_type: "code",
-    scope: META_ADS_SCOPES.join(","),
+    scope: [...META_ADS_SCOPES, ...(o.write ? [WRITE_SCOPE] : [])].join(","),
   });
   return `https://www.facebook.com/${o.version}/dialog/oauth?${p}`;
 }
@@ -162,6 +171,14 @@ export interface EntityInfo {
   thumbnailUrl: string | null;
   creativeTitle: string | null;
   creativeBody: string | null;
+}
+
+/** Como uma campanha, conjunto ou anúncio está na Meta agora. */
+export interface EntityState {
+  accountId: string | null;
+  status: string;
+  effectiveStatus: string | null;
+  dailyBudget: string | null;
 }
 
 export interface InsightRow {
@@ -388,6 +405,25 @@ export class MetaAdsClient {
       await optional(() => collect(`${id}/owned_ad_accounts`), undefined);
     }
     return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }
+
+  async entityState(id: string, level: AdLevel): Promise<EntityState> {
+    const r = await this.call<Record<string, unknown>>(
+      id,
+      { fields: `account_id,status,effective_status${level === "ad" ? "" : ",daily_budget"}` },
+      "conferir a campanha",
+    );
+    return {
+      accountId: text(r.account_id),
+      status: text(r.status) ?? "",
+      effectiveStatus: text(r.effective_status),
+      dailyBudget: text(r.daily_budget),
+    };
+  }
+
+  /** Muda a situação ou a verba diária (na menor unidade da moeda). */
+  async updateEntity(id: string, change: { status: "ACTIVE" | "PAUSED" } | { daily_budget: number }): Promise<void> {
+    await this.call(id, change, "mudar a campanha", "POST");
   }
 
   async entities(accountId: string, level: AdLevel, after: string | null, limit = 200): Promise<Page<EntityInfo>> {

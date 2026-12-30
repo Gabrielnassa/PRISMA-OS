@@ -10,6 +10,7 @@ import { loadGoals, loadPacing } from "./ads-data";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
 import { listAvailableAccounts } from "./ads-connections";
+import { WRITE_SCOPE } from "../integrations/meta-ads";
 import { enqueueFirstSync } from "./ads-sync";
 import { diagnoseAccount } from "./ads-diagnoses";
 
@@ -27,6 +28,8 @@ export interface AdAccount {
   isDemo: boolean;
   /** Tem uma conexão funcionando para ler esta conta. */
   connected: boolean;
+  /** A conexão também pode mudar campanhas. */
+  canChange: boolean;
   syncStatus: SyncStatus;
   lastSyncedAt: string | null;
   lastError: string | null;
@@ -60,14 +63,16 @@ export async function listAdAccounts(auth: AuthContext, clientId?: string): Prom
       [auth.organizationId, clientId ?? null],
     );
   });
-  const active = new Set(
+  const active = new Map(
     (
       await withTx(systemCtx("ads.connection_state"), (tx) =>
-        many<{ id: string }>(tx, "SELECT id FROM ad_connections WHERE organization_id = $1 AND status = 'active'", [
-          auth.organizationId,
-        ]),
+        many<{ id: string; scopes: string[] }>(
+          tx,
+          "SELECT id, scopes FROM ad_connections WHERE organization_id = $1 AND status = 'active'",
+          [auth.organizationId],
+        ),
       )
-    ).map((r) => r.id),
+    ).map((r) => [r.id, r.scopes]),
   );
   return rows.map((r) => ({
     id: r.id,
@@ -78,6 +83,7 @@ export async function listAdAccounts(auth: AuthContext, clientId?: string): Prom
     timezone: r.timezone,
     isDemo: r.is_demo,
     connected: r.connection_id !== null && active.has(r.connection_id),
+    canChange: Boolean(r.connection_id && active.get(r.connection_id)?.includes(WRITE_SCOPE)),
     syncStatus: r.sync_status,
     lastSyncedAt: r.last_synced_at?.toISOString() ?? null,
     lastError: r.last_error,

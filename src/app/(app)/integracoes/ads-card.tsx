@@ -28,7 +28,7 @@ export async function AdsConnectionCard({ auth }: { auth: AuthContext }) {
     <Card>
       <CardHeader
         title="Meta Ads"
-        description="Campanhas e números das contas de anúncios, só leitura"
+        description="Campanhas e números das contas de anúncios. Mudar campanhas é opcional e sempre passa por aprovação"
         actions={
           state.needsReconnect ? (
             <Dot tone="danger">Reconectar</Dot>
@@ -47,6 +47,7 @@ export async function AdsConnectionCard({ auth }: { auth: AuthContext }) {
                   {c.kind === "system_user" ? "Usuário do sistema" : "Login do Facebook"}
                   {" · "}
                   {plural(c.accountCount, "conta de anúncios", "contas de anúncios")}
+                  {c.canChange ? " · lê e muda campanhas" : " · só leitura"}
                   {c.expiresAt ? ` · vence em ${formatDateTime(c.expiresAt).slice(0, 10)}` : ""}
                 </span>
                 <span className="ml-auto flex items-center gap-4">
@@ -92,6 +93,9 @@ export async function AdsConnectionCard({ auth }: { auth: AuthContext }) {
                   ? "Entrar de novo com o Facebook"
                   : "Entrar com o Facebook"}
               </a>
+              <a href="/api/conexoes/anuncios/iniciar?mudancas=1" className={buttonClass("secondary", "sm")}>
+                Entrar e permitir mudanças
+              </a>
               <span className="text-muted">O acesso vale cerca de 60 dias e depois pede um novo login.</span>
             </div>
             <details>
@@ -100,10 +104,11 @@ export async function AdsConnectionCard({ auth }: { auth: AuthContext }) {
               </summary>
               <ol className="mt-2 mb-4 list-decimal space-y-1.5 pl-5 leading-relaxed text-muted">
                 <li>No Gerenciador de Negócios, abra Configurações, Usuários do sistema e crie um usuário.</li>
-                <li>Dê a ele acesso às contas de anúncios, só para ver o desempenho.</li>
+                <li>Dê a ele acesso às contas de anúncios, para ver o desempenho.</li>
                 <li>
                   Em Gerar token, escolha o mesmo app salvo aqui, a validade Nunca e marque {code("ads_read")} e{" "}
-                  {code("business_management")}.
+                  {code("business_management")}. Para também pausar e mudar verba pelo Prisma, marque{" "}
+                  {code("ads_management")} e dê acesso para gerenciar campanhas.
                 </li>
               </ol>
               <SystemUserForm />
@@ -118,8 +123,9 @@ export async function AdsConnectionCard({ auth }: { auth: AuthContext }) {
               revisão.
             </p>
             <p>
-              Para ler contas de terceiros, a Meta exige a revisão do app, com acesso avançado a {code("ads_read")}. O
-              limite maior de consultas só é liberado depois de 500 chamadas em 15 dias, com menos de 15% de erros.
+              Para ler contas de terceiros, a Meta exige a revisão do app, com acesso avançado a {code("ads_read")} (e a{" "}
+              {code("ads_management")}, para mudar campanhas). O limite maior de consultas só é liberado depois de 500
+              chamadas em 15 dias, com menos de 15% de erros.
             </p>
           </div>
         </details>

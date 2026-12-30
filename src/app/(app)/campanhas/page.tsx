@@ -3,7 +3,10 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/ads/auto-refresh";
 import { CampaignTable, type Sort, type SortKey } from "@/components/ads/campaign-table";
-import { Alert, Badge, EmptyState, LinkButton, PageHeader, Select, buttonClass, cx } from "@/components/ui";
+import { Alert, Badge, EmptyState, LinkButton, PageHeader, Select } from "@/components/ui";
+import { AdActionList } from "@/components/ads/action-list";
+import { listAdActions } from "@/server/services/ads-actions";
+import { FilterForm } from "@/components/filter-form";
 import { COLUMN_IDS, COLUMNS_COOKIE, parseColumns } from "@/lib/ads/columns";
 import { shortDate } from "@/lib/ads/dates";
 import { VERDICT_LABELS, VERDICTS, type Verdict } from "@/lib/ads/verdict";
@@ -83,7 +86,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     ? { key, dir: sp.dir === "asc" || sp.dir === "desc" ? sp.dir : FIRST_DIR(key) }
     : undefined;
 
-  const [accounts, rows, connection, store] = await Promise.all([
+  const [openActions, accounts, rows, connection, store] = await Promise.all([
+    listAdActions(auth, { open: true, clientId }),
     listAdAccounts(auth, clientId),
     listCampaigns(auth, { clientId, verdict, period }),
     adsConnectionState(auth),
@@ -130,10 +134,18 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         />
       ) : (
         <>
-          <form
+          {openActions.length ? (
+            <section aria-labelledby="mudancas" className="mb-8">
+              <h2 id="mudancas" className="mb-2 text-base font-semibold text-fg">
+                Mudanças para decidir
+              </h2>
+              <AdActionList items={openActions} canApprove={can(auth.role, "ads.approve")} showCampaign />
+            </section>
+          ) : null}
+          <FilterForm
             className="mb-4 grid gap-2 md:grid-cols-[220px_180px_180px_auto_auto] md:items-center md:justify-start"
             action="/campanhas"
-            aria-label="Filtros"
+            label="Filtros"
           >
             <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente">
               <option value="">Todos os clientes</option>
@@ -166,11 +178,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 <input type="hidden" name="dir" value={sort.dir} />
               </>
             ) : null}
-            <button type="submit" className={cx(buttonClass("secondary"), "justify-self-start")}>
-              Filtrar
-            </button>
             {visible.some((r) => r.isDemo) ? <Badge className="justify-self-start">Dados de demonstração</Badge> : null}
-          </form>
+          </FilterForm>
 
           {visible.length ? (
             <>

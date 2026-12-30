@@ -176,7 +176,7 @@ export default async function IntegrationsPage({
       <p className="max-w-3xl text-base text-muted">
         Converse com o Prisma dentro do Claude: clientes, peças, calendário e publicações, com o acesso de quem
         conectou.{" "}
-        <Link href="/integracoes/assistentes" className="text-accent hover:underline">
+        <Link href="/integracoes/assistentes" className="text-accent underline">
           Ver endereço e conexões
         </Link>
       </p>

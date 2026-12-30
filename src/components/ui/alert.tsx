@@ -23,11 +23,6 @@ export function Alert({
       <span aria-hidden className={cx("mt-[7px] size-1.5 shrink-0 rounded-full", DOT[tone])} />
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
         {title ? <span className="font-medium text-fg">{title}</span> : null}
-        {title && children ? (
-          <span aria-hidden className="text-faint">
-            ·
-          </span>
-        ) : null}
         {children ? <div className="min-w-0">{children}</div> : null}
       </div>
     </div>

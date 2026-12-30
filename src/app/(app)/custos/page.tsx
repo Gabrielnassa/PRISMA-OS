@@ -67,7 +67,7 @@ export default async function CostsPage() {
           }
         />
       </StatGroup>
-      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader title="Por cliente" description="O teto mensal é definido na página do cliente" />
           <Table>
@@ -177,7 +177,11 @@ export default async function CostsPage() {
                     </Td>
                     <Td className="text-right">{k.runs}</Td>
                     <Td className="tabular text-right text-sm">{formatUsd(k.costUsd, 4)}</Td>
-                    <Td className="text-right">{k.avgDurationMs ? `${(k.avgDurationMs / 1000).toFixed(1)} s` : "—"}</Td>
+                    <Td className="text-right">
+                      {k.avgDurationMs
+                        ? `${(k.avgDurationMs / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`
+                        : "—"}
+                    </Td>
                   </tr>
                 ))
               )}

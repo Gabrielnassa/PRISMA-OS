@@ -12,7 +12,7 @@ import {
 } from "../errors";
 import { hint, open, randomToken, seal, secretsConfigured, sha256 } from "../crypto/secrets";
 import { exchangeMetaCode } from "../integrations/social/meta";
-import { inspectToken, MetaAdsClient, metaAdsAuthUrl, type AdAccountInfo } from "../integrations/meta-ads";
+import { inspectToken, MetaAdsClient, metaAdsAuthUrl, WRITE_SCOPE, type AdAccountInfo } from "../integrations/meta-ads";
 import { audit, userActor } from "./audit";
 import { appCredentials, publicBase, redirectUri } from "./integration-apps";
 
@@ -35,6 +35,8 @@ export interface AdsConnection {
   kind: ConnectionKind;
   label: string;
   tokenHint: string | null;
+  /** O token também pode mudar campanhas (ads_management). */
+  canChange: boolean;
   status: "active" | "reconnect";
   lastError: string | null;
   expiresAt: string | null;
@@ -78,6 +80,7 @@ export async function listAdsConnections(auth: AuthContext): Promise<AdsConnecti
       kind: ConnectionKind;
       label: string;
       token_hint: string | null;
+      scopes: string[];
       status: "active" | "reconnect";
       last_error: string | null;
       token_expires_at: Date | null;
@@ -87,7 +90,7 @@ export async function listAdsConnections(auth: AuthContext): Promise<AdsConnecti
       connected_at: Date;
     }>(
       tx,
-      `SELECT c.id, c.kind, c.label, c.token_hint, c.status, c.last_error, c.token_expires_at, jsonb_array_length(c.accounts) AS account_count,
+      `SELECT c.id, c.kind, c.label, c.token_hint, c.scopes, c.status, c.last_error, c.token_expires_at, jsonb_array_length(c.accounts) AS account_count,
               c.accounts_at, u.name AS connected_by_name, c.connected_at
        FROM ad_connections c LEFT JOIN users u ON u.id = c.connected_by WHERE c.organization_id = $1 ORDER BY c.connected_at`,
       [auth.organizationId],
@@ -98,6 +101,7 @@ export async function listAdsConnections(auth: AuthContext): Promise<AdsConnecti
     kind: r.kind,
     label: r.label,
     tokenHint: r.token_hint,
+    canChange: r.scopes.includes(WRITE_SCOPE),
     status: r.status,
     lastError: r.last_error,
     expiresAt: r.token_expires_at?.toISOString() ?? null,
@@ -122,7 +126,7 @@ async function appOrThrow(organizationId: string) {
 }
 
 /** Começa o login do Facebook e devolve o endereço para onde a pessoa vai. */
-export async function startAdsLogin(auth: AuthContext): Promise<string> {
+export async function startAdsLogin(auth: AuthContext, opts: { write?: boolean } = {}): Promise<string> {
   assertCan(auth.role, "ads.connect");
   const creds = await appOrThrow(auth.organizationId);
   const base = publicBase();
@@ -145,7 +149,13 @@ export async function startAdsLogin(auth: AuthContext): Promise<string> {
       [sha256(state), auth.organizationId, auth.userId, STATE_TTL_MIN],
     );
   });
-  return metaAdsAuthUrl({ appId: creds.publicId, redirectUri: uri, state, version: env().META_ADS_VERSION });
+  return metaAdsAuthUrl({
+    appId: creds.publicId,
+    redirectUri: uri,
+    state,
+    version: env().META_ADS_VERSION,
+    write: opts.write,
+  });
 }
 
 /** Volta do login do Facebook: confere o pedido, troca o código pelo token e guarda a conexão. */
@@ -359,11 +369,11 @@ export async function listAvailableAccounts(auth: AuthContext): Promise<Availabl
 export async function connectionClient(
   organizationId: string,
   connectionId: string,
-): Promise<{ client: MetaAdsClient; label: string }> {
+): Promise<{ client: MetaAdsClient; label: string; scopes: string[] }> {
   const row = await withTx(systemCtx("ads.token"), (tx) =>
-    maybeOne<{ token_sealed: string; external_user_id: string; status: string; label: string }>(
+    maybeOne<{ token_sealed: string; external_user_id: string; status: string; label: string; scopes: string[] }>(
       tx,
-      "SELECT token_sealed, external_user_id, status, label FROM ad_connections WHERE id = $1 AND organization_id = $2",
+      "SELECT token_sealed, external_user_id, status, label, scopes FROM ad_connections WHERE id = $1 AND organization_id = $2",
       [connectionId, organizationId],
     ),
   );
@@ -381,6 +391,7 @@ export async function connectionClient(
       version: env().META_ADS_VERSION,
     }),
     label: row.label,
+    scopes: row.scopes,
   };
 }
 

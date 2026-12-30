@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
 import type { AuthContext } from "../auth/types";
-import { assertCan } from "../authz/permissions";
+import { assertCan, can } from "../authz/permissions";
 import { ValidationError } from "../errors";
 import { randomToken, sha256 } from "../crypto/secrets";
 import { ContentDocumentSchema, FORMAT_LABELS, referencedAssetIds, type ContentFormat } from "@/lib/content/document";
+import { isResultType, type ResultType } from "@/lib/ads/results";
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { renderSlide, svgToPng } from "../render/engine";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -63,9 +65,58 @@ export interface MonthlyReport {
   };
   approvals: { approved: number; adjustments: number; avgHours: number | null; byClient: number };
   editorial: { planned: number; done: number; approved: boolean };
+  /** Anúncios e leads do mês; `null` quando não entram (sem dados, sem permissão ou link sem eles). */
+  ads: Array<{
+    currency: string;
+    spend: number;
+    results: Array<{ type: ResultType; count: number; cost: number | null }>;
+  }> | null;
+  leads: { received: number; customers: number } | null;
 }
 
-async function buildReport(tx: Queryable, clientId: string, month: string): Promise<MonthlyReport> {
+/** Só campanhas de contas reais e números já lidos da Meta. */
+async function salesOf(tx: Queryable, clientId: string, start: string): Promise<Pick<MonthlyReport, "ads" | "leads">> {
+  const rows = await many<{ currency: string; result_type: string; spend: number; results: number }>(
+    tx,
+    `SELECT a.currency, m.result_type, sum(m.spend)::float8 AS spend, sum(m.results)::float8 AS results
+     FROM ad_metrics_daily m JOIN ad_entities e ON e.id = m.entity_id AND e.level = 'campaign' JOIN ad_accounts a ON a.id = e.ad_account_id
+     WHERE m.client_id = $1 AND m.date >= $2::date AND m.date < $2::date + interval '1 month'
+     GROUP BY a.currency, m.result_type HAVING sum(m.spend) > 0 ORDER BY a.currency, spend DESC`,
+    [clientId, start],
+  );
+  const leads = await one<{ received: number; customers: number; any: boolean }>(
+    tx,
+    `SELECT count(*) FILTER (WHERE received_at >= $2::date::timestamp AT TIME ZONE $3 AND received_at < ($2::date + interval '1 month') AT TIME ZONE $3)::int AS received,
+            count(*) FILTER (WHERE customer_at >= $2::date::timestamp AT TIME ZONE $3 AND customer_at < ($2::date + interval '1 month') AT TIME ZONE $3)::int AS customers,
+            count(*) > 0 AS any
+     FROM leads WHERE client_id = $1`,
+    [clientId, start, AGENCY_TIME_ZONE],
+  );
+  return {
+    ads: rows.length
+      ? [...new Set(rows.map((r) => r.currency))].map((currency) => {
+          const mine = rows.filter((r) => r.currency === currency);
+          return {
+            currency,
+            spend: mine.reduce((sum, r) => sum + r.spend, 0),
+            results: mine.flatMap((r) =>
+              isResultType(r.result_type)
+                ? [{ type: r.result_type, count: r.results, cost: r.results > 0 ? r.spend / r.results : null }]
+                : [],
+            ),
+          };
+        })
+      : null,
+    leads: leads.any ? { received: leads.received, customers: leads.customers } : null,
+  };
+}
+
+async function buildReport(
+  tx: Queryable,
+  clientId: string,
+  month: string,
+  show: { ads: boolean; leads: boolean },
+): Promise<MonthlyReport> {
   const start = `${month}-01`;
   const head = await one<{ client_name: string; org_name: string; contracted: number }>(
     tx,
@@ -125,6 +176,7 @@ async function buildReport(tx: Queryable, clientId: string, month: string): Prom
      FROM editorial_plans pl LEFT JOIN editorial_items i ON i.plan_id = pl.id WHERE pl.client_id = $1 AND pl.month = $2::date GROUP BY pl.status`,
     [clientId, start],
   );
+  const sales = show.ads || show.leads ? await salesOf(tx, clientId, start) : { ads: null, leads: null };
   const totals = { likes: 0, comments: 0, shares: 0, saves: 0, reach: 0, views: 0, withMetrics: 0 };
   for (const p of posts) {
     if (!p.metrics) continue;
@@ -169,6 +221,8 @@ async function buildReport(tx: Queryable, clientId: string, month: string): Prom
       byClient: ap.by_client,
     },
     editorial: { planned: ed?.planned ?? 0, done: ed?.done ?? 0, approved: ed?.status === "approved" },
+    ads: show.ads ? sales.ads : null,
+    leads: show.leads ? sales.leads : null,
   };
 }
 
@@ -176,7 +230,7 @@ export async function monthlyReport(auth: AuthContext, clientId: string, month: 
   const m = MonthSchema.parse(month);
   return withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
-    return buildReport(tx, clientId, m);
+    return buildReport(tx, clientId, m, { ads: can(auth.role, "ads.view"), leads: can(auth.role, "leads.view") });
   });
 }
 
@@ -184,8 +238,14 @@ export async function createReportLink(
   auth: AuthContext,
   clientId: string,
   month: string,
+  /** Investimento em anúncios e contagem de leads só saem no link quando a pessoa escolhe. */
+  opts: { sales?: boolean } = {},
 ): Promise<{ url: string; expiresAt: string }> {
   assertCan(auth.role, "approval.share");
+  if (opts.sales) {
+    assertCan(auth.role, "ads.view");
+    assertCan(auth.role, "leads.view");
+  }
   const m = MonthSchema.safeParse(month);
   if (!m.success) throw new ValidationError("Mês inválido.");
   if (!publicBase().url) throw new ValidationError("Defina APP_URL (o endereço do sistema) para gerar links.");
@@ -194,9 +254,9 @@ export async function createReportLink(
     await requireClient(tx, auth, clientId);
     const r = await one<{ expires_at: Date }>(
       tx,
-      `INSERT INTO report_links (organization_id, client_id, month, token_hash, expires_at, created_by)
-       VALUES ($1, $2, $3::date, $4, now() + make_interval(days => $5), $6) RETURNING expires_at`,
-      [auth.organizationId, clientId, `${m.data}-01`, sha256(token), LINK_DAYS, auth.userId],
+      `INSERT INTO report_links (organization_id, client_id, month, token_hash, expires_at, created_by, include_sales)
+       VALUES ($1, $2, $3::date, $4, now() + make_interval(days => $5), $6, $7) RETURNING expires_at`,
+      [auth.organizationId, clientId, `${m.data}-01`, sha256(token), LINK_DAYS, auth.userId, opts.sales ?? false],
     );
     await audit(tx, userActor(auth), {
       organizationId: auth.organizationId,
@@ -204,22 +264,26 @@ export async function createReportLink(
       action: "report.link_created",
       entityType: "client",
       entityId: clientId,
-      metadata: { month: m.data },
+      metadata: { month: m.data, sales: opts.sales ?? false },
     });
     return { url: `${publicBase().url}/relatorio/${token}`, expiresAt: r.expires_at.toISOString() };
   });
 }
 
-async function loadReportLink(token: string): Promise<{ id: string; client_id: string; month: string } | null> {
+async function loadReportLink(
+  token: string,
+): Promise<{ id: string; client_id: string; month: string; sales: boolean } | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const r = await withTx(systemCtx("report_link.read"), (tx) =>
-    maybeOne<{ id: string; client_id: string; month: Date }>(
+    maybeOne<{ id: string; client_id: string; month: Date; include_sales: boolean }>(
       tx,
-      `SELECT l.id, l.client_id, l.month FROM report_links l JOIN clients c ON c.id = l.client_id WHERE l.token_hash = $1 AND l.expires_at > now() AND c.status <> 'archived'`,
+      `SELECT l.id, l.client_id, l.month, l.include_sales FROM report_links l JOIN clients c ON c.id = l.client_id WHERE l.token_hash = $1 AND l.expires_at > now() AND c.status <> 'archived'`,
       [sha256(token)],
     ),
   );
-  return r ? { id: r.id, client_id: r.client_id, month: r.month.toISOString().slice(0, 7) } : null;
+  return r
+    ? { id: r.id, client_id: r.client_id, month: r.month.toISOString().slice(0, 7), sales: r.include_sales }
+    : null;
 }
 
 /** Relatório pelo link enviado ao cliente; `null` se o link não vale. */
@@ -228,7 +292,7 @@ export async function publicReport(token: string): Promise<MonthlyReport | null>
   if (!link) return null;
   return withTx(systemCtx("report_link.view"), async (tx) => {
     await tx.query("UPDATE report_links SET opened_at = coalesce(opened_at, now()) WHERE id = $1", [link.id]);
-    return buildReport(tx, link.client_id, link.month);
+    return buildReport(tx, link.client_id, link.month, { ads: link.sales, leads: link.sales });
   });
 }
 

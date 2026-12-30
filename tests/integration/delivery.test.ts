@@ -384,6 +384,21 @@ describe("relatório do mês", () => {
     expect(await publicReportCover(token, crypto.randomUUID())).toBeNull();
     expect(await publicReport("token-invalido-para-o-relatorio-123")).toBeNull();
 
+    // Anúncios e leads: na tela da equipe sempre; no link, só quando a pessoa marca.
+    await tx(sys("teste"), (t) =>
+      q(
+        t,
+        "INSERT INTO leads (organization_id, client_id, name, source, entry) VALUES ($1, $2, 'Joana Sigilosa', 'direct', 'manual')",
+        [owner.organizationId, clientId],
+      ),
+    );
+    expect((await monthlyReport(owner, clientId, month)).leads).toEqual({ received: 1, customers: 0 });
+    expect(await publicReport(token)).toMatchObject({ ads: null, leads: null });
+    const open = await createReportLink(owner, clientId, month, { sales: true });
+    const shared = await publicReport(open.url.split("/").pop()!);
+    expect(shared!.leads).toEqual({ received: 1, customers: 0 });
+    expect(JSON.stringify(shared)).not.toContain("Joana");
+
     const other = await newOrg("Outra");
     await expect(monthlyReport(other.owner, clientId, month)).rejects.toThrow();
     await expect(createReportLink(other.owner, clientId, month)).rejects.toThrow();

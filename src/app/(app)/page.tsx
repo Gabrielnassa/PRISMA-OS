@@ -26,12 +26,15 @@ import {
   Table,
   Td,
   Th,
-  buttonClass,
   cx,
   formatDateTime,
   formatRelative,
   formatUsd,
 } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { NeedsYou } from "@/components/needs-you";
+import { assessAll } from "@/server/services/consultant";
+import { badFindings } from "@/server/services/digest";
 import { StatusBadge } from "@/components/status";
 import { MonthBoard } from "@/components/month-board";
 import { myTasks } from "@/server/services/tasks";
@@ -86,7 +89,8 @@ export default async function DashboardPage({
   const channel = oneOf<Channel>(CHANNELS, sp.canal);
   const status = oneOf<ContentStatus>(CONTENT_STATUSES, sp.status);
   const month = currentMonth();
-  const [data, months, tasks, upcoming, failedPubs] = await Promise.all([
+  const [assessments, data, months, tasks, upcoming, failedPubs] = await Promise.all([
+    assessAll(auth),
     getDashboard(auth, { clientId, period, channel, status }),
     monthByClient(auth, month),
     myTasks(auth),
@@ -104,49 +108,6 @@ export default async function DashboardPage({
         title="Visão geral"
         actions={can(auth.role, "content.create") ? <LinkButton href="/criar">Criar conteúdo</LinkButton> : null}
       />
-
-      {clients.length > 0 ? (
-        <form
-          className="mb-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_160px_170px_190px_auto]"
-          action="/"
-          aria-label="Filtros do dashboard"
-        >
-          <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente">
-            <option value="">Todos os clientes</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-          <Select name="periodo" defaultValue={period} aria-label="Período">
-            {DASHBOARD_PERIODS.map((p) => (
-              <option key={p} value={p}>
-                {DASHBOARD_PERIOD_LABELS[p]}
-              </option>
-            ))}
-          </Select>
-          <Select name="canal" defaultValue={channel ?? ""} aria-label="Canal">
-            <option value="">Todos os canais</option>
-            {CHANNELS.map((c) => (
-              <option key={c} value={c}>
-                {CHANNEL_LABELS[c]}
-              </option>
-            ))}
-          </Select>
-          <Select name="status" defaultValue={status ?? ""} aria-label="Status">
-            <option value="">Todos os status</option>
-            {CONTENT_STATUSES.map((st) => (
-              <option key={st} value={st}>
-                {STATUS_LABELS[st]}
-              </option>
-            ))}
-          </Select>
-          <button type="submit" className={buttonClass("secondary")}>
-            Filtrar
-          </button>
-        </form>
-      ) : null}
 
       {!provider.configured ? (
         <div className="mb-8">
@@ -176,6 +137,44 @@ export default async function DashboardPage({
         />
       ) : (
         <>
+          <NeedsYou items={badFindings(assessments).filter((a) => !clientId || a.client.clientId === clientId)} />
+          <FilterForm
+            className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[260px_160px_170px_190px]"
+            action="/"
+            label="Filtros do dashboard"
+          >
+            <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente">
+              <option value="">Todos os clientes</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+            <Select name="periodo" defaultValue={period} aria-label="Período">
+              {DASHBOARD_PERIODS.map((p) => (
+                <option key={p} value={p}>
+                  {DASHBOARD_PERIOD_LABELS[p]}
+                </option>
+              ))}
+            </Select>
+            <Select name="canal" defaultValue={channel ?? ""} aria-label="Canal">
+              <option value="">Todos os canais</option>
+              {CHANNELS.map((c) => (
+                <option key={c} value={c}>
+                  {CHANNEL_LABELS[c]}
+                </option>
+              ))}
+            </Select>
+            <Select name="status" defaultValue={status ?? ""} aria-label="Status">
+              <option value="">Todos os status</option>
+              {CONTENT_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {STATUS_LABELS[st]}
+                </option>
+              ))}
+            </Select>
+          </FilterForm>
           <StatGroup className="md:grid-cols-3 xl:grid-cols-6">
             <Stat
               label="Clientes ativos"
@@ -210,7 +209,7 @@ export default async function DashboardPage({
             />
           </StatGroup>
 
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader title="Minhas tarefas" description={tasks.length ? undefined : "Nada com você agora"} />
               {tasks.length ? (

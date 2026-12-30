@@ -206,7 +206,6 @@ test("ciclo completo: briefing → texto → arte → revisão → aprovação �
   await shot(page, "07-dashboard");
   // Filtros: o carrossel é do Instagram; filtrando por LinkedIn, nada aparece como aprovado.
   await page.getByLabel("Canal").selectOption("linkedin");
-  await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page).toHaveURL(/canal=linkedin/);
   await expect(page.getByText("Aprovados", { exact: true }).first().locator("..")).toContainText("0");
 

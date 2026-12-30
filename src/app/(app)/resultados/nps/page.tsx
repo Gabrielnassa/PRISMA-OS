@@ -7,7 +7,6 @@ import { getNpsResults, listNpsSurveys, NPS_KIND_LABELS } from "@/server/service
 import { InlineAction } from "@/components/inline-action";
 import { Termo } from "@/components/termo";
 import {
-  Button,
   Card,
   CardHeader,
   Dot,
@@ -24,6 +23,7 @@ import {
   formatNumber,
   type Tone,
 } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
 import { formatMetric, interpretMetric } from "@/lib/metrics";
 import { closeSurveyAction, deleteResponseAction } from "../actions";
 import { ResultTabs } from "../tabs";
@@ -60,7 +60,7 @@ export default async function NpsPage({
     <>
       <PageHeader title="Pesquisas de NPS" />
       <ResultTabs active="nps" />
-      <form action="/resultados/nps" className="mb-4 flex max-w-md items-center gap-2">
+      <FilterForm action="/resultados/nps" className="mb-4 flex max-w-md items-center gap-2">
         <Select name="cliente" defaultValue={clientId ?? ""} aria-label="Cliente">
           <option value="">Todos os clientes</option>
           {clients.map((c) => (
@@ -69,10 +69,7 @@ export default async function NpsPage({
             </option>
           ))}
         </Select>
-        <Button type="submit" variant="secondary">
-          Filtrar
-        </Button>
-      </form>
+      </FilterForm>
       {r.responses ? (
         <StatGroup className="mb-6">
           <Stat

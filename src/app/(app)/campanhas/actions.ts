@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { requireAuth } from "@/server/auth/next";
 import { runAction, str, type ActionState } from "@/server/actions";
 import { COLUMN_IDS, COLUMNS_COOKIE, parseColumns } from "@/lib/ads/columns";
+import { checkAdAction, decideAdAction, requestAdAction, type AdActionKind } from "@/server/services/ads-actions";
 import { requestAdsSync } from "@/server/services/ads-sync";
 import { explainDiagnosis, setDiagnosisStatus, type DiagnosisStatus } from "@/server/services/ads-diagnoses";
 
@@ -33,6 +34,43 @@ export async function syncAdsAction(_prev: ActionState, form: FormData): Promise
     await requestAdsSync(auth, str(form, "accountId"));
     refresh();
     return { message: "Atualização pedida. Os números aparecem em alguns minutos." };
+  });
+}
+
+export async function requestAdActionAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    try {
+      const { message } = await requestAdAction(
+        auth,
+        {
+          entityId: str(form, "entityId"),
+          kind: str(form, "kind") as AdActionKind,
+          dailyBudget: str(form, "dailyBudget"),
+          reason: str(form, "reason"),
+        },
+        { apply: str(form, "op") === "apply" },
+      );
+      return { message };
+    } finally {
+      // Mesmo com erro o pedido pode ter mudado de situação: a lista precisa mostrar.
+      refresh();
+    }
+  });
+}
+
+export async function adActionOpAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const id = str(form, "id");
+    const op = str(form, "op");
+    try {
+      return op === "check"
+        ? await checkAdAction(auth, id)
+        : await decideAdAction(auth, id, op === "approve" ? "approve" : "reject");
+    } finally {
+      refresh();
+    }
   });
 }
 

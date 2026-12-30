@@ -13,10 +13,10 @@ import {
   Table,
   Td,
   Th,
-  buttonClass,
   formatDateTime,
   formatRelative,
 } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
 
 export const metadata: Metadata = { title: "Atividade" };
 
@@ -45,6 +45,30 @@ function detail(e: HistoryEntry): string {
   if (typeof m.from === "string" && typeof m.to === "string") parts.push(`${m.from} → ${m.to}`);
   if (typeof m.app === "string") parts.push(m.app);
   return parts.join(" · ");
+}
+
+interface Row {
+  entry: HistoryEntry;
+  /** Quantas vezes seguidas a mesma pessoa fez a mesma coisa no mesmo cliente. */
+  times: number;
+}
+
+/** Repetições seguidas viram uma linha com a contagem; a mais recente dá a data. */
+function collapse(items: HistoryEntry[]): Row[] {
+  const rows: Row[] = [];
+  for (const entry of items) {
+    const last = rows.at(-1);
+    const same =
+      last &&
+      last.entry.action === entry.action &&
+      last.entry.actorName === entry.actorName &&
+      last.entry.clientName === entry.clientName &&
+      detail(last.entry) === detail(entry) &&
+      (last.entry.entityId === entry.entityId || !target(entry));
+    if (same) last.times++;
+    else rows.push({ entry, times: 1 });
+  }
+  return rows;
 }
 
 export default async function HistoryPage({
@@ -102,7 +126,7 @@ export default async function HistoryPage({
         </tbody>
       </Table>
       <SectionTitle className="mt-10">Registro completo</SectionTitle>
-      <form className="mb-6 flex flex-wrap gap-2" action="/historico">
+      <FilterForm className="mb-6 flex flex-wrap gap-2" action="/historico">
         <Select name="pessoa" defaultValue={personId ?? ""} aria-label="Pessoa" className="w-48">
           <option value="">Todas as pessoas</option>
           {people.map((p) => (
@@ -127,16 +151,13 @@ export default async function HistoryPage({
             </option>
           ))}
         </Select>
-        <button type="submit" className={buttonClass("secondary")}>
-          Filtrar
-        </button>
-      </form>
+      </FilterForm>
       {items.length === 0 ? (
         <EmptyState title="Nada registrado" />
       ) : (
         <Card>
           <ul className="divide-y divide-line">
-            {items.map((e) => {
+            {collapse(items).map(({ entry: e, times }) => {
               const link = target(e);
               const d = detail(e);
               return (
@@ -152,6 +173,7 @@ export default async function HistoryPage({
                     ) : (
                       <span className="font-medium text-fg">{AUDIT_LABELS[e.action] ?? e.action}</span>
                     )}
+                    {times > 1 ? <span className="tabular text-muted"> {times} vezes seguidas</span> : null}
                     {e.clientName ? <span className="text-muted"> · {e.clientName}</span> : null}
                     {d ? <span className="block truncate text-sm text-muted">{d}</span> : null}
                   </span>

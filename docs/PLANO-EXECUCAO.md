@@ -14,9 +14,9 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 6 | Consultor (agente que avalia o que está na tela, diz o que está bom, ruim e como melhorar, e conversa), equipe de especialistas que ele coordena e MCP do PRISMA | 0012 (MCP), 0015 | pronta (falta testar com IA real) |
 | 6b | Dois logins (`npm run acessos`), conta principal com a atividade da equipe, troca do próprio login | 0013 | pronta |
 | 6c | Melhor dia e horário para postar, com agendamento em um clique | 0014 | pronta |
-| 7 | Rotina: Início com "Precisa de você", alertas, resumo da semana, anúncios e funil no relatório | 0016, se precisar | a fazer |
-| 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | a fazer |
-| 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0017 | a fazer |
+| 7 | Rotina: Início com "Precisa de você", contadores no menu, resumo do dia e da semana, anúncios e leads no relatório | 0016 | pronta |
+| 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | em andamento: login, filtros que aplicam sozinhos, acessibilidade (axe) e capturas prontos; falta ordenar e agir em lote nas tabelas |
+| 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0017 | pronta (falta testar numa conta real da Meta) |
 | 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0018 | a fazer |
 | 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0019 | a fazer |
 
@@ -37,6 +37,5 @@ A etapa 1 (merge do PR, repositório privado, Claude ligado ao MCP da Meta) depe
 
 ## Pendências técnicas
 
-- `npm run capturas` agora regrava todas as referências. Rodar no fim da etapa 8: as atuais ainda mostram a barra lateral
-  antiga, dentro da tolerância de 2%.
+- A comparação visual tolera 0,5% de diferença. Trechos que mudam com o dia levam `data-dia` e ficam mascarados.
 - As telas que mudam com o dia (Consultor, Campanhas, Resultados) ficam fora da comparação visual; os roteiros de navegador cobrem.

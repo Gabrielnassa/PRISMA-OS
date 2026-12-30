@@ -105,6 +105,8 @@ describe("avaliação do Consultor sem IA", () => {
       "campaigns-good",
       "customers",
     ]);
-    expect(openingLine("Loja", f)).toBe("Loja: 2 pontos ruins, 1 melhoria e 4 pontos bons. Comece por: Campanha b.");
+    expect(openingLine("Loja", f)).toBe(
+      "Loja: 2 pontos ruins, 1 melhoria e 4 pontos bons. Comece por: Anúncios: Campanha b.",
+    );
   });
 });

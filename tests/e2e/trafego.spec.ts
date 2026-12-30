@@ -62,7 +62,6 @@ test("campanhas: do primeiro passo ao diagnóstico e à meta do cliente", async 
 
   // Filtro sem resultado: diz o que fazer.
   await page.getByLabel("Veredito").selectOption("atencao");
-  await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page.getByText("Nenhuma campanha com veredito Atenção neste filtro.")).toBeVisible();
   await page.getByRole("link", { name: "Ver todos os vereditos" }).click();
 

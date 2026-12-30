@@ -58,6 +58,8 @@ export interface ShellInfo {
   isAdmin: boolean;
   isPrincipal: boolean;
   unread: number;
+  /** Pendências ao lado do item do menu, por endereço. */
+  counts: Record<string, { n: number; label: string }>;
   ai: { state: "ready" | "demo" | "off"; label: string; detail: string };
 }
 
@@ -75,7 +77,9 @@ function Nav({
   onNavigate,
   isAdmin,
   isPrincipal,
+  counts,
 }: {
+  counts: ShellInfo["counts"];
   pathname: string;
   onNavigate?: () => void;
   isAdmin: boolean;
@@ -92,6 +96,7 @@ function Nav({
               .map((item) => {
                 const IconCmp = Icon[item.icon];
                 const active = isActive(pathname, item.href);
+                const count = counts[item.href];
                 return (
                   <li key={item.href}>
                     <Link
@@ -104,7 +109,13 @@ function Nav({
                       )}
                     >
                       <IconCmp width={15} height={15} className={active ? "text-fg" : "text-faint"} />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {count?.n ? (
+                        <span className="tabular font-mono text-sm text-muted" title={count.label}>
+                          {count.n > 99 ? "99+" : count.n}
+                          <span className="sr-only"> {count.label}</span>
+                        </span>
+                      ) : null}
                     </Link>
                   </li>
                 );
@@ -205,7 +216,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
         </div>
         <Workspace name={info.organizationName} />
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-          <Nav pathname={pathname} isAdmin={info.isAdmin} isPrincipal={info.isPrincipal} />
+          <Nav counts={info.counts} pathname={pathname} isAdmin={info.isAdmin} isPrincipal={info.isPrincipal} />
         </div>
         <Footer info={info} />
       </aside>
@@ -267,6 +278,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
             <Workspace name={info.organizationName} />
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
               <Nav
+                counts={info.counts}
                 pathname={pathname}
                 onNavigate={() => setOpen(false)}
                 isAdmin={info.isAdmin}

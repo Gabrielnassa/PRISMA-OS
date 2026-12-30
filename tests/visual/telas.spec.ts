@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -17,6 +18,7 @@ function dynamic(page: Page) {
     page.getByText(new RegExp(`(feira|sábado|domingo), \\d+ de (${MESES})`, "i")),
     page.getByText(new RegExp(`^(relatório de )?(${MESES}) de \\d{4}$`, "i")),
     page.locator("[data-calendario]"),
+    page.locator("[data-dia]"),
   ];
 }
 
@@ -38,11 +40,18 @@ async function snap(page: Page, name: string) {
   // Dígitos de largura fixa: sem isso, a hora do dia muda a largura de uma data e, no celular, a
   // quebra de linha (e a altura da página) muda junto. As máscaras cobrem o texto, não o layout.
   // A grade do calendário tem 4 a 6 semanas conforme o mês: altura fixa, já que o conteúdo fica mascarado.
+  // O mesmo vale para o que muda com o dia: lista "Precisa de você" e anúncios e leads do mês.
   await page.addStyleTag({
     content:
-      "nextjs-portal{display:none!important} *{transition:none!important;font-variant-numeric:tabular-nums!important} [data-calendario]{height:900px!important;overflow:hidden!important}",
+      "nextjs-portal{display:none!important} *{transition:none!important;font-variant-numeric:tabular-nums!important} [data-calendario]{height:900px!important;overflow:hidden!important} [data-dia]{height:400px!important;overflow:hidden!important}",
   });
   await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true, mask: dynamic(page) });
+}
+
+/** O cliente abre estas páginas no aparelho dele: no tema claro ou escuro, o texto precisa ser legível. */
+async function readable(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).exclude("img").analyze();
+  expect(violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
 }
 
 test("login", async ({ page }) => {
@@ -54,11 +63,13 @@ test.describe("páginas do cliente", () => {
   test("aprovar", async ({ page }) => {
     await page.goto(process.env.CAPTURA_APROVAR!);
     await snap(page, "30-aprovar");
+    await readable(page);
   });
 
   test("relatório", async ({ page }) => {
     await page.goto(process.env.CAPTURA_RELATORIO!);
     await snap(page, "31-relatorio");
+    await readable(page);
   });
 });
 
