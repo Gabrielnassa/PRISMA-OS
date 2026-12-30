@@ -17,7 +17,8 @@ import {
   revokeConnection,
   type TokenResponse,
 } from "../../src/server/mcp/oauth";
-import { createClient } from "../../src/server/services/clients";
+import { createClient, listClients } from "../../src/server/services/clients";
+import { createLead } from "../../src/server/services/leads";
 import { listContents } from "../../src/server/services/content";
 import { DELETE, GET, OPTIONS, POST } from "../../src/app/api/mcp/route";
 import { POST as REGISTER } from "../../src/app/api/oauth/registrar/route";
@@ -232,6 +233,20 @@ describe("ferramentas pelo cliente oficial", () => {
     const pecas = await listContents(owner);
     expect(pecas.items[0]).toMatchObject({ title: "Pão de fermentação natural" });
     expect(["approved", "published"]).not.toContain(pecas.items[0]!.status);
+
+    // Consultor, campanhas, funil e resultados: só leitura, sem dado pessoal de lead.
+    const [first] = await listClients(owner);
+    await createLead(owner, { clientId: first!.id, name: "Joana Sigilosa", phone: "11987654321", source: "referral" });
+    for (const name of ["consultor", "campanhas", "funil", "resultados"]) {
+      expect(tools.find((t) => t.name === name)?.annotations).toMatchObject({ readOnlyHint: true });
+      const r = await c.callTool({ name, arguments: { cliente: first!.name } });
+      expect(r.isError ?? false).toBe(false);
+      expect(textOf(r)).not.toMatch(/Joana|987654321/);
+    }
+    expect(textOf(await c.callTool({ name: "consultor", arguments: {} }))).toContain("comece_por");
+    expect(textOf(await c.callTool({ name: "resultados", arguments: { cliente: first!.name } }))).toContain(
+      "sem_valor",
+    );
 
     const missing = await c.callTool({ name: "ver_cliente", arguments: { cliente: "Inexistente" } });
     expect(missing.isError).toBe(true);

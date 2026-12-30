@@ -57,7 +57,7 @@ export async function ResultsTab({
   )
     hints.activeCustomersStart = `O mês anterior terminou com ${before.activeCustomersStart - before.cancelledCustomers + before.newCustomers}.`;
   if (focus.adSpend?.source === "synced")
-    hints.adSpend = `Vale o valor lido das plataformas: ${brl.format(focus.adSpend.amount)}.`;
+    hints.adSpend = `Lido da Meta: ${brl.format(focus.adSpend.amount)}. Digite o total só se houver gasto em outras plataformas.`;
 
   const manage = can(auth.role, "results.manage") && !archived;
   return (

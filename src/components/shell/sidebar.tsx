@@ -8,6 +8,7 @@ import { cx } from "../ui";
 import { PrismaWordmark } from "../brand/logo";
 import { logoutAction } from "@/app/(app)/actions";
 import { CommandPalette, SearchButton } from "./command-palette";
+import { ConsultantButton, ConsultantDrawer, openConsultant } from "../consultant/drawer";
 
 /** `admin`: só aparece para proprietários e administradores (as páginas também recusam os demais). `principal`: só para a conta principal. */
 type Item = { href: string; label: string; icon: keyof typeof Icon; admin?: boolean; principal?: boolean };
@@ -17,6 +18,7 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
     title: "Operação",
     items: [
       { href: "/", label: "Início", icon: "dashboard" },
+      { href: "/consultor", label: "Consultor", icon: "consultant" },
       { href: "/clientes", label: "Clientes", icon: "clients" },
       { href: "/criar", label: "Criar", icon: "create" },
       { href: "/calendario", label: "Calendário", icon: "calendar" },
@@ -171,6 +173,7 @@ function Workspace({ name }: { name: string }) {
         {name}
       </div>
       <SearchButton className="mt-2" />
+      <ConsultantButton className="mt-2 mb-1" />
     </div>
   );
 }
@@ -193,6 +196,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
   return (
     <>
       <CommandPalette isPrincipal={info.isPrincipal} />
+      <ConsultantDrawer />
       <aside className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
           <Link href="/" aria-label="PRISMA OS, início">
@@ -219,9 +223,17 @@ export function Sidebar({ info }: { info: ShellInfo }) {
         <Link href="/" aria-label="PRISMA OS, início">
           <PrismaWordmark />
         </Link>
+        <button
+          type="button"
+          onClick={openConsultant}
+          className="ml-auto inline-flex size-11 items-center justify-center rounded-sm text-muted hover:bg-surface-2"
+          aria-label="O que melhorar?"
+        >
+          <Icon.consultant />
+        </button>
         <Link
           href="/avisos"
-          className="relative ml-auto inline-flex size-11 items-center justify-center rounded-sm text-muted hover:bg-surface-2"
+          className="relative inline-flex size-11 items-center justify-center rounded-sm text-muted hover:bg-surface-2"
           aria-label={info.unread ? `Avisos, ${info.unread} não lidos` : "Avisos"}
         >
           <Icon.bell width={17} height={17} />

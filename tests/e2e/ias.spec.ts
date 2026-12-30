@@ -3,13 +3,16 @@ import { login } from "./helpers";
 
 /**
  * Chaves das IAs e escolha por tarefa em Integrações. O ambiente E2E roda em
- * demonstração: nenhuma IA é chamada, só o que o sistema guarda e mostra.
+ * demonstração (no build de produção ela é bloqueada e a IA fica desligada):
+ * nenhuma IA é chamada, só o que o sistema guarda e mostra.
  */
+const prod = process.env.E2E_PROD === "1";
+
 test("IAs: conectar, escolher por tarefa e remover a chave", async ({ page }) => {
   const key = "AIzaSyTeste-e2e-chave-ficticia-0000wxyz";
   await login(page);
   await page.goto("/integracoes");
-  await expect(page.getByText("Modo de demonstração").first()).toBeVisible();
+  await expect(page.getByText(prod ? "IA desligada" : "Modo de demonstração").first()).toBeVisible();
   await expect(page.getByText("Conecte uma IA para escolher quem faz cada tarefa.")).toBeVisible();
 
   const card = (name: string) =>
@@ -54,7 +57,7 @@ test("IAs: conectar, escolher por tarefa e remover a chave", async ({ page }) =>
   // A comparação exige IAs de verdade.
   await page.getByRole("link", { name: "Comparar IAs" }).click();
   await expect(page).toHaveURL(/\/comparar$/);
-  await expect(page.getByText("Indisponível no modo de demonstração")).toBeVisible();
+  await expect(page.getByText(prod ? "Nenhuma IA conectada" : "Indisponível no modo de demonstração")).toBeVisible();
 
   await page.goto("/historico");
   await expect(page.getByText(/chave de IA/i).first()).toBeVisible();

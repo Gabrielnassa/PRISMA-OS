@@ -79,6 +79,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "ai.run_failed": "Execução de IA falhou",
   "ai.comparison_created": "IAs comparadas",
   "ai.comparison_voted": "Voto na comparação de IAs",
+  "consultant.team_requested": "Análise da equipe pedida ao Consultor",
+  "consultant.conversation_closed": "Conversa com o Consultor encerrada",
   "lead.created": "Lead registrado",
   "lead.updated": "Dados do lead alterados",
   "lead.stage_changed": "Etapa do lead alterada",

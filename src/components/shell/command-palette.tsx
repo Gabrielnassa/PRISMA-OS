@@ -9,6 +9,7 @@ type Hit = { kind: "client" | "content" | "page"; id: string; title: string; det
 
 const PAGES: Hit[] = [
   ["Início", "/"],
+  ["Consultor", "/consultor"],
   ["Clientes", "/clientes"],
   ["Criar conteúdo", "/criar"],
   ["Calendário", "/calendario"],

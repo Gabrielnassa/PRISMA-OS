@@ -35,6 +35,13 @@ import {
 } from "../../src/server/services/ads-diagnoses";
 import { enqueueDueAdsSyncs, handleAdsSync, requestAdsSync } from "../../src/server/services/ads-sync";
 import { createClient } from "../../src/server/services/clients";
+import { currentMonth, shiftMonth } from "../../src/server/services/editorial";
+import {
+  getClientResults,
+  MONTHLY_FIELDS,
+  saveMonthlyNumbers,
+  type MonthlyNumbers,
+} from "../../src/server/services/results";
 import { saveAppCredentials } from "../../src/server/services/integration-apps";
 import { updateMember } from "../../src/server/services/users";
 import { addDays, dateInTimeZone } from "../../src/lib/ads/dates";
@@ -480,6 +487,38 @@ describe("metas, verba e totais", () => {
     expect((await monthlyAdTotals(owner, clientId, last)).complete).toBe(true);
     expect(await monthlyAdTotals(owner, clientId, "2020-01")).toMatchObject({ byCurrency: [], complete: false });
     await expect(monthlyAdTotals(owner, clientId, "2026-13")).rejects.toThrow();
+  });
+});
+
+describe("investimento nos resultados", () => {
+  it("usa o gasto lido da Meta no mês inteiro lido; o valor digitado vale primeiro", async () => {
+    const { owner, clientId, accountId } = await synced();
+    const now = currentMonth();
+    const old = shiftMonth(now, -4);
+    const spend = async () =>
+      new Map((await getClientResults(owner, clientId, { months: 6 })).months.map((m) => [m.month, m.adSpend]));
+    const [{ total }] = (await sys<{ total: number }>(
+      `SELECT sum(m.spend)::float8 AS total FROM ad_metrics_daily m JOIN ad_entities e ON e.id = m.entity_id AND e.level = 'campaign'
+       WHERE m.client_id = $1 AND to_char(m.date, 'YYYY-MM') = $2`,
+      [clientId, now],
+    )) as [{ total: number }];
+    expect(total).toBeGreaterThan(0);
+    expect((await spend()).get(now)).toEqual({ amount: total, source: "synced" });
+    // Mês anterior ao início da leitura fica em branco, não com gasto pela metade.
+    await sys(
+      `INSERT INTO ad_metrics_daily (entity_id, date, organization_id, client_id, spend, result_type)
+       SELECT entity_id, $2::date, organization_id, client_id, 50, result_type FROM ad_metrics_daily WHERE client_id = $1 LIMIT 1`,
+      [clientId, `${old}-20`],
+    );
+    expect((await spend()).get(old)).toBeNull();
+
+    const blank = Object.fromEntries(MONTHLY_FIELDS.map((f) => [f, null])) as MonthlyNumbers;
+    await saveMonthlyNumbers(owner, clientId, now, { ...blank, adSpend: 9_000 });
+    expect((await spend()).get(now)).toEqual({ amount: 9_000, source: "manual" });
+    await saveMonthlyNumbers(owner, clientId, now, blank);
+    // Conta em outra moeda não entra como se fosse real.
+    await sys("UPDATE ad_accounts SET currency = 'USD' WHERE id = $1", [accountId]);
+    expect((await spend()).get(now)).toBeNull();
   });
 });
 

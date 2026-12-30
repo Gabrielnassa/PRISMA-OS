@@ -83,7 +83,7 @@ try {
     "test",
     "-c",
     "playwright.visual.config.ts",
-    ...(check ? [] : ["--update-snapshots"]),
+    ...(check ? [] : ["--update-snapshots=all"]),
   ]);
 } finally {
   quiet(["rm", "-f", DB]);

@@ -14,6 +14,13 @@ import { monthlyReport } from "../services/reports";
 import { myTasks } from "../services/tasks";
 import { clientBestTimes, suggestTimes } from "../services/best-time";
 import { CONFIDENCE_LABELS, slotLabel, slotReason, whenLabel } from "@/lib/best-time";
+import { PERIODS, listCampaigns } from "../services/ads-campaigns";
+import { assessAll, assessOne } from "../services/consultant";
+import { funnelSummary } from "../services/leads";
+import { RESULT_METRICS, getClientResults } from "../services/results";
+import { ACTION_LABELS, VERDICTS, VERDICT_LABELS } from "@/lib/ads/verdict";
+import { AREA_LABELS, TONE_LABELS, type Finding } from "@/lib/consultant/findings";
+import { METRICS, formatMetric } from "@/lib/metrics";
 import { publicBase } from "../services/integration-apps";
 import type { McpScope } from "./oauth";
 
@@ -381,6 +388,133 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
             ),
           })),
         ),
+      };
+    },
+  }),
+  defineTool({
+    name: "consultor",
+    title: "O que está bom e ruim",
+    description:
+      "O que está ruim, o que dá para melhorar e o que vai bem, com o número que sustenta e o próximo passo. Sem cliente, resume todos, do que mais precisa de atenção para o melhor. É calculado por regras: use como ponto de partida para opinar.",
+    scope: "ler",
+    input: z.object({ cliente: ClientRef.optional() }),
+    run: async (auth, { cliente }) => {
+      const show = (f: Finding) => ({
+        avaliacao: TONE_LABELS[f.tone],
+        area: AREA_LABELS[f.area],
+        ponto: f.title,
+        porque: f.detail,
+        proximo_passo: f.action,
+        link: link(f.href),
+      });
+      if (cliente) {
+        const { id } = await findClient(auth, cliente);
+        const a = await assessOne(auth, id);
+        return { cliente: a.clientName, pontos: a.findings.map(show), link: link(`/consultor?cliente=${id}`) };
+      }
+      return (await assessAll(auth)).map((a) => {
+        const first = a.findings.find((f) => f.tone !== "bom");
+        return {
+          cliente: a.clientName,
+          ruim: a.counts.ruim,
+          melhorar: a.counts.melhorar,
+          bom: a.counts.bom,
+          comece_por: first ? show(first) : null,
+        };
+      });
+    },
+  }),
+  defineTool({
+    name: "campanhas",
+    title: "Campanhas da Meta",
+    description:
+      "Campanhas lidas da Meta com veredito (boa, atenção, ruim ou sem dados), motivo, gasto, resultados, custo por resultado, CTR e ROAS no período, sem contar hoje. Não pausa nem muda verba.",
+    scope: "ler",
+    input: z.object({
+      cliente: ClientRef.optional(),
+      veredito: z.enum(VERDICTS).optional(),
+      periodo: z.enum(PERIODS).default("7").describe("7, 14 ou 28 dias, ou mes para o mês atual"),
+    }),
+    run: async (auth, a) => {
+      const clientId = a.cliente ? (await findClient(auth, a.cliente)).id : undefined;
+      const rows = await listCampaigns(auth, { clientId, verdict: a.veredito, period: a.periodo });
+      return rows.slice(0, 60).map((c) => ({
+        campanha: c.name,
+        cliente: c.clientName,
+        veredito: VERDICT_LABELS[c.verdict],
+        motivo: c.summary,
+        recomendacao: c.action ? ACTION_LABELS[c.action] : null,
+        recomendacao_situacao: c.diagnosisStatus,
+        moeda: c.currency,
+        gasto: c.totals.spend,
+        resultados: c.totals.results,
+        custo_por_resultado: c.totals.cpa,
+        meta_custo: c.goal?.targetCostPerResult ?? null,
+        ctr_pct: c.totals.ctr,
+        roas: c.totals.roas,
+        verba_diaria: c.dailyBudget,
+        demonstracao: c.isDemo,
+        lida_em: c.lastSyncedAt,
+        link: link(`/campanhas/${c.id}`),
+      }));
+    },
+  }),
+  defineTool({
+    name: "funil",
+    title: "Funil de vendas",
+    description:
+      "Contagem de leads por etapa, conversão entre etapas e tempo médio em cada uma. Só números: nome, telefone e e-mail de leads nunca saem por aqui.",
+    scope: "ler",
+    input: z.object({
+      cliente: ClientRef.optional(),
+      dias: z.number().int().min(1).max(365).default(90).describe("Leads recebidos nos últimos N dias"),
+    }),
+    run: async (auth, a) => {
+      const clientId = a.cliente ? (await findClient(auth, a.cliente)).id : undefined;
+      const f = await funnelSummary(auth, { clientId, days: a.dias });
+      const rate = (m: { value: number | null; reason: string | null }) => m.value ?? m.reason;
+      return {
+        dias: a.dias,
+        leads: f.leads,
+        leads_de_anuncio: f.paidLeads,
+        mql: f.mqls,
+        sql: f.sqls,
+        clientes: f.customers,
+        perdidos: f.lost,
+        conversao_lead_mql: rate(f.toMql),
+        conversao_mql_sql: rate(f.toSql),
+        conversao_sql_cliente: rate(f.toCustomer),
+        conversao_total: rate(f.overall),
+        dias_ate_cliente: f.daysToCustomer,
+      };
+    },
+  }),
+  defineTool({
+    name: "resultados",
+    title: "Resultados por mês",
+    description:
+      "ROI, ROAS, CAC, CPL, LTV, churn, MRR, NPS e as outras métricas do cliente, mês a mês, com a fórmula. Métrica sem valor traz o motivo: diga o que falta em vez de estimar.",
+    scope: "ler",
+    input: z.object({ cliente: ClientRef, meses: z.number().int().min(1).max(12).default(3) }),
+    run: async (auth, a) => {
+      const { id, name } = await findClient(auth, a.cliente);
+      const r = await getClientResults(auth, id, { months: a.meses });
+      return {
+        cliente: name,
+        formulas: Object.fromEntries(RESULT_METRICS.map((m) => [METRICS[m].sigla, METRICS[m].formula])),
+        meses: r.months.map((m) => ({
+          mes: m.month,
+          investimento: m.adSpend
+            ? { valor: m.adSpend.amount, origem: m.adSpend.source === "synced" ? "lido da Meta" : "digitado" }
+            : null,
+          metricas: Object.fromEntries(
+            RESULT_METRICS.map((k) => {
+              const x = m.metrics[k];
+              return [METRICS[k].sigla, x.value === null ? { sem_valor: x.reason } : formatMetric(k, x.value)];
+            }),
+          ),
+        })),
+        link: link(`/clientes/${id}?aba=resultados`),
       };
     },
   }),

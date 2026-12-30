@@ -153,6 +153,7 @@ test.describe("telas com login", () => {
     ["/integracoes/assistentes", "32-assistentes"],
     ["/configuracoes", "26-configuracoes"],
     ["/avisos", "27-avisos"],
+    ["/glossario", "33-glossario"],
   ] as const) {
     test(rota, async ({ page }) => {
       await page.goto(rota);

@@ -76,7 +76,7 @@ test("ciclo completo: briefing → texto → arte → revisão → aprovação �
   await shot(page, "03-perfil-da-marca");
 
   // 4. Pedido de conteúdo (carrossel)
-  await page.goto("/criar");
+  await page.goto(`/criar?cliente=${clientUrl.split("/").pop()}`);
   await page.getByLabel("Formato").selectOption("carousel");
   await page.getByLabel("Número de lâminas").fill("4");
   await page.getByLabel("Título interno da pauta").fill("Cuidados com a saúde no inverno");

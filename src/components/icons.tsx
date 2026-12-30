@@ -161,6 +161,12 @@ export const Icon = {
       <path d="M10.3 21a1.94 1.94 0 003.4 0" />
     </svg>
   ),
+  consultant: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M4 5h16v11H11l-4 4v-4H4z" />
+      <path d="M8 9h8M8 12h5" />
+    </svg>
+  ),
   search: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <circle cx="11" cy="11" r="7" />

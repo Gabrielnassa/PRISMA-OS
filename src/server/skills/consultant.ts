@@ -220,7 +220,7 @@ ${input.opinions
   .join("\n\n")}
 </analises_da_equipe>`,
   demo: (input) => {
-    const points = input.opinions.flatMap((o) => o.points);
+    const points = [...new Map(input.opinions.flatMap((o) => o.points).map((p) => [p.title, p])).values()];
     return {
       verdict: "Modo de demonstração: a conclusão usa só o que as regras encontraram.",
       points: points.slice(0, 8),

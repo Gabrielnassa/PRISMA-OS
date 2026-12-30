@@ -119,6 +119,7 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — implantação, variáveis, backup e restauração, saúde, logs, atualização
 - [docs/IAS.md](docs/IAS.md) — Claude, ChatGPT, Gemini e Muse: chaves, escolha por tarefa, reserva e comparação
 - [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta: como conectar, como o veredito funciona, limites
+- [docs/CONSULTOR.md](docs/CONSULTOR.md) — o agente que avalia cada cliente, conversa e coordena os especialistas
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisões técnicas e alternativas consideradas
 

@@ -22,6 +22,7 @@ import {
 import { WEBHOOK_JOB, handleWebhook } from "../services/webhooks";
 import { EMAIL_JOB, handleEmail } from "../services/email";
 import { recordPulse, runDueTasks } from "./schedules";
+import { TEAM_JOB, handleTeamAnalysis, markTeamFailed } from "../services/consultant";
 import { ADS_SYNC_JOB, handleAdsSync, markAdsSyncFailed } from "../services/ads-sync";
 
 type Handler = (
@@ -36,6 +37,7 @@ const HANDLERS: Record<string, { run: Handler; onFinalFailure?: FinalFailureHook
   [WEBHOOK_JOB]: { run: (job) => handleWebhook(job), system: true },
   [EMAIL_JOB]: { run: (job) => handleEmail(job), system: true },
   [ADS_SYNC_JOB]: { run: (job) => handleAdsSync(job), onFinalFailure: markAdsSyncFailed, system: true },
+  [TEAM_JOB]: { run: handleTeamAnalysis, onFinalFailure: markTeamFailed },
   [GENERATE_JOB]: {
     run: handleGenerateContent,
     // Roda na mesma transação que encerra a tarefa (contexto de sistema).
