@@ -44,8 +44,11 @@ const { setProviderOverride } = await import("../src/server/ai/gateway");
 const { processNextJob } = await import("../src/server/jobs/worker");
 const { withTx, systemCtx, maybeOne, one } = await import("../src/server/db");
 const { closePool } = await import("../src/server/db/pool");
+const { createCreatives, decideCreative } = await import("../src/server/services/creatives");
+const { listCampaigns } = await import("../src/server/services/ads-campaigns");
 const { DEMO_ACCOUNTS, seedDemoAccount } = await import("./seed-demo-ads");
 const { seedFunnel } = await import("./seed-funnel");
+type AuthContext = import("../src/server/auth/types").AuthContext;
 type AiProvider = import("../src/server/ai/types").AiProvider;
 type StructuredRequest<T> = import("../src/server/ai/types").StructuredRequest<T>;
 
@@ -390,6 +393,7 @@ async function main() {
   // Campanhas (contas marcadas como demonstração), com um caso de cada veredito.
   for (const [client, account] of Object.entries(DEMO_ACCOUNTS))
     await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
+  await seedCreatives(owner, ids.get("Clínica Bem Viver")!);
   await seedFunnel({ organizationId: owner.organizationId, ownerId: owner.userId, editorId: ana.userId, month }, ids);
 
   const n = await withTx(systemCtx("seed.count"), (tx) =>
@@ -405,6 +409,21 @@ async function main() {
   console.log(`Entrar: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
   console.log(
     `Equipe (senha temporária, troca no primeiro acesso): ana@prisma.local ${ana.temporaryPassword} · bruno@prisma.local ${bruno.temporaryPassword}`,
+  );
+}
+
+/** Três variações de anúncio da campanha ruim da clínica, a última já aprovada. */
+async function seedCreatives(owner: AuthContext, clientId: string) {
+  const campaign = (await listCampaigns(owner, { clientId })).find((c) => c.verdict === "ruim");
+  const { ids } = await createCreatives(owner, {
+    clientId,
+    campaignId: campaign?.id ?? null,
+    request: "Consulta de avaliação com hora marcada",
+    count: 3,
+  });
+  await decideCreative(owner, ids.at(-1)!, "approved");
+  await withTx(systemCtx("seed.creatives"), (tx) =>
+    tx.query("UPDATE ad_creatives SET created_at = now() - interval '3 days' WHERE client_id = $1", [clientId]),
   );
 }
 

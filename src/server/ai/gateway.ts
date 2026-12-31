@@ -27,6 +27,11 @@ export function setAiFetchOverride(f: typeof fetch | undefined): void {
   fetchOverride = f;
 }
 
+/** Rede usada nas chamadas de imagem e vídeo (a mesma troca dos testes). */
+export function aiFetch(): typeof fetch | undefined {
+  return fetchOverride;
+}
+
 function build(c: AiConnection, model: string): AiProvider {
   const e = env();
   const common = {

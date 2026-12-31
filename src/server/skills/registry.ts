@@ -1,3 +1,4 @@
+import { adCreativesSkill } from "./ad-creatives";
 import { artDirectorSkill } from "./art-director";
 import { consultantReportSkill, consultantSkill, specialistSkills } from "./consultant";
 import { copywriterSkill } from "./copywriter";
@@ -20,6 +21,7 @@ export const SKILLS: SkillMeta[] = [
   ...Object.values(specialistSkills),
   consultantReportSkill,
   trafficDiagnosisSkill,
+  adCreativesSkill,
 ];
 
 export function findSkill(id: string): SkillMeta | undefined {

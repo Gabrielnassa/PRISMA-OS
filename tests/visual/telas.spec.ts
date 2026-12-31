@@ -152,8 +152,17 @@ test.describe("telas com login", () => {
     await snap(page, "10-integracoes");
   });
 
+  test("criativo", async ({ page }) => {
+    await page.goto("/criativos?situacao=draft");
+    await page.locator("main a[href^='/criativos/']").filter({ hasText: "Dúvida mais comum" }).click();
+    await expect(page).toHaveURL(/\/criativos\/[0-9a-f-]{36}$/);
+    await snap(page, "35-criativo");
+  });
+
   for (const [rota, nome] of [
     ["/criar", "18-criar"],
+    ["/criativos", "34-criativos"],
+    ["/criativos/novo", "36-criativos-novos"],
     ["/midia", "19-midia"],
     ["/templates", "20-layouts"],
     ["/skills", "21-skills"],

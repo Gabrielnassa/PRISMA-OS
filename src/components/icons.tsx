@@ -117,6 +117,12 @@ export const Icon = {
       <path d="M8 15l1.5 5M20.5 10v4" />
     </svg>
   ),
+  creatives: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <rect x="3" y="3.5" width="18" height="17" rx="2" />
+      <path d="M10 8.5v7l5.5-3.5z" />
+    </svg>
+  ),
   menu: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <path d="M4 6h16M4 12h16M4 18h16" />

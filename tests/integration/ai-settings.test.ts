@@ -232,8 +232,10 @@ describe("tarifas dos novos modelos", () => {
   it("a migration completa organizações existentes sem duplicar e respeita a tarifa já cadastrada", async () => {
     const { owner } = await newOrg();
     const org = owner.organizationId;
-    const sql = fs.readFileSync("db/migrations/0009_multi_ai.sql", "utf8");
-    const insert = sql.slice(sql.indexOf("INSERT INTO provider_prices"));
+    const insert = ["0009_multi_ai", "0018_ad_creatives"]
+      .map((name) => fs.readFileSync(`db/migrations/${name}.sql`, "utf8"))
+      .map((sql) => sql.slice(sql.indexOf("INSERT INTO provider_prices")))
+      .join("\n");
     const list = () =>
       withTx(systemCtx("teste"), (tx) =>
         many<{ k: string }>(
@@ -247,7 +249,7 @@ describe("tarifas dos novos modelos", () => {
     await withTx(systemCtx("teste"), async (tx) => {
       await tx.query(
         `DELETE FROM provider_prices WHERE organization_id = $1
-         AND (provider IN ('muse', 'gemini') OR model IN ('claude-opus-5-6', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5'))`,
+         AND (provider IN ('muse', 'gemini') OR model IN ('gpt-image-2.6-flare', 'claude-opus-5-6', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5', 'claude-haiku-5-5'))`,
         [org],
       );
       await tx.query(

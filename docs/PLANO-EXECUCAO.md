@@ -15,9 +15,9 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 6b | Dois logins (`npm run acessos`), conta principal com a atividade da equipe, troca do próprio login | 0013 | pronta |
 | 6c | Melhor dia e horário para postar, com agendamento em um clique | 0014 | pronta |
 | 7 | Rotina: Início com "Precisa de você", contadores no menu, resumo do dia e da semana, anúncios e leads no relatório | 0016 | pronta |
-| 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | em andamento: login, filtros que aplicam sozinhos, acessibilidade (axe) e capturas prontos; falta ordenar e agir em lote nas tabelas |
+| 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | pronta: login, filtros que aplicam sozinhos, acessibilidade (axe), capturas, ordenação e ações em lote nas tabelas |
 | 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0017 | pronta (falta testar numa conta real da Meta) |
-| 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0018 | a fazer |
+| 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0018 | pronta (falta testar com chaves reais; ver `docs/CRIATIVOS.md`) |
 | 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0019 | a fazer |
 
 Meta do dono: testar o sistema na segunda-feira, 04/01/2027.

@@ -26,6 +26,7 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
       { href: "/aprovacoes", label: "Aprovações", icon: "approvals" },
       { href: "/publicacoes", label: "Publicações", icon: "send" },
       { href: "/campanhas", label: "Campanhas", icon: "campaigns" },
+      { href: "/criativos", label: "Criativos", icon: "creatives" },
       { href: "/leads", label: "Leads", icon: "leads" },
       { href: "/resultados", label: "Resultados", icon: "results" },
     ],

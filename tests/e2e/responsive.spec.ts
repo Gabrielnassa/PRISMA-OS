@@ -12,6 +12,8 @@ test("interface utilizável no celular, sem rolagem horizontal", async ({ page }
     "/aprovacoes",
     "/publicacoes",
     "/campanhas",
+    "/criativos",
+    "/criativos/novo",
     "/templates",
     "/skills",
     "/skills/nova",

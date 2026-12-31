@@ -147,11 +147,17 @@ export interface CostSummary {
   }>;
 }
 
+/** Chamadas de IA que não são skills (não passam pela escolha de "Qual IA faz o quê"). */
+const MEDIA_RUNS: Record<string, string> = {
+  "creative.image": "Imagem de criativo",
+  "creative.video": "Vídeo de criativo",
+};
+
 /** Nome legível da skill: personalizada (pelo cadastro), do sistema (pelo registro) ou o próprio id. */
 function skillLabel(skillId: string, customName: string | null): string {
   if (customName) return customName;
   if (skillId.startsWith("custom:")) return "Skill personalizada";
-  return findSkill(skillId)?.name ?? skillId;
+  return findSkill(skillId)?.name ?? MEDIA_RUNS[skillId] ?? skillId;
 }
 
 export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {

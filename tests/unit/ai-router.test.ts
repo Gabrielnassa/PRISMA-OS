@@ -69,6 +69,7 @@ describe("escolha da IA de cada tarefa", () => {
       "consultant.funnel",
       "consultant.report",
       "traffic.diagnosis",
+      "creative.ads",
       "custom",
     ]);
     expect(taskForSkill("custom:123")).toBe("custom");
@@ -87,7 +88,7 @@ describe("catálogo de IAs", () => {
           DEFAULT_PRICES.some((p) => p.provider === id && p.model === m.id),
           m.id,
         ).toBe(true);
-    const g = DEFAULT_PRICES.filter((p) => p.provider === "gemini");
+    const g = DEFAULT_PRICES.filter((p) => p.model === "gemini-3.8-flash");
     expect(g.map((p) => [p.inputUsdPerMtok, p.outputUsdPerMtok, p.effectiveFrom])).toEqual([
       ["0.75", "3.75", "2026-01-01T00:00:00Z"],
       ["1.50", "7.50", "2027-01-01T00:00:00Z"],

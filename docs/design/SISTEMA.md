@@ -84,12 +84,16 @@ Importe sempre de `@/components/ui`.
 | `Dot`, `Badge`                | Ponto de 6 px e texto, sem fundo colorido. Neutro para o que é normal; `warning` e `danger` só para atraso e falha; `success` só no concluído. |
 | `Alert`                       | Uma linha, sem cartão e sem barra lateral.                                                               |
 | `Table`, `Th`, `Td`           | Sem moldura e sem largura mínima fixa.                                                                   |
+| `SortTh`                      | Cabeçalho que ordena, em link: a ordem fica no endereço e vale para todas as páginas.                    |
 | `PageHeader`                  | Barra de topo de 48 px, fixa, com contexto, título e ações; a descrição vem logo abaixo.                 |
 | `Stat`, `StatGroup`           | Rótulo e valor em linha, valor em mono.                                                                  |
 | `EmptyState`                  | Uma linha de texto com a ação, sem caixa.                                                                |
 | `Card`, `CardHeader`          | Raio de 6 px, linha fina, sem fundo próprio. Use só quando separa objetos.                               |
 | `TabLinks`                    | Abas com sublinhado.                                                                                     |
 | `ListSkeleton`, `FormSkeleton`, `PieceSkeleton` | Um esqueleto de carregamento por tipo de tela.                                         |
+
+Fora de `ui/`: `Selection`, `SelectBox`, `SelectAll` e `BulkBar` (`src/components/selection.tsx`) fazem a ação em lote das
+listas. A barra só aparece com itens marcados, e excluir pede confirmação.
 
 ## O que não fazer
 

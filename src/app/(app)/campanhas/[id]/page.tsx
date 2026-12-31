@@ -45,6 +45,8 @@ import {
 import { DIAGNOSIS_STATUS_LABELS, type Diagnosis } from "@/server/services/ads-diagnoses";
 import { AdActionList } from "@/components/ads/action-list";
 import { listAdActions } from "@/server/services/ads-actions";
+import { listCreatives } from "@/server/services/creatives";
+import { plural } from "@/lib/text";
 import { ChangeForm } from "./change-form";
 import { DiagnosisActions, ExplainButton } from "./diagnosis-panel";
 
@@ -72,6 +74,7 @@ export default async function CampaignPage({
   const account = (await listAdAccounts(auth, c.clientId)).find((a) => a.id === c.accountId);
   const canManage = can(auth.role, "ads.manage");
   const changes = await listAdActions(auth, { campaignId: c.id });
+  const { total: creatives } = await listCreatives(auth, { campaignId: c.id });
   const provider = await providerStatus(auth.organizationId, "traffic.diagnosis");
   const reading = account?.connected && (account.syncStatus === "pending" || account.syncStatus === "syncing");
   const cost = costLabel(c.resultType);
@@ -134,6 +137,8 @@ export default async function CampaignPage({
             diagnosis={diagnosis}
             canManage={canManage}
             canCreate={can(auth.role, "content.create")}
+            campaignId={c.id}
+            creatives={creatives}
             ai={{ ready: provider.configured, demo: provider.isDemo }}
           />
         ) : null}
@@ -276,11 +281,16 @@ function Recommendation({
   diagnosis: d,
   canManage,
   canCreate,
+  campaignId,
+  creatives,
   ai,
 }: {
   diagnosis: Diagnosis;
   canManage: boolean;
   canCreate: boolean;
+  campaignId: string;
+  /** Quantos criativos em uso já saíram desta campanha. */
+  creatives: number;
   ai: { ready: boolean; demo: boolean };
 }) {
   const create = (idea?: number) => `/criar?campanha=${d.id}${idea === undefined ? "" : `&ideia=${idea}`}`;
@@ -305,7 +315,17 @@ function Recommendation({
             Criar peça com esta ideia
           </LinkButton>
         ) : null}
+        {canCreate ? (
+          <LinkButton size="sm" variant="secondary" href={`/criativos/novo?campanha=${campaignId}`}>
+            Criar anúncios novos
+          </LinkButton>
+        ) : null}
       </div>
+      {creatives ? (
+        <Link href={`/criativos?campanha=${campaignId}`} className="text-base text-accent hover:underline">
+          Ver {plural(creatives, "criativo", "criativos")} desta campanha
+        </Link>
+      ) : null}
       {canManage ? (
         <p className="text-sm text-muted">
           Feito e Descartar só registram a decisão aqui. Para mudar a campanha, use Mudar na Meta.

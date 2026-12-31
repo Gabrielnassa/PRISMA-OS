@@ -13,6 +13,8 @@ const SCREENS = [
   "/aprovacoes",
   "/publicacoes",
   "/campanhas",
+  "/criativos",
+  "/criativos/novo",
   "/leads",
   "/resultados",
   "/midia",

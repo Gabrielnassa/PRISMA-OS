@@ -60,7 +60,12 @@ describe("custos com a OpenAI", () => {
       ),
     );
     // Ordenado aqui: a ordem do banco depende da collation (C.UTF-8 local, en_US.utf8 na imagem oficial).
-    expect(prices.map((p) => p.model).sort()).toEqual(["gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"]);
+    expect(prices.map((p) => p.model).sort()).toEqual([
+      "gpt-6-astra",
+      "gpt-6.1-sol",
+      "gpt-6.1-terra",
+      "gpt-image-2.6-flare",
+    ]);
 
     setProviderOverride(
       new OpenAiProvider({

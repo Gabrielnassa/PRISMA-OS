@@ -106,4 +106,38 @@ export const DEFAULT_PRICES: Array<{
     source: `Página oficial do Google, lida em 29/12/2026, ${note}: https://aistudio.google.com/docs/pricing`,
     effectiveFrom,
   })),
+  // Imagem e vídeo (iguais às da migration 0018). A saída é a imagem ou o vídeo.
+  ...(
+    [
+      [
+        "gemini",
+        "gemini-nano-banana-3",
+        "1.50",
+        "30.00",
+        "Página oficial do Google, lida em 31/12/2026 (saída = imagem; cerca de US$ 0,05 por imagem em 2K): https://aistudio.google.com/docs/pricing",
+      ],
+      [
+        "gemini",
+        "gemini-omni-1.2-flash",
+        "1.50",
+        "12.00",
+        "Página oficial do Google, lida em 31/12/2026 (saída = vídeo; 5.792 tokens por segundo em 720p, cerca de US$ 0,07 por segundo): https://aistudio.google.com/docs/pricing",
+      ],
+      [
+        "openai",
+        "gpt-image-2.6-flare",
+        "8.00",
+        "30.00",
+        "Página oficial da OpenAI, lida em 31/12/2026 (entrada de imagem US$ 8, de texto US$ 5; saída = imagem): https://developers.openai.com/api/docs/pricing",
+      ],
+    ] as const
+  ).map(([provider, model, input, output, source]) => ({
+    provider,
+    model,
+    inputUsdPerMtok: input,
+    outputUsdPerMtok: output,
+    cacheReadUsdPerMtok: null,
+    cacheWriteUsdPerMtok: null,
+    source,
+  })),
 ];
