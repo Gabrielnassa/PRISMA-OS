@@ -17,9 +17,14 @@ describe("permissões por papel", () => {
       "ads.view",
       "seo.view",
       "partners.view",
+      "competitors.view",
       "leads.view",
       "results.view",
     ]);
+  });
+  it("financeiro: só a administração vê e mexe", () => {
+    expect(ROLES.filter((r) => can(r, "finance.view"))).toEqual(["owner", "admin"]);
+    expect(ROLES.filter((r) => can(r, "finance.manage"))).toEqual(["owner", "admin"]);
   });
   it("campanhas: criação cuida das metas, só a administração conecta a Meta", () => {
     expect(ROLES.filter((r) => can(r, "ads.view"))).toEqual([...ROLES]);

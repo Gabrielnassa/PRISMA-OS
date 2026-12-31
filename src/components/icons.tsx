@@ -15,6 +15,14 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
 });
 
 export const Icon = {
+  competitors: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M8 4L4 8l4 4" />
+      <path d="M4 8h12" />
+      <path d="M16 12l4 4-4 4" />
+      <path d="M20 16H8" />
+    </svg>
+  ),
   finance: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <rect x="3" y="6" width="18" height="13" rx="2" />

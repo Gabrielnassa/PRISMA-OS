@@ -39,10 +39,15 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
               <details open={c.clientId === cliente} className="group">
                 <summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3 text-base">
                   <span className="font-medium text-fg group-hover:underline">{c.clientName}</span>
-                  <span className={c.monthlyFee === null ? "text-muted" : "tabular text-fg"}>
-                    {c.monthlyFee === null
-                      ? "Sem contrato"
-                      : `${formatBrl(c.monthlyFee)}, todo dia ${c.dueDay}${c.endsOn ? `, até ${br(c.endsOn)}` : ""}`}
+                  <span className="flex items-baseline gap-4">
+                    <span className={c.monthlyFee === null ? "text-muted" : "tabular text-fg"}>
+                      {c.monthlyFee === null
+                        ? "Sem contrato"
+                        : `${formatBrl(c.monthlyFee)}, todo dia ${c.dueDay}${c.endsOn ? `, até ${br(c.endsOn)}` : ""}`}
+                    </span>
+                    <span className="w-20 text-right text-sm text-accent">
+                      {c.monthlyFee === null ? "Cadastrar" : "Editar"}
+                    </span>
                   </span>
                 </summary>
                 <div className="pb-5">

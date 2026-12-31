@@ -71,6 +71,24 @@ site liga.
 
 3. Só depois de tudo OK, desligue o Codespace.
 
+## Parte 5: cópia dos arquivos
+
+O backup do Supabase não inclui fotos e vídeos. Para ter uma segunda cópia, em outra empresa:
+
+1. Crie um espaço de armazenamento no Cloudflare R2, no Backblaze B2 ou na Amazon S3. Deixe-o **privado**.
+2. Crie uma chave de acesso que só leia, grave e apague nesse espaço.
+3. Na Hostinger, preencha as variáveis e publique de novo:
+
+| Variável | Valor |
+| --- | --- |
+| `BACKUP_S3_ENDPOINT` | Endereço do serviço. No R2, `https://ID-DA-CONTA.r2.cloudflarestorage.com` |
+| `BACKUP_S3_REGION` | `auto` no R2; nos outros, a região do espaço |
+| `BACKUP_S3_BUCKET` | Nome do espaço |
+| `BACKUP_S3_KEY_ID` e `BACKUP_S3_SECRET` | A chave do passo 2 |
+
+A primeira cópia começa na próxima chamada do Cron Job. O andamento aparece em **Integrações > Saúde do sistema > Cópia
+dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.md), "Cópia dos arquivos".
+
 ## Como funciona sem um programa sempre ligado
 
 - O que você pede na tela (gerar um texto, publicar agora) começa na hora, dentro do próprio site.
@@ -81,9 +99,14 @@ site liga.
 ## Backup
 
 - **Banco:** o Supabase Pro faz backup diário e guarda 7 dias. O plano gratuito não faz.
-- **Arquivos:** o backup do Supabase não inclui a pasta de arquivos.
+- **Arquivos:** o backup do Supabase não inclui a pasta de arquivos. Configure a parte 5.
 - **Chave `APP_SECRET_KEY`:** guarde fora da Hostinger. Sem ela, as chaves e conexões salvas em Integrações precisam ser
   refeitas.
+
+## Celular perdido
+
+Se a conta principal usa duas etapas e perdeu o celular e os códigos de reserva, rode no Codespace, com os dados de
+`variaveis.env`: `npm run user:reset-password -- --email SEU-LOGIN --desligar-duas-etapas`.
 
 ## O que foi testado
 

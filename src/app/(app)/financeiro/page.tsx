@@ -166,7 +166,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {month >= current ? (
               <>
                 Cadastre a mensalidade de cada cliente em{" "}
-                <Link href="/financeiro/contratos" className="text-accent hover:underline">
+                <Link href="/financeiro/contratos" className="text-accent underline underline-offset-4">
                   Contratos
                 </Link>
                 .

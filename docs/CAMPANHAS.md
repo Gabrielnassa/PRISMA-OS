@@ -116,7 +116,7 @@ Limites: até 20% de verba por vez, uma mudança de verba por dia em cada item, 
 ## Limites desta etapa
 
 - Google Ads e TikTok Ads são só leitura. Pausar ou mudar verba, só na Meta.
-- Criar campanha, conjunto ou anúncio continua no gerenciador de cada plataforma.
+- Campanha e conjunto novos continuam no gerenciador de cada plataforma. Na Meta, dá para criar um anúncio num conjunto que já existe, pausado, a partir de um criativo aprovado ([CRIATIVOS.md](CRIATIVOS.md), "Levar para a Meta").
 - Desligar uma conta apaga do PRISMA as campanhas, os números e os diagnósticos dela. Na plataforma nada muda.
 - Remover a conexão mantém os números já lidos, mas eles param de atualizar.
 

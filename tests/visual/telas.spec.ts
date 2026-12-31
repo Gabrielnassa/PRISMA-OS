@@ -164,6 +164,8 @@ test.describe("telas com login", () => {
     ["/criativos", "34-criativos"],
     ["/criativos/novo", "36-criativos-novos"],
     ["/parcerias/nova", "37-parceria-nova"],
+    ["/concorrentes", "38-concorrentes"],
+    ["/financeiro/contratos", "39-contratos"],
     ["/midia", "19-midia"],
     ["/templates", "20-layouts"],
     ["/skills", "21-skills"],

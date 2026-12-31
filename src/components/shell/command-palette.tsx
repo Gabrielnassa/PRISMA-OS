@@ -21,6 +21,7 @@ const PAGES: Hit[] = [
   ["Novos criativos", "/criativos/novo"],
   ["SEO", "/seo"],
   ["Parcerias", "/parcerias"],
+  ["Concorrentes", "/concorrentes"],
   ["Nova parceria", "/parcerias/nova"],
   ["Leads", "/leads"],
   ["Páginas de destino", "/leads/paginas"],

@@ -32,6 +32,7 @@ Objetivo da etapa (seções 25, 26 e 30): fundação do PRISMA OS e o ciclo comp
 | Criativos | Variações de anúncio por IA a partir da campanha ou de um pedido, imagem (Gemini ou ChatGPT) e vídeo (Gemini) na fila, números a conferir, aprovação e custo por geração. Testado só com respostas simuladas; **chaves reais pendentes**. Detalhes em `docs/CRIATIVOS.md` |
 | Funil e resultados | Leads por cliente com etapas (MQL, SQL, cliente), histórico, CSV e recebimento de formulários de qualquer site por endereço secreto; páginas de destino com conversão e comparação de botões; gerador de UTM; números do mês com ROI, ROAS, CAC, LTV, MRR, ARR, churn e CPL, dizendo o que falta; NPS por link público; glossário; anonimização e retenção de leads ([FUNIL.md](FUNIL.md)). O investimento vem da leitura da Meta quando o mês inteiro foi lido em reais; o valor digitado tem prioridade |
 | Consultor | O que está ruim, a melhorar e bom em cada cliente, por regras e sem custo, em qualquer tela; conversa e análise de uma equipe de especialistas com a IA conectada; leitura em voz alta ([CONSULTOR.md](CONSULTOR.md)). Ainda não respondeu com uma IA de verdade |
+| Financeiro e concorrentes | Contratos, cobranças, despesas e margem por cliente, com avisos de vencimento (só a administração); números públicos do Instagram dos concorrentes e anúncios anotados pela equipe ([AGENCIA.md](AGENCIA.md)). Leitura de concorrentes testada só com respostas simuladas |
 | Gestão | Dashboard com dados reais e filtros por cliente, período, canal e status; custos por execução e por cliente, tarifas com fonte, tetos mensais; integrações com diagnóstico e teste real; usuários e permissões; configurações |
 
 Módulos das fases 3–6 (estratégias, calendário, automações, relatórios, sites, campanhas) aparecem no menu como "próximas fases", desabilitados — nada é simulado.
@@ -134,7 +135,8 @@ Depois da primeira versão, uma revisão em várias frentes levantou **61 achado
 | E-mail (SMTP) | Implementado com nodemailer; avisos de pedido de aprovação, decisão e publicação com falha; teste de envio na tela. Testado com envio simulado |
 | Webhooks (n8n, Zapier, Make) | Implementados: eventos de aprovação, linha editorial e publicação, assinatura HMAC-SHA256 com carimbo de tempo, bloqueio de endereços internos, novas tentativas |
 | Agenda (ICS) | Implementada: endereço privado por pessoa, pautas e publicações agendadas, respeita o acesso a clientes |
-| Analytics, S3 | Não conectados; nada é apresentado como conectado |
+| Cópia dos arquivos (S3 ou pasta) | Implementada, com assinatura própria (SigV4). Testada com serviço simulado; **conta real pendente** |
+| Analytics | Não conectado; nada é apresentado como conectado |
 
 Os domínios da Meta, da TikTok e do Google não estavam acessíveis deste ambiente: as integrações seguem a documentação pública vigente (consultada por busca) e foram testadas contra APIs simuladas. A primeira conexão real de cada uma confirma.
 

@@ -35,6 +35,12 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Entrega do mês num ZIP (todas as peças aprovadas, uma pasta por peça com imagens e legenda), copiar legenda e duplicar peça | Início, Linha editorial, página da peça |
 | Busca do Google por cliente: cliques, posição, respostas por IA e o que melhorar | SEO |
 | Criadores UGC, influenciadores e imprensa, com autorização de uso, prazo e prova | Parcerias |
+| Trava que não deixa publicar foto ou vídeo de pessoa sem autorização de uso em vigor | Mídia, Publicações |
+| Números públicos dos concorrentes no Instagram e registro dos anúncios que a equipe viu | Concorrentes |
+| Contratos, cobranças, despesas e margem de cada cliente, com aviso de vencimento | Financeiro |
+| Anúncio novo na Meta a partir de um criativo aprovado, sempre pausado | Criativos |
+| Login em duas etapas com aplicativo autenticador | Configurações |
+| Cópia de fotos e vídeos em outro serviço, com restauração | Integrações → Saúde do sistema |
 | Primeiros passos de cada cliente (perfil, logotipo, fotos, pacote, linha editorial, IA) | Clientes → Visão geral |
 | Chaves dos apps da Meta, TikTok e Google salvas criptografadas (ou na configuração do servidor) | Integrações |
 | Contas de cada cliente conectadas pelo login oficial: Página do Facebook + Instagram profissional, TikTok, canal do YouTube | Clientes → Redes |
@@ -44,7 +50,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Webhooks assinados (HMAC) para n8n, Zapier e Make | Integrações → Webhooks |
 | Agenda privada (ICS) com pautas e publicações para Google Agenda, Apple Calendário ou Outlook | Calendário |
 | Link do mês: o cliente aprova ou pede ajuste em todas as peças pendentes num só link | Aprovações |
-| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações, anúncios e leads), em PDF ou por link; no link, anúncios e leads só entram se você marcar | Cliente → Relatório do mês |
+| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações, anúncios, leads, busca no Google e parcerias), em PDF ou por link; no link, essas últimas partes só entram se você marcar | Cliente → Relatório do mês |
 | Responsável e prazo por peça (prazo vem da data da pauta), "Minhas tarefas" e próximos 7 dias nas redes | Peça, Início |
 | Avisos dentro do sistema (sino), busca rápida (Ctrl+K), atividade da equipe e prévia do feed do Instagram | Menu, Atividade, Cliente → Redes |
 | Hospedagem na Hostinger sem VPS, com banco e arquivos no Supabase (`npm run hospedar` prepara tudo e copia os dados) | [docs/HOSTINGER.md](docs/HOSTINGER.md) |
@@ -122,6 +128,7 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/IAS.md](docs/IAS.md) — Claude, ChatGPT, Gemini e Muse: chaves, escolha por tarefa, reserva e comparação
 - [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta, do Google e do TikTok: como conectar, como o veredito funciona, limites
 - [docs/CRIATIVOS.md](docs/CRIATIVOS.md) — variações de anúncio, imagem e vídeo com IA: chaves, custos, falhas
+- [docs/AGENCIA.md](docs/AGENCIA.md) — financeiro da agência e concorrentes
 - [docs/CONSULTOR.md](docs/CONSULTOR.md) — o agente que avalia cada cliente, conversa e coordena os especialistas
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisões técnicas e alternativas consideradas

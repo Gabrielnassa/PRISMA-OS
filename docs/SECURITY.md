@@ -27,6 +27,7 @@ Testes: `tests/integration/isolation.test.ts` (organizações, membros sem atrib
 
 - Senhas com **scrypt** (N=2¹⁵, r=8, p=1, sal aleatório) e comparação em tempo constante; e-mail inexistente consome o mesmo tempo (hash fictício).
 - Conta principal: uma por agência (`organizations.principal_user_id`). Só ela vê a página Atividade e o último acesso das outras pessoas; o banco aplica a mesma regra em `audit_logs` (as demais veem o que elas próprias fizeram e a trilha das peças dos clientes que acessam). Outra pessoa proprietária não altera, não desativa e não redefine a senha dela. Trocar a conta principal só pelo servidor (`npm run acessos`).
+- **Duas etapas** (opcional, por pessoa, em Configurações): código de 6 dígitos do aplicativo autenticador (TOTP, RFC 6238). A chave fica criptografada no banco; cada código vale uma vez. Oito códigos de reserva, guardados só como hash. Só a senha não abre sessão: ela abre um desafio curto, com limite de tentativas. Uma pessoa administradora desliga as duas etapas de quem perdeu o celular (menos as da conta principal, só pelo servidor), e isso fica na auditoria.
 - Trocar o próprio login ou senha pede a senha atual, encerra as outras sessões e fica registrado.
 - Assistentes por MCP (`/api/mcp`): OAuth com PKCE, login da própria pessoa, acesso de 1 hora com renovação trocada a cada uso, só o hash no banco, retorno só para endereços conhecidos (`MCP_REDIRECT_HOSTS` amplia). As ferramentas usam os mesmos serviços das telas, com o papel da pessoa; nenhuma aprova, publica, apaga ou muda verba.
 - Política mínima: 10 caracteres com letras e números. Usuários convidados recebem senha temporária que **expira em 7 dias** e cuja troca é **obrigatória**: enquanto não for trocada, todas as páginas levam a `/trocar-senha` e as rotas de API respondem 403.
@@ -52,7 +53,7 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 
 ## Ações sensíveis e aprovação humana
 
-- Nada é publicado, enviado ou pago automaticamente nesta fase. Publicação e anúncios (fases 4 e 6) exigirão versão aprovada e confirmação explícita.
+- Nada é publicado sem versão aprovada e confirmação de uma pessoa. Mudança em campanha e anúncio novo na Meta exigem aprovação da administração, e anúncio novo entra sempre pausado.
 - Aprovação amarrada ao hash canônico da versão; qualquer edição exige nova aprovação.
 - Gerações de IA respeitam o teto mensal por cliente (interrupção configurável); execuções atendidas por modelo sem tarifa entram no teto por estimativa.
 - Chamadas de IA repetidas com a mesma chave não são cobradas duas vezes (reaproveitamento ou "já em execução"); chamadas interativas têm limite por pessoa por minuto.

@@ -19,6 +19,9 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0017 | pronta (falta testar numa conta real da Meta) |
 | 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0018 | pronta (falta testar com chaves reais; ver `docs/CRIATIVOS.md`) |
 | 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0019 a 0021 | pronta (falta testar com contas reais; ver `docs/SEO.md` e `docs/PARCERIAS.md`) |
+| 12 | Menu por trabalho, Início por cliente, duas etapas no login, trava de autorização na publicação, busca e parcerias no relatório, cópia dos arquivos | 0022 a 0025 | pronta (falta testar a cópia numa conta real) |
+| 13 | Anúncio novo na Meta a partir do criativo, sempre pausado | 0026 | pronta (falta testar numa conta real da Meta; ver `docs/CRIATIVOS.md`) |
+| 14 | Financeiro da agência e concorrentes | 0027 e 0028 | pronta (falta testar a leitura de concorrentes numa conta real; ver `docs/AGENCIA.md`) |
 
 Meta do dono: testar o sistema na segunda-feira, 04/01/2027.
 
@@ -38,4 +41,4 @@ A etapa 1 (merge do PR, repositório privado, Claude ligado ao MCP da Meta) depe
 ## Pendências técnicas
 
 - A comparação visual tolera 0,5% de diferença. Trechos que mudam com o dia levam `data-dia` e ficam mascarados.
-- As telas que mudam com o dia (Consultor, Campanhas, SEO, Parcerias, Resultados) ficam fora da comparação visual; os roteiros de navegador cobrem.
+- As telas que mudam com o dia (Consultor, Campanhas, SEO, Parcerias, Resultados, Financeiro) ficam fora da comparação visual; os roteiros de navegador cobrem.

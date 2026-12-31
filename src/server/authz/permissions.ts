@@ -58,6 +58,8 @@ const MATRIX = {
   "partners.view": ["owner", "admin", "editor", "reviewer", "viewer"],
   "partners.manage": ["owner", "admin", "editor"],
   "partners.delete": ["owner", "admin"],
+  "competitors.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "competitors.manage": ["owner", "admin", "editor"],
   "approval.share": ["owner", "admin", "editor", "reviewer"],
   "skills.manage": ["owner", "admin"],
   "skills.run": ["owner", "admin", "editor"],

@@ -1,4 +1,5 @@
 import { env } from "../env";
+import { socialFetch } from "./social/http";
 import { IntegrationError, IntegrationNotConfiguredError, ValidationError } from "../errors";
 
 /**
@@ -168,6 +169,86 @@ export async function fetchInstagramProfile(
     name: bd.name ?? null,
     profilePictureUrl: bd.profile_picture_url && isMetaCdnUrl(bd.profile_picture_url) ? bd.profile_picture_url : null,
     mediaImageUrls,
+  };
+}
+
+/** Quem faz a consulta: a conta do cliente conectada em Redes ou a conta da agência, das variáveis do servidor. */
+export interface DiscoveryAccess {
+  igUserId: string;
+  token: string;
+  version: string;
+}
+
+export function agencyDiscovery(): DiscoveryAccess | null {
+  const c = metaConfig();
+  return c.ok ? { igUserId: c.igUserId, token: c.token, version: c.version } : null;
+}
+
+export interface PublicPost {
+  externalId: string;
+  kind: string;
+  excerpt: string;
+  permalink: string | null;
+  postedAt: string;
+  /** Nulo quando o perfil esconde as curtidas. */
+  likes: number | null;
+  comments: number;
+}
+
+/** Seguidores e os 50 posts mais recentes de um perfil comercial ou de criador. */
+export async function discoverProfile(
+  access: DiscoveryAccess,
+  handle: string,
+): Promise<{ followers: number | null; posts: PublicPost[] }> {
+  const fields = `business_discovery.username(${normalizeHandle(handle)}){followers_count,media.limit(50){id,timestamp,media_type,media_product_type,caption,permalink,like_count,comments_count}}`;
+  const res = await socialFetch(
+    `https://graph.facebook.com/${access.version}/${access.igUserId}?fields=${encodeURIComponent(fields)}`,
+    { headers: { Authorization: `Bearer ${access.token}` }, network: "a Meta", timeoutMs: 30_000 },
+  );
+  const body = (await res.json().catch(() => ({}))) as GraphError & {
+    business_discovery?: {
+      followers_count?: number;
+      media?: {
+        data?: Array<{
+          id: string;
+          timestamp?: string;
+          media_type?: string;
+          media_product_type?: string;
+          caption?: string;
+          permalink?: string;
+          like_count?: number;
+          comments_count?: number;
+        }>;
+      };
+    };
+  };
+  if (!res.ok || body.error) {
+    const code = body.error?.code;
+    if (code === 190 || code === 102)
+      throw new IntegrationError(
+        "A Meta recusou o acesso usado na consulta. Conecte de novo o Instagram do cliente na aba Redes.",
+        false,
+        { providerCode: "meta_token" },
+      );
+    throw graphError(res.status, body);
+  }
+  const bd = body.business_discovery;
+  if (!bd) throw graphError(404, { error: { code: 100 } });
+  return {
+    followers: typeof bd.followers_count === "number" ? bd.followers_count : null,
+    posts: (bd.media?.data ?? []).flatMap((m) => {
+      const at = new Date(m.timestamp ?? "");
+      if (!m.id || Number.isNaN(at.getTime())) return [];
+      return {
+        externalId: m.id,
+        kind: (m.media_product_type === "REELS" ? "REELS" : (m.media_type ?? "")).slice(0, 40),
+        excerpt: (m.caption ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
+        permalink: m.permalink?.startsWith("https://") ? m.permalink : null,
+        postedAt: at.toISOString(),
+        likes: typeof m.like_count === "number" ? m.like_count : null,
+        comments: m.comments_count ?? 0,
+      };
+    }),
   };
 }
 

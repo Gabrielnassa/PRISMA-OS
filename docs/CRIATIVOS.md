@@ -15,10 +15,22 @@ campanha lida da Meta (botão **Criar anúncios novos** na página dela) ou um p
 4. **Vídeo.** Anima uma imagem 9:16 já pronta, com 5, 8 ou 12 segundos e som ambiente.
 5. **Decisão.** Quem aprova conteúdo aprova; quem cria pode descartar. Um criativo decidido fecha para mudanças até ser
    reaberto.
-6. **Uso.** Copie os textos e baixe os arquivos para montar o anúncio no Gerenciador de Anúncios. O PRISMA não cria
-   anúncios na Meta.
+6. **Uso.** Leve o criativo aprovado para a Meta por aqui (abaixo) ou copie os textos e baixe os arquivos.
 
 Os arquivos ficam na biblioteca do cliente, com a etiqueta "feito com IA" e o modelo na origem.
+
+## Levar para a Meta
+
+Na página do criativo aprovado, **Anúncio na Meta** cria o anúncio num conjunto que já existe.
+
+1. Escolha um **anúncio modelo**. O novo entra no mesmo conjunto e copia dele a Página, o Instagram, o botão e o destino. O
+   texto e a imagem ou o vídeo vêm do criativo. O endereço do site pode ser trocado.
+2. Criação pede e a administração decide. Os pedidos ficam no criativo e no topo de **Campanhas**.
+3. O anúncio entra **sempre pausado**. Para gastar, alguém precisa religá-lo em Campanhas.
+4. Se a Meta não responder com clareza, o PRISMA procura o anúncio antes de tentar de novo, para não criar dois.
+
+A conexão precisa de `ads_management` e de permissão para anunciar pela Página do modelo. Anúncios com catálogo, vários
+cards ou post já publicado não servem de modelo. Campanha e conjunto novos continuam no Gerenciador de Anúncios.
 
 ## O que precisa estar conectado
 
@@ -45,4 +57,5 @@ Os arquivos ficam na biblioteca do cliente, com a etiqueta "feito com IA" e o mo
 ## Situação
 
 Testado contra respostas simuladas, no formato da documentação oficial lida em 31/12/2026. **Falta testar com chaves
-reais** do Gemini e da OpenAI: qualidade, tempo e custo medido.
+reais** do Gemini e da OpenAI: qualidade, tempo e custo medido. A criação de anúncio também **nunca foi feita numa conta real
+da Meta**: no primeiro uso, confira o anúncio pausado no Gerenciador antes de religar.

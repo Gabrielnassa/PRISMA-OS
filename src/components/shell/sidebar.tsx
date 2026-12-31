@@ -42,6 +42,7 @@ const SECTIONS: Array<{ id: string; title?: string; closed?: boolean; items: Ite
       { href: "/criativos", label: "Criativos", icon: "creatives" },
       { href: "/seo", label: "SEO", icon: "seo" },
       { href: "/parcerias", label: "Parcerias", icon: "partners" },
+      { href: "/concorrentes", label: "Concorrentes", icon: "competitors" },
     ],
   },
   {

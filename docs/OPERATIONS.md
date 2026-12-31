@@ -105,6 +105,15 @@ Pelo terminal do servidor (pede a senha nova duas vezes; também libera o bloque
 npm run user:reset-password -- --email pessoa@exemplo.com
 ```
 
+### Celular perdido (duas etapas)
+
+A pessoa entra com um dos códigos de reserva. Sem eles, alguém da administração desliga as duas etapas dela em **Equipe**.
+Para a conta principal, só no servidor:
+
+```bash
+npm run user:reset-password -- --email pessoa@exemplo.com --desligar-duas-etapas
+```
+
 ## Backup e restauração
 
 Faça backup do **banco** e do **diretório de arquivos** juntos (as versões referenciam arquivos por chave).
@@ -121,6 +130,25 @@ tar -xzf storage-AAAA-MM-DD.tgz -C "$STORAGE_LOCAL_DIR"
 ```
 
 Recomendações: backup diário com retenção de 30 dias, teste de restauração mensal num ambiente separado e backup imediatamente antes de cada migration.
+
+### Cópia dos arquivos
+
+De hora em hora, o PRISMA copia fotos, vídeos e peças para outro lugar. Configure um dos dois:
+
+| Destino | Variáveis |
+| --- | --- |
+| Serviço compatível com S3 (Cloudflare R2, Backblaze B2, Amazon S3) | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_KEY_ID`, `BACKUP_S3_SECRET` |
+| Pasta em outro disco | `BACKUP_DIR` |
+
+```bash
+npm run arquivos -- copiar      # copia agora
+npm run arquivos -- restaurar   # traz de volta o que falta; nunca substitui o que está no lugar
+```
+
+- O que é apagado no PRISMA sai da cópia depois de 30 dias.
+- Um arquivo que sumiu sem ser apagado continua na cópia, e **Integrações > Saúde do sistema** avisa.
+- A cópia não inclui o banco. Uma pasta no mesmo disco não protege contra a perda do disco.
+- Testado com um serviço S3 simulado e com o exemplo de assinatura da documentação da Amazon. Falta testar numa conta real.
 
 ## Verificação de saúde
 
@@ -209,11 +237,13 @@ As tarifas da OpenAI (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`) vieram de a
 
 Em Clientes → Perfil da marca → Identidade visual, "Sugerir cores" lê as cores de imagens do cliente (logotipo, fotos ou print do perfil; PNG, JPEG, GIF ou SVG) e, com a API da Meta configurada, também pelo @ do Instagram: foto de perfil e até 9 posts recentes. A sugestão só preenche o formulário; nada é salvo sem "Salvar perfil da marca".
 
+A mesma conta lê os concorrentes quando o cliente ainda não conectou o Instagram ([AGENCIA.md](AGENCIA.md)).
+
 A consulta usa a API oficial ("Business Discovery" da Graph API com login do Facebook). Nada é raspado do site do Instagram. Funciona para contas **comerciais ou de criador**; contas pessoais e privadas não aparecem. Para configurar:
 
 1. A conta do Instagram **da agência** precisa ser profissional (comercial ou criador) e estar vinculada a uma Página do Facebook.
 2. Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto do Instagram (API com login do Facebook).
-3. Gere um token de usuário com `instagram_basic` e `pages_read_engagement` (o Explorador da Graph API serve para o primeiro teste) e troque-o por um token de longa duração. Para não expirar, use um usuário do sistema no Gerenciador de Negócios.
+3. Gere um token de usuário com `instagram_basic`, `instagram_manage_insights` e `pages_read_engagement` (o Explorador da Graph API serve para o primeiro teste) e troque-o por um token de longa duração. Para não expirar, use um usuário do sistema no Gerenciador de Negócios.
 4. Descubra o ID da conta do Instagram da agência: `GET /me/accounts?fields=instagram_business_account` com o token.
 5. Defina `META_ACCESS_TOKEN` e `META_IG_USER_ID` no ambiente do servidor e reinicie. Em Integrações, o cartão "Instagram: cores da marca pelo @" mostra se está configurado.
 

@@ -20,8 +20,19 @@ que foi entregue. Nada é enviado a ninguém: o contato continua sendo feito pel
 | UGC ou influenciador fechado ou entregue sem autorização | Consultor, como ponto ruim |
 | Próximo passo com data vencida | Parcerias e Consultor |
 
-O PRISMA avisa, mas não bloqueia a publicação de um conteúdo sem autorização. O registro também não substitui o contrato:
-na dúvida, consulte um advogado.
+O registro não substitui o contrato: na dúvida, consulte um advogado.
+
+## Trava na publicação
+
+1. Em **Mídia** ou na aba **Arquivos** do cliente, abra **Quem aparece** na foto ou no vídeo e marque as pessoas.
+2. Ao agendar uma peça ou um vídeo com esse arquivo, o PRISMA confere se há autorização para posts **na data da
+   publicação**. Sem ela, não agenda e diz o motivo.
+3. Quem publica pode confirmar que quer seguir assim mesmo. A confirmação fica registrada com o nome da pessoa.
+4. Na hora de publicar, confere de novo. Se a autorização foi revogada nesse meio-tempo, a publicação falha com aviso.
+
+Para levar um criativo à Meta, vale a mesma regra, com a autorização para anúncios.
+
+A trava só conhece quem foi marcado. O PRISMA não reconhece rostos.
 
 ## Quem vê o quê
 
