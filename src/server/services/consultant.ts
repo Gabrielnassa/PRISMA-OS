@@ -18,6 +18,7 @@ import { FORMAT_LABELS, OBJECTIVE_LABELS, type ContentDocument, type ContentForm
 import type { Objective } from "@/lib/content/document";
 import { STATUS_LABELS, type ContentStatus } from "@/lib/content/status";
 import { PLATFORM_INFO } from "@/lib/ads/platforms";
+import { ctrOf, formatPercent, formatPosition, OPPORTUNITY_INFO } from "@/lib/seo/opportunities";
 import { VERDICT_LABELS } from "@/lib/ads/verdict";
 import { dateInTimeZone } from "@/lib/ads/dates";
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
@@ -30,6 +31,8 @@ import { loadBrandProfile, requireClient } from "./clients";
 import { getContent } from "./content";
 import { currentMonth } from "./editorial";
 import { funnelSummary } from "./leads";
+import { partnerFacts } from "./partners";
+import { getSeo, listSeo, type SeoDetail } from "./seo";
 import { calendarEntries, monthByClient } from "./month";
 import { RESULT_METRICS, getClientResults } from "./results";
 
@@ -61,11 +64,20 @@ async function gatherFacts(
   const campaigns = can(auth.role, "ads.view")
     ? await listCampaigns(auth, { clientId: clientId ?? undefined }, now)
     : [];
+  // Mais de um cliente: as oportunidades de cada site saem da consulta dele.
+  const seo = new Map(
+    await Promise.all(
+      (can(auth.role, "seo.view") ? await listSeo(auth) : [])
+        .filter((s) => s.window && ids.includes(s.site.clientId))
+        .map(async (s) => [s.site.clientId, (await getSeo(auth, s.site.clientId))!] as const),
+    ),
+  );
   const db = await withTx(userCtx(auth.userId), async (tx) => {
     const brands = new Map<string, ReturnType<typeof brandCompleteness>>();
     for (const id of ids) brands.set(id, brandCompleteness((await loadBrandProfile(tx, id)).brand));
     return {
       brands,
+      partners: can(auth.role, "partners.view") ? await partnerFacts(tx, ids, today) : new Map(),
       waiting: await many<{ client_id: string; id: string; title: string; days: number }>(
         tx,
         `SELECT a.client_id, ci.id, ci.title, floor(extract(epoch FROM now() - a.requested_at) / 86400)::int AS days
@@ -160,6 +172,8 @@ async function gatherFacts(
                   recommendation: (c.diagnosisId && adviceOf.get(c.diagnosisId)) || "Abra a campanha para ver a causa.",
                 }))
             : null,
+        seo: seoFacts(seo.get(id)),
+        partners: db.partners.get(id) ?? null,
         funnel:
           seesLeads && leads
             ? { open: leads.open, stale: leads.stale, leads30d: leads.recent, customers30d: leads.customers }
@@ -169,6 +183,15 @@ async function gatherFacts(
     }),
   );
 }
+
+const seoFacts = (s: SeoDetail | undefined): ClientFacts["seo"] =>
+  s
+    ? {
+        clicks: s.now.clicks,
+        before: s.before.clicks,
+        opportunities: s.opportunities.map((o) => ({ title: OPPORTUNITY_INFO[o.kind].title, subject: o.subject })),
+      }
+    : null;
 
 const postsWithNumbers = (tx: Queryable, ids: string[]) =>
   many<{
@@ -260,12 +283,13 @@ async function snapshot(auth: AuthContext, clientId: string, now: Date): Promise
   const { facts } = g;
   const findings = assessClient(facts);
   const month = currentMonth(now);
-  const [entries, times, campaigns, funnel, results] = await Promise.all([
+  const [entries, times, campaigns, funnel, results, seo] = await Promise.all([
     calendarEntries(auth, month, clientId),
     clientBestTimes(auth, clientId, now),
     facts.campaigns ? listCampaigns(auth, { clientId, period: "28" }, now) : [],
     facts.funnel ? funnelSummary(auth, { clientId, days: 90 }) : null,
     can(auth.role, "results.view") ? getClientResults(auth, clientId, { months: 3 }) : null,
+    facts.seo ? getSeo(auth, clientId) : null,
   ]);
   const { posts, pieces } = await withTx(userCtx(auth.userId), async (tx) => ({
     posts: await postsWithNumbers(tx, [clientId]),
@@ -335,6 +359,14 @@ async function snapshot(auth: AuthContext, clientId: string, now: Date): Promise
             `- "${clip(c.name, 120)}" (${PLATFORM_INFO[c.platform].name}): ${VERDICT_LABELS[c.verdict]}. ${c.summary} Gasto ${money(c.totals.spend, c.currency)}, ${c.totals.results} resultados${c.totals.cpa === null ? "" : `, custo por resultado ${money(c.totals.cpa, c.currency)}`}${c.totals.ctr === null ? "" : `, CTR ${c.totals.ctr.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}.`,
         ),
     ),
+    seo?.window
+      ? block(`Busca do Google, ${seo.window.since} a ${seo.window.until}`, [
+          `- Cliques: ${seo.now.clicks} (antes ${seo.before.clicks}). Aparições: ${seo.now.impressions} (antes ${seo.before.impressions}). CTR: ${formatPercent(ctrOf(seo.now))}. Posição média: ${formatPosition(seo.now.position)}.${seo.ai ? ` Aparições nas respostas por IA: ${seo.ai.now.impressions}.` : ""}`,
+          ...seo.opportunities
+            .slice(0, 10)
+            .map((o) => `- ${OPPORTUNITY_INFO[o.kind].title}: "${clip(o.subject, 120)}". ${clip(o.reason, 240)}`),
+        ])
+      : "",
     funnel && facts.funnel
       ? block("Funil, leads recebidos em 90 dias", [
           `- Leads: ${funnel.leads} (de anúncios: ${funnel.paidLeads}). MQL: ${funnel.mqls}. SQL: ${funnel.sqls}. Clientes: ${funnel.customers}. Perdidos: ${funnel.lost}.`,

@@ -45,7 +45,7 @@ Cada pessoa recebe só os clientes que acessa. Depende da tarefa agendada (na Ho
 
 ## Pelo Claude (MCP)
 
-As ferramentas `consultor`, `campanhas`, `funil` e `resultados` entregam os mesmos dados ao Claude conectado. Todas são só leitura.
+As ferramentas `consultor`, `campanhas`, `busca_google`, `parcerias`, `funil` e `resultados` entregam os mesmos dados ao Claude conectado. Todas são só leitura.
 
 ## O que foi testado
 

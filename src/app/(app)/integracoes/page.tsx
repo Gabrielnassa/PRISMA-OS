@@ -17,6 +17,7 @@ import { InlineAction } from "@/components/inline-action";
 import { AiSection } from "./ai-section";
 import { AppKeysForm, SmtpForm, SmtpTestButton, WebhookForm } from "./forms";
 import { AdsConnections } from "./ads-card";
+import { SeoConnection } from "./seo-card";
 import { removeAppAction, removeSmtpAction, webhookOpAction } from "./actions";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -61,6 +62,7 @@ const APP_STEPS: Record<AppProvider, ReactNode[]> = {
       Para ler campanhas, ative também a Google Ads API no mesmo projeto e inclua o escopo {code("adwords")} na tela de
       consentimento.
     </>,
+    <>Para SEO, ative a Search Console API e inclua o escopo {code("webmasters.readonly")}.</>,
   ],
   tiktok_ads: [
     <>
@@ -231,6 +233,11 @@ export default async function IntegrationsPage({
       <div id="campanhas" className="mt-10 scroll-mt-16">
         <SectionTitle>Campanhas</SectionTitle>
         <AdsConnections auth={auth} tiktokApp={tiktokAds ? <AppBody s={tiktokAds} canManage={canManage} /> : null} />
+      </div>
+
+      <div id="seo" className="mt-10 scroll-mt-16">
+        <SectionTitle>Busca do Google</SectionTitle>
+        <SeoConnection auth={auth} />
       </div>
 
       <SectionTitle className="mt-10">Produção</SectionTitle>

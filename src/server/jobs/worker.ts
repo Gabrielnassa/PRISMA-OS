@@ -25,6 +25,7 @@ import { recordPulse, runDueTasks } from "./schedules";
 import { TEAM_JOB, handleTeamAnalysis, markTeamFailed } from "../services/consultant";
 import { CREATIVE_JOB, handleCreativeMedia, markCreativeMediaFailed } from "../services/creatives";
 import { ADS_SYNC_JOB, handleAdsSync, markAdsSyncFailed } from "../services/ads-sync";
+import { handleSeoSync, markSeoSyncFailed, SEO_SYNC_JOB } from "../services/seo";
 
 type Handler = (
   job: Job,
@@ -38,6 +39,7 @@ const HANDLERS: Record<string, { run: Handler; onFinalFailure?: FinalFailureHook
   [WEBHOOK_JOB]: { run: (job) => handleWebhook(job), system: true },
   [EMAIL_JOB]: { run: (job) => handleEmail(job), system: true },
   [ADS_SYNC_JOB]: { run: (job) => handleAdsSync(job), onFinalFailure: markAdsSyncFailed, system: true },
+  [SEO_SYNC_JOB]: { run: (job) => handleSeoSync(job), onFinalFailure: markSeoSyncFailed, system: true },
   [TEAM_JOB]: { run: handleTeamAnalysis, onFinalFailure: markTeamFailed },
   [CREATIVE_JOB]: { run: handleCreativeMedia, onFinalFailure: markCreativeMediaFailed },
   [GENERATE_JOB]: {

@@ -194,7 +194,7 @@ function GoogleCard(data: CardData) {
   return (
     <PlatformCard {...data} description="Campanhas do Google e os termos buscados. Só leitura">
       {!state.appReady ? (
-        <p className="text-muted">Primeiro salve as chaves do Google no cartão YouTube e Google Ads, acima.</p>
+        <p className="text-muted">Primeiro salve as chaves do Google no cartão YouTube, Google Ads e SEO, acima.</p>
       ) : (
         <div>
           <a href={start("google")} className={buttonClass(state.connected ? "secondary" : "primary", "sm")}>

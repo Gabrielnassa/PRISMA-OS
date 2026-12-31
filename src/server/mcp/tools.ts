@@ -20,6 +20,10 @@ import { assessAll, assessOne } from "../services/consultant";
 import { funnelSummary } from "../services/leads";
 import { RESULT_METRICS, getClientResults } from "../services/results";
 import { ACTION_LABELS, VERDICTS, VERDICT_LABELS } from "@/lib/ads/verdict";
+import { AUTHORIZATION_LABELS, KIND_LABELS, PARTNER_STAGE_LABELS } from "@/lib/partners";
+import { ctrOf, formatPercent, formatPosition, OPPORTUNITY_INFO } from "@/lib/seo/opportunities";
+import { listPartners } from "../services/partners";
+import { getSeo, listSeo, type SeoSummary } from "../services/seo";
 import { AREA_LABELS, TONE_LABELS, type Finding } from "@/lib/consultant/findings";
 import { METRICS, formatMetric } from "@/lib/metrics";
 import { publicBase } from "../services/integration-apps";
@@ -464,6 +468,75 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         demonstracao: c.isDemo,
         lida_em: c.lastSyncedAt,
         link: link(`/campanhas/${c.id}`),
+      }));
+    },
+  }),
+  defineTool({
+    name: "busca_google",
+    title: "SEO: busca do Google",
+    description:
+      "Cliques, aparições, CTR e posição do site do cliente na busca do Google (28 dias contra os 28 anteriores), aparições nas respostas por IA, principais buscas e o que melhorar. Sem cliente, resume todos os sites.",
+    scope: "ler",
+    input: z.object({ cliente: ClientRef.optional() }),
+    run: async (auth, a) => {
+      const sum = (s: SeoSummary) => ({
+        cliente: s.clientName,
+        site: s.site.name,
+        periodo: s.window ? { de: s.window.since, ate: s.window.until } : null,
+        cliques: s.now.clicks,
+        cliques_antes: s.before.clicks,
+        aparicoes: s.now.impressions,
+        ctr: formatPercent(ctrOf(s.now)),
+        posicao: formatPosition(s.now.position),
+        aparicoes_nas_respostas_por_ia: s.ai?.now.impressions ?? null,
+        demonstracao: s.site.isDemo,
+        link: link(`/seo/${s.site.clientId}`),
+      });
+      if (!a.cliente) return (await listSeo(auth)).map(sum);
+      const { id, name } = await findClient(auth, a.cliente);
+      const d = await getSeo(auth, id);
+      if (!d) return { cliente: name, situacao: "Sem site ligado. Ligue em SEO.", link: link("/seo") };
+      return {
+        ...sum(d),
+        melhorar: d.opportunities.map((o) => ({
+          tipo: OPPORTUNITY_INFO[o.kind].title,
+          onde: o.subject,
+          pagina: o.page,
+          porque: o.reason,
+          o_que_fazer: OPPORTUNITY_INFO[o.kind].action,
+        })),
+        buscas: d.queries.slice(0, 20).map((q) => ({
+          busca: q.value,
+          cliques: q.clicks,
+          aparicoes: q.impressions,
+          posicao: formatPosition(q.position),
+        })),
+      };
+    },
+  }),
+  defineTool({
+    name: "parcerias",
+    title: "Parcerias e autorizações de uso",
+    description:
+      "Criadores UGC, influenciadores e imprensa, com etapa, próximo passo e a situação da autorização de uso. Confira antes de sugerir usar o conteúdo de alguém. E-mail e telefone nunca saem por aqui.",
+    scope: "ler",
+    input: z.object({ cliente: ClientRef.optional() }),
+    run: async (auth, a) => {
+      const clientId = a.cliente ? (await findClient(auth, a.cliente)).id : undefined;
+      return (await listPartners(auth, { clientId })).items.map((p) => ({
+        nome: p.name,
+        perfil_ou_veiculo: p.handle,
+        tipo: KIND_LABELS[p.kind],
+        cliente: p.clientName,
+        etapa: PARTNER_STAGE_LABELS[p.stage],
+        proximo_passo: p.nextStep || null,
+        proximo_passo_em: p.nextStepOn,
+        atrasado: p.overdue,
+        autorizacao: p.authorization
+          ? { situacao: AUTHORIZATION_LABELS[p.authorization.state], ate: p.authorization.endsOn }
+          : null,
+        entregas: p.deliveries,
+        link: link(`/parcerias/${p.id}`),
       }));
     },
   }),

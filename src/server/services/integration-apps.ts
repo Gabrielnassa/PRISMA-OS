@@ -42,7 +42,7 @@ export const APP_PROVIDER_INFO: Record<
   },
   google: {
     label: "Google",
-    networks: "YouTube e Google Ads",
+    networks: "YouTube, Google Ads e SEO",
     app: "App do Google",
     publicLabel: "ID do cliente OAuth",
     secretLabel: "Chave secreta do cliente",

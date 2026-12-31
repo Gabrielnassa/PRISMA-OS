@@ -4,7 +4,7 @@ import { cx } from "./cx";
 /** Tabela sem moldura: linha de 34 px, células com 10 px nas laterais, divisória de 1 px. */
 export function Table({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-base">{children}</table>
     </div>
   );

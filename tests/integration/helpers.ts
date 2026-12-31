@@ -5,6 +5,7 @@ import { login, resolveSession } from "../../src/server/auth/service";
 import type { AuthContext } from "../../src/server/auth/types";
 import type { Role } from "../../src/server/authz/permissions";
 import type { AiProvider, StructuredRequest, StructuredResult, UsageByModel } from "../../src/server/ai/types";
+import { systemCtx, withTx } from "../../src/server/db";
 import { IntegrationError } from "../../src/server/errors";
 import { svgToPng } from "../../src/server/render/engine";
 
@@ -42,6 +43,17 @@ export async function addMember(owner: AuthContext, role: Role): Promise<AuthCon
   const { temporaryPassword } = await inviteMember(owner, { name: `Pessoa ${role}`, email, role });
   if (!temporaryPassword) throw new Error("senha temporária ausente");
   return authFor(email, temporaryPassword);
+}
+
+/** Dá a uma pessoa da equipe acesso a um cliente. */
+export async function giveAccess(owner: AuthContext, member: AuthContext, clientId: string): Promise<void> {
+  await withTx(systemCtx("test"), (tx) =>
+    tx.query("INSERT INTO client_access (organization_id, client_id, user_id) VALUES ($1, $2, $3)", [
+      owner.organizationId,
+      clientId,
+      member.userId,
+    ]),
+  );
 }
 
 /** PNG real gerado localmente (para testes de upload e renderização). */

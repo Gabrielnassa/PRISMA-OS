@@ -18,7 +18,7 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | pronta: login, filtros que aplicam sozinhos, acessibilidade (axe), capturas, ordenação e ações em lote nas tabelas |
 | 9 | Ações na Meta com aprovação: pausar, religar e mudar verba, com medição do resultado | 0017 | pronta (falta testar numa conta real da Meta) |
 | 10 | Criativos com IA: imagem e vídeo a partir do anúncio fraco | 0018 | pronta (falta testar com chaves reais; ver `docs/CRIATIVOS.md`) |
-| 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0019 | a fazer |
+| 11 | Expansão: SEO (Search Console), Google Ads, TikTok Ads, UGC com autorização de uso, imprensa e influenciadores | 0019 a 0021 | pronta (falta testar com contas reais; ver `docs/SEO.md` e `docs/PARCERIAS.md`) |
 
 Meta do dono: testar o sistema na segunda-feira, 04/01/2027.
 
@@ -38,4 +38,4 @@ A etapa 1 (merge do PR, repositório privado, Claude ligado ao MCP da Meta) depe
 ## Pendências técnicas
 
 - A comparação visual tolera 0,5% de diferença. Trechos que mudam com o dia levam `data-dia` e ficam mascarados.
-- As telas que mudam com o dia (Consultor, Campanhas, Resultados) ficam fora da comparação visual; os roteiros de navegador cobrem.
+- As telas que mudam com o dia (Consultor, Campanhas, SEO, Parcerias, Resultados) ficam fora da comparação visual; os roteiros de navegador cobrem.

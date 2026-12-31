@@ -49,6 +49,12 @@ const MATRIX = {
   "ads.connect": ["owner", "admin"],
   // Aprovar e aplicar mudanças na Meta (gastam o dinheiro do cliente).
   "ads.approve": ["owner", "admin"],
+  "seo.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "seo.manage": ["owner", "admin", "editor"],
+  "seo.connect": ["owner", "admin"],
+  "partners.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "partners.manage": ["owner", "admin", "editor"],
+  "partners.delete": ["owner", "admin"],
   "approval.share": ["owner", "admin", "editor", "reviewer"],
   "skills.manage": ["owner", "admin"],
   "skills.run": ["owner", "admin", "editor"],

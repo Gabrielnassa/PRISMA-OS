@@ -17,7 +17,7 @@ export function Stat({
   tone,
   className,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
   tone?: keyof typeof STAT_TONES;

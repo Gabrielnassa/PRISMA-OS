@@ -4,7 +4,7 @@
 
 Central operacional de marketing com IA para agências que atendem vários clientes: perfil de marca estruturado, criação de posts e carrosséis com IA, peças realmente renderizadas e editáveis, controle de qualidade, aprovação vinculada à versão exata, exportação, histórico e custos — com isolamento de dados por cliente no backend **e** no banco.
 
-> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta, do Google Ads e do TikTok Ads são lidas e avaliadas; na Meta, pausar, religar e mudar a verba passam pela aprovação da administração. A IA escreve variações de anúncio e cria imagem e vídeo de cada uma; publicar o anúncio na Meta continua manual. Sites ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
+> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta, do Google Ads e do TikTok Ads são lidas e avaliadas; na Meta, pausar, religar e mudar a verba passam pela aprovação da administração. A IA escreve variações de anúncio e cria imagem e vídeo de cada uma; publicar o anúncio na Meta continua manual. O SEO lê o Google Search Console, e as parcerias (UGC, influenciadores e imprensa) guardam a autorização de uso de cada conteúdo. Sites ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
 
 ## O que já funciona
 
@@ -33,6 +33,8 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Importação de fotos e vídeos da pasta do Google Drive de cada cliente | Clientes → Arquivos |
 | O mês de cada cliente no painel (produzido × contratado, linha editorial, o que está parado esperando alguém) e calendário com as pautas de todos os clientes | Início, Calendário |
 | Entrega do mês num ZIP (todas as peças aprovadas, uma pasta por peça com imagens e legenda), copiar legenda e duplicar peça | Início, Linha editorial, página da peça |
+| Busca do Google por cliente: cliques, posição, respostas por IA e o que melhorar | SEO |
+| Criadores UGC, influenciadores e imprensa, com autorização de uso, prazo e prova | Parcerias |
 | Primeiros passos de cada cliente (perfil, logotipo, fotos, pacote, linha editorial, IA) | Clientes → Visão geral |
 | Chaves dos apps da Meta, TikTok e Google salvas criptografadas (ou na configuração do servidor) | Integrações |
 | Contas de cada cliente conectadas pelo login oficial: Página do Facebook + Instagram profissional, TikTok, canal do YouTube | Clientes → Redes |

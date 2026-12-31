@@ -105,6 +105,8 @@ export interface ClientDeletionSummary {
   leads: number;
   npsResponses: number;
   landingPages: number;
+  /** Pessoas em Parcerias, com contato, autorizações e entregas. */
+  partners: number;
   /** Meses com números de resultado informados. */
   resultMonths: number;
   /** Gerações na fila ou em andamento: a exclusão espera por elas. */
@@ -122,6 +124,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     leads: number;
     nps_responses: number;
     landing_pages: number;
+    partners: number;
     result_months: number;
     busy: boolean;
   }>(
@@ -135,9 +138,10 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
             (SELECT count(*)::int FROM leads WHERE client_id = $1) AS leads,
             (SELECT count(*)::int FROM nps_responses WHERE client_id = $1) AS nps_responses,
             (SELECT count(*)::int FROM landing_pages WHERE client_id = $1) AS landing_pages,
+            (SELECT count(*)::int FROM partners WHERE client_id = $1) AS partners,
             (SELECT count(*)::int FROM client_monthly_results WHERE client_id = $1) AS result_months,
             EXISTS (SELECT 1 FROM content_items WHERE client_id = $1 AND status = 'generating')
-              OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND type <> 'ads.sync' AND status IN ('queued', 'running')) AS busy`,
+              OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND type NOT IN ('ads.sync', 'seo.sync') AND status IN ('queued', 'running')) AS busy`,
     [client.id],
   );
   return {
@@ -151,6 +155,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     leads: r.leads,
     npsResponses: r.nps_responses,
     landingPages: r.landing_pages,
+    partners: r.partners,
     resultMonths: r.result_months,
     inProgress: r.busy,
   };
@@ -165,7 +170,7 @@ export async function getClientDeletionSummary(auth: AuthContext, clientId: stri
 /**
  * Exclui o cliente e tudo dele: perfil da marca, memória, arquivos, conteúdos
  * (versões, aprovações, comentários), leads e histórico, páginas de destino,
- * resultados, NPS, limite de custos, tarefas e skills exclusivas. A pessoa confirma digitando o nome do cliente.
+ * parcerias, dados de busca, resultados, NPS, limite de custos, tarefas e skills exclusivas. A pessoa confirma digitando o nome do cliente.
  */
 export async function deleteClient(
   auth: AuthContext,
@@ -218,6 +223,7 @@ export async function deleteClient(
         leads: summary.leads,
         npsResponses: summary.npsResponses,
         landingPages: summary.landingPages,
+        partners: summary.partners,
         resultMonths: summary.resultMonths,
       },
     });

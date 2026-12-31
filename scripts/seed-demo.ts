@@ -5,6 +5,7 @@
  * aprovações (da equipe e do cliente), publicações com métricas, custos de
  * IA, responsáveis, prazos, avisos e campanhas (scripts/seed-demo-ads.ts). Três
  * clientes têm leads, resultados do mês e NPS (scripts/seed-funnel.ts).
+ * Há também um site com dados de busca e parcerias (scripts/seed-demo-seo.ts).
  *
  * Uso: npm run seed:demo           (banco de desenvolvimento, do .env)
  *      DEMO_PASSWORD=... npm run seed:demo
@@ -48,6 +49,7 @@ const { createCreatives, decideCreative } = await import("../src/server/services
 const { listCampaigns } = await import("../src/server/services/ads-campaigns");
 const { DEMO_ACCOUNTS, DEMO_MORE, seedDemoAccount } = await import("./seed-demo-ads");
 const { seedFunnel } = await import("./seed-funnel");
+const { seedDemoPartners, seedDemoSeo } = await import("./seed-demo-seo");
 type AuthContext = import("../src/server/auth/types").AuthContext;
 type AiProvider = import("../src/server/ai/types").AiProvider;
 type StructuredRequest<T> = import("../src/server/ai/types").StructuredRequest<T>;
@@ -395,6 +397,8 @@ async function main() {
     await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
   for (const { client, account } of DEMO_MORE)
     await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
+  await seedDemoSeo({ organizationId: owner.organizationId, clientId: ids.get("Clínica Bem Viver")! });
+  await seedDemoPartners(owner, ids);
   await seedCreatives(owner, ids.get("Clínica Bem Viver")!);
   await seedFunnel({ organizationId: owner.organizationId, ownerId: owner.userId, editorId: ana.userId, month }, ids);
 

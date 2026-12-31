@@ -53,7 +53,7 @@ Veja `.env.example`. As essenciais:
 | `META_APP_ID`, `META_APP_SECRET` | não | App da Meta (alternativa a salvar em Integrações; tem prioridade) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | não | App da TikTok (idem) |
 | `TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_APP_SECRET` | não | App do TikTok for Business, para ler anúncios (idem) |
-| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube e o Google Ads (idem) |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube, o Google Ads e o Search Console (idem) |
 
 Variáveis definidas com valor vazio (como no `.env.example`) valem como não definidas.
 

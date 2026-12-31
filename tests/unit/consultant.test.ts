@@ -12,12 +12,56 @@ const base: ClientFacts = {
   publications: { failed: 0, scheduled: 2, lastPublished: "2027-01-14", connected: true },
   posts: [],
   campaigns: null,
+  seo: null,
+  partners: null,
   funnel: null,
 };
 const run = (over: Partial<ClientFacts> = {}) => assessClient({ ...base, ...over });
 const find = (id: string, over: Partial<ClientFacts> = {}) => run(over).find((f) => f.id === id);
 const posts = (...values: number[]) =>
   values.map((interactions, i) => ({ id: `p${i}`, title: `Post ${i}`, format: "post", interactions, reach: null }));
+
+describe("busca e parcerias no Consultor", () => {
+  it("queda de cliques vira ponto ruim; poucos cliques não viram nada", () => {
+    expect(find("seo-drop", { seo: { clicks: 50, before: 100, opportunities: [] } })).toMatchObject({
+      tone: "ruim",
+      title: "Cliques da busca caíram 50%",
+      href: "/seo/c1",
+    });
+    expect(find("seo-drop", { seo: { clicks: 75, before: 100, opportunities: [] } })?.tone).toBe("melhorar");
+    expect(find("seo-up", { seo: { clicks: 130, before: 100, opportunities: [] } })?.tone).toBe("bom");
+    expect(find("seo-drop", { seo: { clicks: 1, before: 19, opportunities: [] } })).toBeUndefined();
+  });
+
+  it("autorização vencida ou ausente é ponto ruim, com o link da pessoa", () => {
+    const none = { open: 0, expired: [], expiring: [], unauthorized: [], overdue: [] };
+    const who = { partnerId: "p1", name: "Marina" };
+    expect(
+      find("rights-expired", { partners: { ...none, expired: [{ ...who, endsOn: "2027-01-10", ads: true }] } }),
+    ).toMatchObject({
+      tone: "ruim",
+      title: "1 autorização de uso vencida",
+      detail: "“Marina”. Inclui uso em anúncios.",
+      href: "/parcerias/p1",
+    });
+    // Vem antes de qualquer outro ponto ruim.
+    const worst = run({ brand: { percent: 10, missing: ["tom"] }, partners: { ...none, unauthorized: [who] } });
+    expect(worst.slice(0, 2).map((f) => f.id)).toEqual(["rights-missing", "brand"]);
+    expect(find("rights-missing", { partners: { ...none, unauthorized: [who] } })?.tone).toBe("ruim");
+    expect(
+      find("rights-expiring", {
+        partners: {
+          ...none,
+          expiring: [
+            { ...who, endsOn: "2027-02-01" },
+            { partnerId: "p2", name: "Rui", endsOn: "2027-02-05" },
+          ],
+        },
+      }),
+    ).toMatchObject({ detail: "“Marina”, “Rui”. A primeira vence em 01/02/2027.", href: "/parcerias?cliente=c1" });
+    expect(run({ partners: none }).some((f) => f.area === "parcerias")).toBe(false);
+  });
+});
 
 describe("avaliação do Consultor sem IA", () => {
   it("cliente em dia só tem pontos bons", () => {

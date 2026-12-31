@@ -40,7 +40,7 @@ const verifierContext = (stateHash: string) => `ads:state:${stateHash}`;
 export const ADS_APP: Record<AdPlatform, AppProvider> = { meta: "meta", google: "google", tiktok: "tiktok_ads" };
 const APP_MISSING: Record<AdPlatform, string> = {
   meta: "Salve primeiro o ID e a chave secreta do app da Meta, no cartão Instagram e Facebook.",
-  google: "Salve primeiro o ID do cliente OAuth e a chave secreta do Google, no cartão YouTube e Google Ads.",
+  google: "Salve primeiro o ID do cliente OAuth e a chave secreta do Google, no cartão YouTube, Google Ads e SEO.",
   tiktok: "Salve primeiro o App ID e o Secret do app do TikTok for Business, no cartão TikTok Ads.",
 };
 

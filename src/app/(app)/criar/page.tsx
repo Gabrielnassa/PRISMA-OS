@@ -8,6 +8,7 @@ import { providerStatus } from "@/server/ai/gateway";
 import { TEMPLATES } from "@/server/render/templates";
 import { can } from "@/server/authz/permissions";
 import { FAMILY_LABELS } from "@/lib/brand";
+import { queryBriefing } from "@/lib/seo/opportunities";
 import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { CreateForm } from "./create-form";
 
@@ -16,10 +17,10 @@ export const metadata: Metadata = { title: "Criar" };
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ cliente?: string; de?: string; campanha?: string; ideia?: string }>;
+  searchParams: Promise<{ cliente?: string; de?: string; campanha?: string; ideia?: string; busca?: string }>;
 }) {
   const auth = await requireAuth();
-  const { cliente: clienteParam, de, campanha, ideia } = await searchParams;
+  const { cliente: clienteParam, de, campanha, ideia, busca } = await searchParams;
   if (!can(auth.role, "content.create")) {
     return (
       <EmptyState title="Sem permissão para criar" description="Seu acesso permite revisar e consultar as peças." />
@@ -46,6 +47,8 @@ export default async function CreatePage({
     ? await getDiagnosisBriefing(auth, campanha, /^\d$/.test(ideia ?? "") ? Number(ideia) : null)
     : null;
   const source = fromCampaign ?? fromSkill;
+  // ?busca=<termo>: uma busca do Google (tela SEO) vira o pedido.
+  const query = busca?.trim().slice(0, 200);
   const cliente = source?.clientId ?? clienteParam;
   const clientId = clients.some((c) => c.id === cliente) ? cliente! : clients.length === 1 ? clients[0]!.id : null;
   const images = clientId ? await listMedia(auth, { clientId, imagesOnly: true, limit: 60 }) : { items: [] };
@@ -69,7 +72,15 @@ export default async function CreatePage({
           .map((i) => ({ id: i.id, filename: i.filename, altText: i.altText }))}
         providerReady={provider.configured}
         providerDemo={provider.isDemo}
-        initialBriefing={source && source.clientId === clientId ? source.text.slice(0, 6000) : undefined}
+        initialBriefing={
+          source
+            ? source.clientId === clientId
+              ? source.text.slice(0, 6000)
+              : undefined
+            : query
+              ? queryBriefing(query)
+              : undefined
+        }
         initialTitle={fromCampaign && fromCampaign.clientId === clientId ? fromCampaign.title : undefined}
       />
     </>

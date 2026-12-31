@@ -237,7 +237,7 @@ describe("ferramentas pelo cliente oficial", () => {
     // Consultor, campanhas, funil e resultados: só leitura, sem dado pessoal de lead.
     const [first] = await listClients(owner);
     await createLead(owner, { clientId: first!.id, name: "Joana Sigilosa", phone: "11987654321", source: "referral" });
-    for (const name of ["consultor", "campanhas", "funil", "resultados"]) {
+    for (const name of ["consultor", "campanhas", "busca_google", "parcerias", "funil", "resultados"]) {
       expect(tools.find((t) => t.name === name)?.annotations).toMatchObject({ readOnlyHint: true });
       const r = await c.callTool({ name, arguments: { cliente: first!.name } });
       expect(r.isError ?? false).toBe(false);

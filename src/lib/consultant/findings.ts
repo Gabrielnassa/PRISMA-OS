@@ -9,13 +9,15 @@ export const TONES = ["ruim", "melhorar", "bom"] as const;
 export type Tone = (typeof TONES)[number];
 export const TONE_LABELS: Record<Tone, string> = { ruim: "Ruim", melhorar: "Dá para melhorar", bom: "Bom" };
 
-export const AREAS = ["estrategia", "producao", "criativo", "trafego", "funil", "marca"] as const;
+export const AREAS = ["estrategia", "producao", "criativo", "trafego", "busca", "parcerias", "funil", "marca"] as const;
 export type Area = (typeof AREAS)[number];
 export const AREA_LABELS: Record<Area, string> = {
   estrategia: "Estratégia",
   producao: "Produção",
   criativo: "Criativo",
   trafego: "Tráfego",
+  busca: "Busca no Google",
+  parcerias: "Parcerias",
   funil: "Funil",
   marca: "Marca",
 };
@@ -49,6 +51,17 @@ export interface CampaignFact {
   recommendation: string;
 }
 
+/** O que pede atenção nas parcerias do cliente. */
+export interface PartnerFacts {
+  open: number;
+  expired: Array<{ partnerId: string; name: string; endsOn: string; ads: boolean }>;
+  expiring: Array<{ partnerId: string; name: string; endsOn: string }>;
+  /** Conteúdo fechado ou entregue sem autorização registrada. */
+  unauthorized: Array<{ partnerId: string; name: string }>;
+  /** Próximo passo com a data vencida. */
+  overdue: Array<{ partnerId: string; name: string }>;
+}
+
 export interface ClientFacts {
   clientId: string;
   /** AAAA-MM-DD, no fuso da agência. */
@@ -63,6 +76,10 @@ export interface ClientFacts {
   posts: PostFact[];
   /** `null`: sem conta de anúncio ligada. */
   campaigns: CampaignFact[] | null;
+  /** `null`: sem site ligado, ou antes da primeira leitura. */
+  seo: { clicks: number; before: number; opportunities: Array<{ title: string; subject: string }> } | null;
+  /** `null`: nenhuma parceria cadastrada. */
+  partners: PartnerFacts | null;
   /** `null`: nenhum lead cadastrado. */
   funnel: { open: number; stale: number; leads30d: number; customers30d: number } | null;
 }
@@ -71,6 +88,8 @@ export const WAITING_DAYS = 3;
 export const SILENT_DAYS = 7;
 export const STALE_LEAD_DAYS = 3;
 const MIN_POSTS = 5;
+/** Com menos cliques que isto, a variação é acaso. */
+const MIN_CLICKS = 20;
 const MAX_NAMED = 3;
 
 const n = (count: number, one: string, many: string) => `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many}`;
@@ -97,6 +116,47 @@ export function assessClient(f: ClientFacts): Finding[] {
   const base = `/clientes/${f.clientId}`;
   const [year, month, day] = f.today.split("-").map(Number) as [number, number, number];
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  const people = (items: Array<{ name: string }>) => names(items.map((i) => ({ title: i.name })));
+  const where = (items: Array<{ partnerId: string }>) =>
+    new Set(items.map((i) => i.partnerId)).size === 1
+      ? `/parcerias/${items[0]!.partnerId}`
+      : `/parcerias?cliente=${f.clientId}`;
+
+  // Parcerias: usar imagem de alguém sem autorização em vigor vem antes de tudo.
+  if (f.partners) {
+    const p = f.partners;
+    if (p.expired.length)
+      add({
+        id: "rights-expired",
+        tone: "ruim",
+        area: "parcerias",
+        title: `${n(p.expired.length, "autorização de uso vencida", "autorizações de uso vencidas")}`,
+        detail: `${people(p.expired)}.${p.expired.some((e) => e.ads) ? " Inclui uso em anúncios." : ""}`,
+        action: "Tire o conteúdo do ar ou registre a renovação.",
+        href: where(p.expired),
+      });
+    if (p.unauthorized.length)
+      add({
+        id: "rights-missing",
+        tone: "ruim",
+        area: "parcerias",
+        title: `${n(p.unauthorized.length, "parceria fechada", "parcerias fechadas")} sem autorização de uso`,
+        detail: `${people(p.unauthorized)}.`,
+        action: "Peça a autorização por escrito e registre o documento antes de publicar.",
+        href: where(p.unauthorized),
+      });
+    if (p.expiring.length)
+      add({
+        id: "rights-expiring",
+        tone: "melhorar",
+        area: "parcerias",
+        title: `${n(p.expiring.length, "autorização de uso vence", "autorizações de uso vencem")} em até 30 dias`,
+        detail: `${people(p.expiring)}. A primeira vence em ${p.expiring[0]!.endsOn.split("-").reverse().join("/")}.`,
+        action: "Combine a renovação ou programe a retirada.",
+        href: where(p.expiring),
+      });
+  }
 
   // Marca
   if (f.brand.percent < 100)
@@ -279,6 +339,56 @@ export function assessClient(f: ClientFacts): Finding[] {
         href: `/campanhas?cliente=${f.clientId}`,
       });
   }
+
+  // Busca do Google: 28 dias contra os 28 anteriores.
+  if (f.seo) {
+    const href = `/seo/${f.clientId}`;
+    const change = f.seo.before >= MIN_CLICKS ? (f.seo.clicks - f.seo.before) / f.seo.before : null;
+    const detail = `${f.seo.clicks.toLocaleString("pt-BR")} cliques em 28 dias, contra ${f.seo.before.toLocaleString("pt-BR")} nos 28 anteriores.`;
+    if (change !== null && change <= -0.2)
+      add({
+        id: "seo-drop",
+        tone: change <= -0.4 ? "ruim" : "melhorar",
+        area: "busca",
+        title: `Cliques da busca caíram ${Math.round(-change * 100)}%`,
+        detail,
+        action: "Veja em SEO quais páginas e buscas perderam cliques.",
+        href,
+      });
+    else if (change !== null && change >= 0.2)
+      add({
+        id: "seo-up",
+        tone: "bom",
+        area: "busca",
+        title: `Cliques da busca subiram ${Math.round(change * 100)}%`,
+        detail,
+        action: "",
+        href,
+      });
+    const first = f.seo.opportunities[0];
+    if (first)
+      add({
+        id: "seo-opportunities",
+        tone: "melhorar",
+        area: "busca",
+        title: `${n(f.seo.opportunities.length, "melhoria", "melhorias")} na busca do Google`,
+        detail: `A primeira: ${first.title.toLowerCase()}, em “${first.subject}”.`,
+        action: "Abra SEO e comece pelo topo da lista.",
+        href,
+      });
+  }
+
+  const overdue = f.partners?.overdue ?? [];
+  if (overdue.length)
+    add({
+      id: "partners-overdue",
+      tone: "melhorar",
+      area: "parcerias",
+      title: n(overdue.length, "parceria com passo atrasado", "parcerias com passo atrasado"),
+      detail: `${people(overdue)}. Em andamento: ${f.partners!.open}.`,
+      action: "Faça o contato e marque a nova data.",
+      href: where(overdue),
+    });
 
   // Funil
   if (f.funnel) {

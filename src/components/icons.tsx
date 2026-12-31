@@ -173,6 +173,19 @@ export const Icon = {
       <path d="M8 9h8M8 12h5" />
     </svg>
   ),
+  seo: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c3 3 3.5 15 0 18M12 3c-3 3-3.5 15 0 18" />
+    </svg>
+  ),
+  partners: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M9 15l6-6" />
+      <path d="M11 6.5l1.5-1.5a4.5 4.5 0 016.4 6.4L17.4 13" />
+      <path d="M13 17.5L11.5 19a4.5 4.5 0 01-6.4-6.4L6.6 11" />
+    </svg>
+  ),
   search: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <circle cx="11" cy="11" r="7" />
