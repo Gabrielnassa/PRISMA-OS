@@ -186,7 +186,7 @@ export function ReportView({
           <dl className="mt-3 border-t border-line text-base">
             {(r.ads ?? []).map((a) => (
               <Fragment key={a.currency}>
-                <Row label="Investimento em anúncios da Meta" value={money(a.spend, a.currency)} />
+                <Row label="Investimento em anúncios" value={money(a.spend, a.currency)} />
                 {a.results.map((x) => (
                   <Row
                     key={x.type}

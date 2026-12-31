@@ -15,6 +15,7 @@ import { connectSystemUser, disconnectAds, refreshAdAccounts } from "@/server/se
 import { createWebhook, deleteWebhook, testWebhook } from "@/server/services/webhooks";
 import { removeAiKey, saveAiKey, saveAiRoute, testAiKey } from "@/server/services/ai-settings";
 import { IntegrationError, ValidationError } from "@/server/errors";
+import { isAdPlatform } from "@/lib/ads/platforms";
 import { AI_INFO, isAiId, type AiId } from "@/lib/ai-catalog";
 
 // ---------------------------------------------------------------------------
@@ -186,7 +187,9 @@ export async function adsConnectionOpAction(_prev: ActionState, form: FormData):
       refresh();
       return { message: "Conexão removida." };
     }
-    const r = await refreshAdAccounts(auth);
+    const platform = str(form, "platform");
+    if (!isAdPlatform(platform)) throw new IntegrationError("Plataforma desconhecida.", false);
+    const r = await refreshAdAccounts(auth, platform);
     refresh();
     return r;
   });

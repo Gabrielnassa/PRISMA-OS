@@ -49,7 +49,7 @@ export function NewCreativesForm({
         htmlFor="campaignId"
         hint={
           clientId && !own.length
-            ? "Este cliente não tem campanhas lidas da Meta. Descreva o anúncio no pedido."
+            ? "Este cliente não tem campanhas lidas. Descreva o anúncio no pedido."
             : "A IA lê os números, os sinais e os anúncios no ar para propor ideias diferentes das atuais."
         }
       >

@@ -1,5 +1,5 @@
 import { IntegrationError } from "../../errors";
-import { form, readJson, socialFetch } from "./http";
+import { readJson, socialFetch } from "./http";
 
 /**
  * YouTube pela YouTube Data API v3, com login do Google (OAuth 2.0 + PKCE).
@@ -16,6 +16,10 @@ export const YOUTUBE_SCOPES = [
   "https://www.googleapis.com/auth/youtube.readonly",
 ];
 
+/** O que a pessoa lê quando o Google não aceita mais o acesso ao canal. */
+export const YOUTUBE_RECONNECT =
+  "A conexão com o YouTube expirou ou foi removida. Conecte o canal de novo na aba Redes do cliente.";
+
 type GoogleErrorBody = {
   error?: string | { code?: number; message?: string; errors?: Array<{ reason?: string }> };
   error_description?: string;
@@ -27,11 +31,7 @@ export function youtubeError(status: number, body: GoogleErrorBody, action: stri
   const detail = e?.message ?? body.error_description;
   const suffix = detail ? ` Mensagem do Google: ${detail.slice(0, 300)}` : "";
   if (status === 401 || reason === "invalid_grant" || reason === "authError") {
-    return new IntegrationError(
-      `A conexão com o YouTube expirou ou foi removida. Conecte o canal de novo na aba Redes do cliente.${suffix}`,
-      false,
-      { providerCode: "token_invalid" },
-    );
+    return new IntegrationError(`${YOUTUBE_RECONNECT}${suffix}`, false, { providerCode: "token_invalid" });
   }
   if (
     reason === "quotaExceeded" ||
@@ -54,89 +54,6 @@ export function youtubeError(status: number, body: GoogleErrorBody, action: stri
     `O YouTube recusou ao ${action} (HTTP ${status}${reason ? `, ${reason}` : ""}).${suffix}`,
     status >= 500,
     { providerCode: "youtube_error" },
-  );
-}
-
-export function youtubeAuthUrl(o: {
-  clientId: string;
-  redirectUri: string;
-  state: string;
-  codeChallenge: string;
-}): string {
-  const p = new URLSearchParams({
-    client_id: o.clientId,
-    redirect_uri: o.redirectUri,
-    response_type: "code",
-    scope: YOUTUBE_SCOPES.join(" "),
-    access_type: "offline",
-    prompt: "consent",
-    include_granted_scopes: "true",
-    state: o.state,
-    code_challenge: o.codeChallenge,
-    code_challenge_method: "S256",
-  });
-  return `https://accounts.google.com/o/oauth2/v2/auth?${p}`;
-}
-
-export interface GoogleTokens {
-  accessToken: string;
-  refreshToken: string | null;
-  expiresIn: number;
-  scopes: string[];
-}
-
-async function tokenRequest(params: Record<string, string>, action: string): Promise<GoogleTokens> {
-  const res = await socialFetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: form(params),
-    network: "o Google",
-  });
-  const r = await readJson<
-    GoogleErrorBody & { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string }
-  >(res);
-  if (!res.ok || !r.access_token) throw youtubeError(res.status === 400 ? 401 : res.status, r, action);
-  return {
-    accessToken: r.access_token,
-    refreshToken: r.refresh_token ?? null,
-    expiresIn: r.expires_in ?? 3600,
-    scopes: (r.scope ?? "").split(" ").filter(Boolean),
-  };
-}
-
-export function exchangeGoogleCode(o: {
-  clientId: string;
-  clientSecret: string;
-  code: string;
-  redirectUri: string;
-  codeVerifier: string;
-}): Promise<GoogleTokens> {
-  return tokenRequest(
-    {
-      client_id: o.clientId,
-      client_secret: o.clientSecret,
-      code: o.code,
-      grant_type: "authorization_code",
-      redirect_uri: o.redirectUri,
-      code_verifier: o.codeVerifier,
-    },
-    "concluir o login",
-  );
-}
-
-export function refreshGoogle(o: {
-  clientId: string;
-  clientSecret: string;
-  refreshToken: string;
-}): Promise<GoogleTokens> {
-  return tokenRequest(
-    {
-      client_id: o.clientId,
-      client_secret: o.clientSecret,
-      grant_type: "refresh_token",
-      refresh_token: o.refreshToken,
-    },
-    "renovar o acesso",
   );
 }
 

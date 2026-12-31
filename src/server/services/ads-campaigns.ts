@@ -14,10 +14,19 @@ import {
   type DateWindow,
 } from "@/lib/ads/dates";
 import type { AdGoal } from "@/lib/ads/goals";
-import { changePct, ratio, sumDays, type DailyMetrics, type MetricTotals } from "@/lib/ads/metrics";
+import { AD_PLATFORMS, type AdPlatform } from "@/lib/ads/platforms";
+import {
+  changePct,
+  ratio,
+  searchShare,
+  sumDays,
+  type DailyMetrics,
+  type MetricTotals,
+  type SearchShare,
+} from "@/lib/ads/metrics";
 import { isResultType, type ResultType } from "@/lib/ads/results";
 import type { ActionType, Evaluation, Verdict } from "@/lib/ads/verdict";
-import type { AdLevel } from "../integrations/meta-ads";
+import type { AdLevel } from "../integrations/ads-reader";
 import { requireClient } from "./clients";
 import {
   accountDaysByType,
@@ -62,6 +71,7 @@ export interface CampaignRow {
   clientName: string;
   accountId: string;
   accountName: string;
+  platform: AdPlatform;
   currency: string;
   isDemo: boolean;
   objective: string | null;
@@ -77,7 +87,7 @@ export interface CampaignRow {
   window: DateWindow;
   totals: MetricTotals;
   previous: MetricTotals;
-  /** Pessoas únicas no período; nulo quando a Meta não informou para este período exato. */
+  /** Pessoas únicas no período; nulo quando a plataforma não informou para este período exato. */
   reach: number | null;
   frequency: number | null;
   /** Meta do cliente, quando vale para esta campanha. */
@@ -90,6 +100,7 @@ export interface CampaignRow {
 export interface CampaignFilter {
   clientId?: string;
   verdict?: Verdict;
+  platform?: AdPlatform;
   period?: Period;
 }
 
@@ -156,8 +167,9 @@ async function campaignRows(
     tx,
     `SELECT a.id, a.client_id, a.timezone FROM ad_accounts a JOIN clients c ON c.id = a.client_id
      WHERE a.organization_id = $1 AND ($2::uuid IS NULL OR a.client_id = $2) AND ($2::uuid IS NOT NULL OR $3::uuid IS NOT NULL OR c.status <> 'archived')
-       AND ($3::uuid IS NULL OR a.id = (SELECT ad_account_id FROM ad_entities WHERE id = $3))`,
-    [organizationId, filter.clientId ?? null, filter.campaignId ?? null],
+       AND ($3::uuid IS NULL OR a.id = (SELECT ad_account_id FROM ad_entities WHERE id = $3))
+       AND ($4::text IS NULL OR a.platform = $4)`,
+    [organizationId, filter.clientId ?? null, filter.campaignId ?? null, filter.platform ?? null],
   );
   if (accounts.length === 0) return [];
   // Cada conta tem o próprio fuso: "ontem" pode ser um dia diferente em cada uma.
@@ -180,6 +192,7 @@ async function campaignRows(
       client_name: string;
       account_id: string;
       account_name: string;
+      platform: AdPlatform;
       currency: string;
       is_demo: boolean;
       objective: string | null;
@@ -195,7 +208,7 @@ async function campaignRows(
       diagnosis_status: DiagnosisStatus | null;
     }>(
       tx,
-      `SELECT e.id, e.external_id, e.name, e.client_id, c.name AS client_name, a.id AS account_id, a.name AS account_name, a.currency, a.is_demo,
+      `SELECT e.id, e.external_id, e.name, e.client_id, c.name AS client_name, a.id AS account_id, a.name AS account_name, a.platform, a.currency, a.is_demo,
               e.objective, e.result_type, e.effective_status, e.daily_budget::float8 AS daily_budget, a.last_synced_at,
               d.id AS diagnosis_id, d.verdict, d.summary, d.action, d.date::text AS diagnosis_date, d.status AS diagnosis_status
        FROM ad_entities e JOIN ad_accounts a ON a.id = e.ad_account_id JOIN clients c ON c.id = e.client_id
@@ -266,6 +279,7 @@ async function campaignRows(
       clientName: e.client_name,
       accountId: e.account_id,
       accountName: e.account_name,
+      platform: e.platform,
       currency: e.currency,
       isDemo: e.is_demo,
       objective: e.objective,
@@ -309,6 +323,30 @@ export interface BreakdownRow {
   frequency: number | null;
 }
 
+export interface SearchTerm {
+  term: string;
+  /** ADDED = já é palavra-chave; EXCLUDED = já negativado. */
+  status: string;
+  spend: number;
+  clicks: number;
+  conversions: number;
+  costPerConversion: number | null;
+}
+
+/** Pesquisa do Google: presença nas buscas e os termos que gastaram. */
+export interface SearchPanel {
+  share: SearchShare | null;
+  /** Período dos termos (30 dias), diferente do período da tela. */
+  terms: {
+    since: string;
+    until: string;
+    rows: SearchTerm[];
+    total: number;
+    wasted: number;
+    wastedTerms: number;
+  } | null;
+}
+
 export interface CampaignDetail {
   campaign: CampaignRow;
   /** Diagnóstico do dia (o mais novo), se recente. */
@@ -321,6 +359,30 @@ export interface CampaignDetail {
   ads: BreakdownRow[];
   /** Avaliação da campanha com os números de agora (a mesma conta do diagnóstico). */
   evaluation: Evaluation;
+  /** Nulo fora do Google. */
+  search: SearchPanel | null;
+}
+
+const TERMS_SHOWN = 25;
+
+async function searchTerms(tx: Queryable, campaignId: string): Promise<SearchPanel["terms"]> {
+  const rows = await many<SearchTerm & { since: string; until: string }>(
+    tx,
+    `SELECT term, status, spend::float8 AS spend, clicks::float8 AS clicks, conversions::float8 AS conversions, since::text AS since, until::text AS until,
+            CASE WHEN conversions > 0 THEN (spend / conversions)::float8 END AS "costPerConversion"
+     FROM ad_search_terms WHERE entity_id = $1 ORDER BY spend DESC, term`,
+    [campaignId],
+  );
+  if (rows.length === 0) return null;
+  const wasted = rows.filter((r) => r.conversions === 0 && r.status !== "EXCLUDED");
+  return {
+    since: rows[0]!.since,
+    until: rows[0]!.until,
+    rows: rows.slice(0, TERMS_SHOWN),
+    total: rows.length,
+    wasted: wasted.reduce((s, r) => s + r.spend, 0),
+    wastedTerms: wasted.length,
+  };
 }
 
 export async function getCampaign(
@@ -352,6 +414,7 @@ export async function getCampaign(
       from,
     );
     const ctx = {
+      platform: campaign.platform,
       today,
       currency: campaign.currency,
       goal,
@@ -387,6 +450,13 @@ export async function getCampaign(
     return {
       campaign,
       evaluation: evaluateEntity(root, own, days, ctx),
+      search:
+        campaign.platform === "google"
+          ? {
+              share: searchShare(days.get(campaignId)!.days, campaign.window),
+              terms: await searchTerms(tx, campaignId),
+            }
+          : null,
       daily: eachDay(campaign.window).map((date) => {
         const metrics = byDate.get(date);
         return { date, metrics: metrics && metrics.impressions + metrics.spend > 0 ? metrics : null };
@@ -408,7 +478,7 @@ export interface MonthlyAdTotals {
   byCurrency: Array<{
     currency: string;
     spend: number;
-    /** Valor das compras informado pelo pixel. */
+    /** Valor das compras informado pelas plataformas. */
     conversionValue: number;
     /** Resultados separados por tipo: leads e cliques não se somam. */
     results: Array<{ type: ResultType; count: number; spend: number; costPerResult: number | null }>;
@@ -420,7 +490,18 @@ export interface MonthlyAdTotals {
   lastSyncedAt: string | null;
 }
 
-/** Gasto e resultados de um cliente no mês, pelos números já lidos (não consulta a Meta). */
+/** Plataformas com conta ligada: a tela só mostra o filtro quando há mais de uma. */
+export async function linkedPlatforms(auth: AuthContext): Promise<AdPlatform[]> {
+  assertCan(auth.role, "ads.view");
+  const rows = await withTx(userCtx(auth.userId), (tx) =>
+    many<{ platform: AdPlatform }>(tx, "SELECT DISTINCT platform FROM ad_accounts WHERE organization_id = $1", [
+      auth.organizationId,
+    ]),
+  );
+  return AD_PLATFORMS.filter((p) => rows.some((r) => r.platform === p));
+}
+
+/** Gasto e resultados de um cliente no mês, pelos números já lidos (não consulta as plataformas). */
 export async function monthlyAdTotals(auth: AuthContext, clientId: string, month: string): Promise<MonthlyAdTotals> {
   assertCan(auth.role, "ads.view");
   const m = z

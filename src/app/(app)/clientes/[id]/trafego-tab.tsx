@@ -21,6 +21,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { COLUMNS_COOKIE, parseColumns } from "@/lib/ads/columns";
 import { formatMoney, formatPercent } from "@/lib/ads/format";
+import { capitalize, PLATFORM_INFO } from "@/lib/ads/platforms";
 import type { Pacing } from "@/lib/ads/pacing";
 import { costLabel, RESULT_LABELS } from "@/lib/ads/results";
 import type { AuthContext } from "@/server/auth/types";
@@ -56,8 +57,14 @@ export async function TrafficTab({
     <LinkAccountForm
       clientId={clientId}
       accounts={available.map((a) => ({
-        externalId: a.externalId,
-        label: [a.name, a.business && a.business !== a.name ? a.business : null, a.externalId, a.currency]
+        value: `${a.platform}:${a.externalId}`,
+        label: [
+          PLATFORM_INFO[a.platform].name,
+          a.name,
+          a.business && a.business !== a.name ? a.business : null,
+          a.externalId,
+          a.currency,
+        ]
           .filter(Boolean)
           .join(" · "),
       }))}
@@ -75,7 +82,7 @@ export async function TrafficTab({
     if (!connection.connected)
       return (
         <EmptyState
-          title="A Meta ainda não está conectada."
+          title="Nenhuma plataforma de anúncios conectada."
           description={nextConnectionStep(auth, connection)}
           action={
             can(auth.role, "ads.connect") ? (
@@ -90,11 +97,11 @@ export async function TrafficTab({
         {linkForm ?? (
           <EmptyState
             title="Nenhuma conta livre na conexão."
-            description="Dê acesso à conta no Gerenciador de Negócios e use Buscar contas em Integrações."
+            description="Dê acesso à conta na plataforma (Meta, Google Ads ou TikTok Ads) e use Buscar contas em Integrações."
           />
         )}
         <p className="mt-3 text-sm text-muted">
-          O PRISMA só lê: campanhas, números e criativos. Nada é alterado na Meta.
+          O PRISMA só lê: campanhas, números e criativos. Nada é alterado na plataforma.
         </p>
       </section>
     );
@@ -197,6 +204,7 @@ export async function TrafficTab({
               <tr key={a.id} className="hover:bg-surface">
                 <Td>
                   <span className="font-medium">{a.name || a.externalId}</span>{" "}
+                  <span className="text-muted">{PLATFORM_INFO[a.platform].name}</span>{" "}
                   {a.isDemo ? null : <span className="tabular font-mono text-sm text-muted">{a.externalId}</span>}
                 </Td>
                 <Td>
@@ -215,7 +223,7 @@ export async function TrafficTab({
                         fields={{ accountId: a.id }}
                         label="Desligar"
                         tone="danger"
-                        confirmMessage={`Desligar ${a.name || a.externalId}? As campanhas, os números e os diagnósticos desta conta saem do PRISMA. Na Meta nada muda.`}
+                        confirmMessage={`Desligar ${a.name || a.externalId}? As campanhas, os números e os diagnósticos desta conta saem do PRISMA. ${capitalize(PLATFORM_INFO[a.platform].in)} nada muda.`}
                       />
                     </div>
                   </Td>
@@ -228,7 +236,9 @@ export async function TrafficTab({
           .filter((a) => !a.isDemo && (a.lastError || !a.connected))
           .map((a) => (
             <Alert key={a.id} tone="danger" title={a.name || a.externalId}>
-              {a.connected ? a.lastError : "A conexão com a Meta caiu. Conecte de novo em Integrações."}
+              {a.connected
+                ? a.lastError
+                : `A conexão com ${PLATFORM_INFO[a.platform].the} caiu. Conecte de novo em Integrações.`}
             </Alert>
           ))}
         {linkForm ? (

@@ -14,6 +14,39 @@ export interface DailyMetrics {
   conversionValue: number;
   video3s: number;
   thruplays: number;
+  /** Só na pesquisa do Google (0 a 1). */
+  search?: { share: number; lostBudget: number; lostRank: number } | null;
+}
+
+export interface SearchShare {
+  /** Parte das buscas possíveis em que a campanha apareceu, em %. */
+  share: number;
+  /** Parte perdida por falta de verba, em %. */
+  lostBudget: number;
+  /** Parte perdida por classificação do anúncio (lance e qualidade), em %. */
+  lostRank: number;
+}
+
+/**
+ * Parcela de impressões na pesquisa num período. Cada dia pesa pelas buscas
+ * em que dava para aparecer (impressões ÷ parcela), não igual aos outros.
+ */
+export function searchShare(days: DailyMetrics[], window: DateWindow): SearchShare | null {
+  let eligible = 0;
+  let shown = 0;
+  let budget = 0;
+  let rank = 0;
+  for (const d of days) {
+    if (d.date < window.since || d.date > window.until || !d.search || d.search.share <= 0) continue;
+    const n = d.impressions / d.search.share;
+    eligible += n;
+    shown += d.impressions;
+    budget += n * d.search.lostBudget;
+    rank += n * d.search.lostRank;
+  }
+  if (eligible <= 0) return null;
+  const pct = (v: number) => Math.min(100, (v / eligible) * 100);
+  return { share: pct(shown), lostBudget: pct(budget), lostRank: pct(rank) };
 }
 
 /** Somas de um período e as taxas calculadas das somas (nunca média de taxas). Divisão por zero vira nulo. */

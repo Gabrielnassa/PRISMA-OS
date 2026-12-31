@@ -4,7 +4,7 @@
 
 Central operacional de marketing com IA para agências que atendem vários clientes: perfil de marca estruturado, criação de posts e carrosséis com IA, peças realmente renderizadas e editáveis, controle de qualidade, aprovação vinculada à versão exata, exportação, histórico e custos — com isolamento de dados por cliente no backend **e** no banco.
 
-> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta são lidas e avaliadas; pausar, religar e mudar a verba passam pela aprovação da administração. A IA escreve variações de anúncio e cria imagem e vídeo de cada uma; publicar o anúncio na Meta continua manual. Sites ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
+> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta, do Google Ads e do TikTok Ads são lidas e avaliadas; na Meta, pausar, religar e mudar a verba passam pela aprovação da administração. A IA escreve variações de anúncio e cria imagem e vídeo de cada uma; publicar o anúncio na Meta continua manual. Sites ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
 
 ## O que já funciona
 
@@ -118,7 +118,7 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/SECURITY.md](docs/SECURITY.md) — isolamento, autenticação, permissões, LGPD, injeção de prompt
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — implantação, variáveis, backup e restauração, saúde, logs, atualização
 - [docs/IAS.md](docs/IAS.md) — Claude, ChatGPT, Gemini e Muse: chaves, escolha por tarefa, reserva e comparação
-- [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta: como conectar, como o veredito funciona, limites
+- [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta, do Google e do TikTok: como conectar, como o veredito funciona, limites
 - [docs/CRIATIVOS.md](docs/CRIATIVOS.md) — variações de anúncio, imagem e vídeo com IA: chaves, custos, falhas
 - [docs/CONSULTOR.md](docs/CONSULTOR.md) — o agente que avalia cada cliente, conversa e coordena os especialistas
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos

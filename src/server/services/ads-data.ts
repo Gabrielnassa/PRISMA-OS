@@ -4,8 +4,9 @@ import { DEFAULT_THRESHOLDS, resolveThresholds, type AdGoal, type Thresholds } f
 import { mergeByDay, type DailyMetrics } from "@/lib/ads/metrics";
 import { monthPacing, type Pacing } from "@/lib/ads/pacing";
 import { isResultType, type ResultType } from "@/lib/ads/results";
+import type { AdPlatform } from "@/lib/ads/platforms";
 import { evaluate, type Evaluation } from "@/lib/ads/verdict";
-import type { AdLevel } from "../integrations/meta-ads";
+import type { AdLevel } from "../integrations/ads-reader";
 
 /** Leituras do banco usadas pelo diagnóstico e pelas telas de campanhas (o RLS vem da transação recebida). */
 
@@ -49,17 +50,28 @@ export type EntityDays = Map<string, { days: DailyMetrics[]; reach: Map<string, 
 export async function loadDays(tx: Queryable, entityIds: string[], since: string): Promise<EntityDays> {
   const out: EntityDays = new Map(entityIds.map((id) => [id, { days: [], reach: new Map() }]));
   if (entityIds.length === 0) return out;
-  const rows = await many<DailyMetrics & { entity_id: string; reach_windows: Record<string, number> }>(
+  const rows = await many<
+    DailyMetrics & {
+      entity_id: string;
+      reach_windows: Record<string, number>;
+      share: number | null;
+      lost_budget: number | null;
+      lost_rank: number | null;
+    }
+  >(
     tx,
     `SELECT entity_id, date::text AS date, spend::float8 AS spend, impressions, reach, clicks, link_clicks AS "linkClicks",
             landing_page_views AS "landingPageViews", results::float8 AS results, conversion_value::float8 AS "conversionValue",
-            video_3s AS "video3s", thruplays, reach_windows
+            video_3s AS "video3s", thruplays, reach_windows, search_share::float8 AS share, search_lost_budget::float8 AS lost_budget,
+            search_lost_rank::float8 AS lost_rank
      FROM ad_metrics_daily WHERE entity_id = ANY($1::uuid[]) AND date >= $2::date ORDER BY entity_id, date`,
     [entityIds, since],
   );
-  for (const { entity_id, reach_windows, ...day } of rows) {
+  for (const { entity_id, reach_windows, share, lost_budget, lost_rank, ...day } of rows) {
     const e = out.get(entity_id)!;
-    e.days.push(day);
+    e.days.push(
+      share === null ? day : { ...day, search: { share, lostBudget: lost_budget ?? 0, lostRank: lost_rank ?? 0 } },
+    );
     if (Object.keys(reach_windows).length) e.reach.set(day.date, reach_windows);
   }
   return out;
@@ -145,6 +157,7 @@ export async function loadPacing(tx: Queryable, clientId: string, now: Date): Pr
 }
 
 export interface AccountContext {
+  platform: AdPlatform;
   today: string;
   currency: string;
   goal: AdGoal | null;
@@ -167,6 +180,11 @@ export function accountDaysByType(campaigns: AdEntityRow[], days: EntityDays): M
 
 /** Aprendizado e problemas de uma entidade, olhando também o que está dentro dela. */
 function deliveryOf(entity: AdEntityRow, all: AdEntityRow[], days: EntityDays, since: string) {
+  // No Google, quem aprende é a campanha (a estratégia de lances), não o grupo.
+  const parentOf = (e: AdEntityRow | undefined) => all.find((x) => x.id === e?.parentId);
+  const campaign =
+    entity.level === "campaign" ? entity : parentOf(entity.level === "adset" ? entity : parentOf(entity));
+  const campaignLearning = campaign?.learningStage === "LEARNING";
   const adsets =
     entity.level === "campaign"
       ? all.filter((e) => e.level === "adset" && e.parentId === entity.id)
@@ -185,7 +203,9 @@ function deliveryOf(entity: AdEntityRow, all: AdEntityRow[], days: EntityDays, s
   return {
     learning: {
       // Em aprendizado quando pelo menos metade do gasto recente está em conjuntos que ainda aprendem.
-      active: learning.length > 0 && (total > 0 ? inLearning / total >= 0.5 : learning.length === active.length),
+      active:
+        campaignLearning ||
+        (learning.length > 0 && (total > 0 ? inLearning / total >= 0.5 : learning.length === active.length)),
       results: learning.length ? Math.max(...learning.map((a) => a.learningResults ?? 0)) : null,
     },
     issues: [
@@ -205,6 +225,7 @@ export function evaluateEntity(
   const own = days.get(entity.id) ?? { days: [], reach: new Map<string, Record<string, number>>() };
   const until = addDays(ctx.today, -1);
   return evaluate({
+    platform: ctx.platform,
     today: ctx.today,
     currency: ctx.currency,
     resultType: entity.resultType,

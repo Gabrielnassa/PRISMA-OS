@@ -17,6 +17,7 @@ import type { AnswerBody, Point, SpecialistId, TeamBody } from "@/lib/consultant
 import { FORMAT_LABELS, OBJECTIVE_LABELS, type ContentDocument, type ContentFormat } from "@/lib/content/document";
 import type { Objective } from "@/lib/content/document";
 import { STATUS_LABELS, type ContentStatus } from "@/lib/content/status";
+import { PLATFORM_INFO } from "@/lib/ads/platforms";
 import { VERDICT_LABELS } from "@/lib/ads/verdict";
 import { dateInTimeZone } from "@/lib/ads/dates";
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
@@ -326,12 +327,12 @@ async function snapshot(auth: AuthContext, clientId: string, now: Date): Promise
         ),
     ),
     block(
-      "Campanhas da Meta, últimos 28 dias",
+      "Campanhas de anúncios, últimos 28 dias",
       campaigns
         .slice(0, 25)
         .map(
           (c) =>
-            `- "${clip(c.name, 120)}": ${VERDICT_LABELS[c.verdict]}. ${c.summary} Gasto ${money(c.totals.spend, c.currency)}, ${c.totals.results} resultados${c.totals.cpa === null ? "" : `, custo por resultado ${money(c.totals.cpa, c.currency)}`}${c.totals.ctr === null ? "" : `, CTR ${c.totals.ctr.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}.`,
+            `- "${clip(c.name, 120)}" (${PLATFORM_INFO[c.platform].name}): ${VERDICT_LABELS[c.verdict]}. ${c.summary} Gasto ${money(c.totals.spend, c.currency)}, ${c.totals.results} resultados${c.totals.cpa === null ? "" : `, custo por resultado ${money(c.totals.cpa, c.currency)}`}${c.totals.ctr === null ? "" : `, CTR ${c.totals.ctr.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`}.`,
         ),
     ),
     funnel && facts.funnel
@@ -652,7 +653,7 @@ export async function requestTeamAnalysis(auth: AuthContext, clientId: string): 
   await requireAi(auth, "consultant.report");
   const snap = await snapshot(auth, clientId, new Date());
   const skipped: TeamBody["skipped"] = [
-    ...(snap.hasCampaigns ? [] : [{ id: "traffic" as const, why: "Sem campanha lida da Meta." }]),
+    ...(snap.hasCampaigns ? [] : [{ id: "traffic" as const, why: "Sem campanha lida das plataformas de anúncios." }]),
     ...(snap.hasLeads ? [] : [{ id: "funnel" as const, why: "Nenhum lead cadastrado." }]),
   ];
   const input: TeamInput = {

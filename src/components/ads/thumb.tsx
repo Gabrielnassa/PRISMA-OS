@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-/** Miniatura do anúncio, servida pela Meta; o endereço expira, então a falha vira um quadro neutro. */
+/** Miniatura do anúncio, servida pela plataforma; o endereço expira, então a falha vira um quadro neutro. */
 export function Thumb({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false);
   if (!src || failed) return <span aria-hidden className="block size-7 shrink-0 rounded-sm bg-surface-2" />;

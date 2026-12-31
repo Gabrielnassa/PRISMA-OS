@@ -74,7 +74,7 @@ export interface MonthlyReport {
   leads: { received: number; customers: number } | null;
 }
 
-/** Só campanhas de contas reais e números já lidos da Meta. */
+/** Só campanhas de contas reais e números já lidos das plataformas. */
 async function salesOf(tx: Queryable, clientId: string, start: string): Promise<Pick<MonthlyReport, "ads" | "leads">> {
   const rows = await many<{ currency: string; result_type: string; spend: number; results: number }>(
     tx,

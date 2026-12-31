@@ -1,5 +1,5 @@
 /**
- * O que cada campanha busca. A Meta devolve dezenas de "ações"; aqui a meta de
+ * O que cada campanha busca, nas três plataformas. A Meta devolve dezenas de "ações"; aqui a meta de
  * otimização do conjunto escolhe UMA delas como resultado, como no Gerenciador
  * de Anúncios. Ações que se sobrepõem (ex.: "lead" já soma os leads do
  * formulário e do site) nunca são somadas: vale a primeira da lista que existir.
@@ -10,6 +10,7 @@ export const RESULT_TYPES = [
   "lead",
   "conversation",
   "registration",
+  "conversion",
   "landing_page_view",
   "link_click",
   "engagement",
@@ -24,6 +25,7 @@ export const RESULT_LABELS: Record<ResultType, { one: string; many: string }> = 
   lead: { one: "lead", many: "leads" },
   conversation: { one: "conversa", many: "conversas" },
   registration: { one: "cadastro", many: "cadastros" },
+  conversion: { one: "conversão", many: "conversões" },
   landing_page_view: { one: "visita à página", many: "visitas à página" },
   link_click: { one: "clique no link", many: "cliques no link" },
   engagement: { one: "engajamento", many: "engajamentos" },
@@ -37,7 +39,7 @@ export function isResultType(v: unknown): v is ResultType {
 }
 
 /** Resultados que acontecem depois do clique: só neles a página e o atendimento explicam a queda. */
-export const AFTER_CLICK: readonly ResultType[] = ["purchase", "lead", "conversation", "registration"];
+export const AFTER_CLICK: readonly ResultType[] = ["purchase", "lead", "conversation", "registration", "conversion"];
 
 /** Campanhas de alcance e de vídeo não são feitas para clique: CTR baixo nelas é normal. */
 export const NOT_CLICK_BASED: readonly ResultType[] = ["impressions", "video_view", "engagement"];
@@ -52,22 +54,37 @@ export function resultCount(n: number, type: ResultType): string {
   return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(n)} ${n === 1 ? l.one : l.many}`;
 }
 
+/** TikTok: resultado já contado pela otimização do grupo de anúncios. */
+export const TIKTOK_RESULT = "tiktok_result";
+/** Google: soma das conversões principais, de qualquer categoria. */
+export const ALL_CONVERSIONS = "all_conversions";
+
+// TIKTOK_RESULT fecha as listas: só existe nas linhas do TikTok, onde ele é o próprio resultado.
 const ACTIONS: Record<Exclude<ResultType, "impressions" | "link_click" | "video_view">, string[]> = {
-  purchase: ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase", "onsite_web_purchase"],
-  lead: ["lead", "onsite_conversion.lead_grouped", "offsite_conversion.fb_pixel_lead", "leadgen_grouped"],
+  purchase: ["omni_purchase", "purchase", "offsite_conversion.fb_pixel_purchase", "onsite_web_purchase", TIKTOK_RESULT],
+  lead: [
+    "lead",
+    "onsite_conversion.lead_grouped",
+    "offsite_conversion.fb_pixel_lead",
+    "leadgen_grouped",
+    TIKTOK_RESULT,
+  ],
   conversation: [
     "onsite_conversion.messaging_conversation_started_7d",
     "onsite_conversion.total_messaging_connection",
     "onsite_conversion.messaging_first_reply",
+    TIKTOK_RESULT,
   ],
   registration: [
     "omni_complete_registration",
     "complete_registration",
     "offsite_conversion.fb_pixel_complete_registration",
+    TIKTOK_RESULT,
   ],
+  conversion: [ALL_CONVERSIONS, TIKTOK_RESULT],
   landing_page_view: ["omni_landing_page_view", "landing_page_view"],
-  engagement: ["post_engagement", "page_engagement"],
-  app_install: ["omni_app_install", "mobile_app_install", "app_install"],
+  engagement: ["post_engagement", "page_engagement", TIKTOK_RESULT],
+  app_install: ["omni_app_install", "mobile_app_install", "app_install", TIKTOK_RESULT],
 };
 
 type ActionMap = Record<string, number>;
@@ -83,7 +100,7 @@ export function countResults(
 ): number {
   if (type === "impressions") return m.impressions / 1000;
   if (type === "link_click") return m.linkClicks;
-  if (type === "video_view") return m.thruplays;
+  if (type === "video_view") return m.actions[TIKTOK_RESULT] ?? m.thruplays;
   return first(m.actions, ACTIONS[type]);
 }
 
@@ -112,6 +129,28 @@ const BY_GOAL: Record<string, ResultType> = {
   REACH: "impressions",
   IMPRESSIONS: "impressions",
   AD_RECALL_LIFT: "impressions",
+  // TikTok
+  CLICK: "link_click",
+  TRAFFIC_LANDING_PAGE_VIEW: "landing_page_view",
+  DESTINATION_VISIT: "landing_page_view",
+  INSTALL: "app_install",
+  SHOW: "impressions",
+  VIDEO_VIEW: "video_view",
+  ENGAGED_VIEW: "video_view",
+  ENGAGED_VIEW_FIFTEEN: "video_view",
+  LEADS: "lead",
+  CONVERSION_LEADS: "lead",
+  PREFERRED_LEAD: "lead",
+  CONVERSATION: "conversation",
+  FOLLOWERS: "engagement",
+  PROFILE_VIEWS: "engagement",
+  PAGE_VISIT: "engagement",
+  WEBSITE_ENGAGEMENT: "engagement",
+  MT_LIVE_ROOM: "engagement",
+  PRODUCT_CLICK_IN_LIVE: "engagement",
+  GMV: "purchase",
+  PURCHASES: "purchase",
+  AUTOMATIC_VALUE_OPTIMIZATION: "purchase",
 };
 
 const BY_EVENT: Record<string, ResultType> = {
@@ -119,6 +158,13 @@ const BY_EVENT: Record<string, ResultType> = {
   LEAD: "lead",
   COMPLETE_REGISTRATION: "registration",
   CONTENT_VIEW: "landing_page_view",
+  // TikTok (otimização CONVERT)
+  SHOPPING: "purchase",
+  COMPLETE_PAYMENT: "purchase",
+  ON_WEB_ORDER: "purchase",
+  FORM: "lead",
+  ON_WEB_REGISTER: "registration",
+  REGISTRATION: "registration",
 };
 
 const BY_OBJECTIVE: Record<string, ResultType> = {
@@ -138,6 +184,16 @@ const BY_OBJECTIVE: Record<string, ResultType> = {
   REACH: "impressions",
   BRAND_AWARENESS: "impressions",
   APP_INSTALLS: "app_install",
+  // TikTok
+  TRAFFIC: "link_click",
+  WEB_CONVERSIONS: "conversion",
+  PRODUCT_SALES: "purchase",
+  CATALOG_SALES: "purchase",
+  APP_PROMOTION: "app_install",
+  APP_INSTALL: "app_install",
+  ENGAGEMENT: "engagement",
+  RF_REACH: "impressions",
+  BRAND_CONSIDERATION: "engagement",
 };
 
 /** Resultado de um conjunto: meta de otimização, evento do pixel e, por fim, o objetivo da campanha. */
@@ -150,6 +206,8 @@ export function resultTypeFor(o: {
   if (goal) return goal;
   const event = o.customEvent ? BY_EVENT[o.customEvent] : undefined;
   if (event) return event;
+  // TikTok: otimiza por um evento do site que não é compra, lead nem cadastro.
+  if (o.optimizationGoal === "CONVERT" || o.optimizationGoal === "IN_APP_EVENT") return "conversion";
   return (o.objective ? BY_OBJECTIVE[o.objective] : undefined) ?? "link_click";
 }
 
@@ -168,9 +226,32 @@ export const OBJECTIVE_LABELS: Record<string, string> = {
   POST_ENGAGEMENT: "Engajamento",
   REACH: "Alcance",
   BRAND_AWARENESS: "Reconhecimento",
+  // Google: tipo da campanha
+  SEARCH: "Pesquisa",
+  PERFORMANCE_MAX: "Performance Max",
+  DISPLAY: "Display",
+  VIDEO: "Vídeo",
+  SHOPPING: "Shopping",
+  DEMAND_GEN: "Geração de demanda",
+  MULTI_CHANNEL: "Aplicativo",
+  SMART: "Inteligente",
+  LOCAL: "Local",
+  LOCAL_SERVICES: "Serviços locais",
+  HOTEL: "Hotel",
+  TRAVEL: "Viagem",
+  // TikTok
+  TRAFFIC: "Tráfego",
+  WEB_CONVERSIONS: "Conversões no site",
+  PRODUCT_SALES: "Vendas de produtos",
+  CATALOG_SALES: "Vendas de produtos",
+  APP_PROMOTION: "Promoção do app",
+  APP_INSTALL: "Promoção do app",
+  ENGAGEMENT: "Interação com a comunidade",
+  RF_REACH: "Alcance",
+  BRAND_CONSIDERATION: "Consideração",
 };
 
-/** Não aparecem mais na lista da Meta: arquivadas ou excluídas lá. */
+/** Não aparecem mais na lista da plataforma: arquivadas ou excluídas lá. */
 export const REMOVED_STATUS = "REMOVED";
 
 export const DELIVERY_LABELS: Record<string, string> = {
@@ -184,6 +265,9 @@ export const DELIVERY_LABELS: Record<string, string> = {
   DISAPPROVED: "Recusado",
   PREAPPROVED: "Pré-aprovado",
   PENDING_BILLING_INFO: "Falta pagamento",
+  SCHEDULED: "Agendada",
+  ENDED: "Encerrada",
+  BUDGET_REACHED: "Verba do dia atingida",
   ARCHIVED: "Arquivada",
   DELETED: "Excluída",
   [REMOVED_STATUS]: "Arquivada ou excluída",

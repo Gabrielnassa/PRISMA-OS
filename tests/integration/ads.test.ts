@@ -100,7 +100,12 @@ describe("conexão de anúncios", () => {
   it("token de usuário do sistema: guarda criptografado, lista as contas e exige administração", async () => {
     const { owner } = await newOrg();
     await expect(connectSystemUser(owner, TOKEN)).rejects.toThrow(/app da Meta/);
-    expect(await adsConnectionState(owner)).toEqual({ appReady: false, connected: false, needsReconnect: false });
+    const off = { appReady: false, connected: false, needsReconnect: false };
+    expect(await adsConnectionState(owner)).toEqual({
+      connected: false,
+      needsReconnect: false,
+      platforms: { meta: off, google: off, tiktok: off },
+    });
     const r = await connect(owner, [{ id: "71", name: "Conta A" }]);
     expect(r.message).toContain("1 conta de anúncios encontrada");
     const [row] = await sys<{ token_sealed: string; token_hint: string }>(
@@ -109,7 +114,11 @@ describe("conexão de anúncios", () => {
     );
     expect(row!.token_sealed).not.toContain(TOKEN);
     expect(row!.token_hint).toBe("••••6789");
-    expect(await adsConnectionState(owner)).toEqual({ appReady: true, connected: true, needsReconnect: false });
+    expect(await adsConnectionState(owner)).toEqual({
+      connected: true,
+      needsReconnect: false,
+      platforms: { meta: { appReady: true, connected: true, needsReconnect: false }, google: off, tiktok: off },
+    });
     // O registro de auditoria não leva o token.
     const logs = await sys<{ metadata: unknown }>(
       "SELECT metadata FROM audit_logs WHERE organization_id = $1 AND action = 'ads.connected'",

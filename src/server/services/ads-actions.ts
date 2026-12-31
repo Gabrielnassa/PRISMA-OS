@@ -3,7 +3,9 @@ import { many, maybeOne, one, pgErrorCode, systemCtx, userCtx, withTx } from "..
 import type { AuthContext } from "../auth/types";
 import { assertCan, can } from "../authz/permissions";
 import { ConflictError, IntegrationError, NotFoundError, toUserMessage, ValidationError } from "../errors";
-import { WRITE_SCOPE, type AdLevel, type EntityState, type MetaAdsClient } from "../integrations/meta-ads";
+import type { AdLevel } from "../integrations/ads-reader";
+import { PLATFORM_INFO, type AdPlatform } from "@/lib/ads/platforms";
+import { WRITE_SCOPE, type EntityState, type MetaAdsClient } from "../integrations/meta-ads";
 import { addDays, dateInTimeZone } from "@/lib/ads/dates";
 import { formatMoney } from "@/lib/ads/format";
 import { IMPACT_DAYS, impactOf, type Impact } from "@/lib/ads/impact";
@@ -186,12 +188,13 @@ export async function requestAdAction(
       external_id: string;
       currency: string;
       is_demo: boolean;
+      platform: AdPlatform;
       connection_id: string | null;
       account_external_id: string;
       recent_budget: boolean;
     }>(
       tx,
-      `SELECT e.client_id, c.name AS client_name, c.status = 'archived' AS archived, e.level, e.name, e.external_id, a.currency, a.is_demo, a.connection_id, a.external_id AS account_external_id,
+      `SELECT e.client_id, c.name AS client_name, c.status = 'archived' AS archived, e.level, e.name, e.external_id, a.currency, a.is_demo, a.platform, a.connection_id, a.external_id AS account_external_id,
               EXISTS (SELECT 1 FROM ad_actions x WHERE x.entity_id = e.id AND x.kind = 'budget' AND x.status = 'done' AND x.finished_at > now() - interval '24 hours') AS recent_budget
        FROM ad_entities e JOIN ad_accounts a ON a.id = e.ad_account_id JOIN clients c ON c.id = e.client_id
        WHERE e.id = $1 AND e.organization_id = $2`,
@@ -200,6 +203,7 @@ export async function requestAdAction(
   );
   if (!e) throw new NotFoundError("Campanha não encontrada.");
   if (e.archived) throw new ConflictError("Cliente arquivado.");
+  if (e.platform !== "meta") throw new ConflictError(readOnlyMessage(e.platform));
   if (e.is_demo) throw new ConflictError("Estes são dados de demonstração: não há campanha na Meta para mudar.");
   if (!e.connection_id) throw new ConflictError("Esta conta de anúncios está sem conexão com a Meta.");
   const now = await withMeta(auth.organizationId, e.connection_id, (client) => readState(client, e));
@@ -337,6 +341,10 @@ const reached = (r: Row, s: EntityState) =>
 const unchanged = (r: Row, s: EntityState) =>
   r.kind === "budget" ? budgetFromApi(s.dailyBudget, r.currency) === r.before_budget : s.status === r.before_status;
 
+/** Google Ads e TikTok Ads são só leitura no PRISMA. */
+const readOnlyMessage = (p: AdPlatform) =>
+  `As campanhas ${PLATFORM_INFO[p].of} são só para leitura aqui. Faça a mudança em ${PLATFORM_INFO[p].name}.`;
+
 const rowTarget = (r: Row) => ({
   external_id: r.external_id,
   level: r.level,
@@ -360,7 +368,8 @@ async function withMeta<T>(
   fn: (client: MetaAdsClient) => Promise<T>,
 ): Promise<T> {
   if (!connectionId) throw new ConflictError("Esta conta de anúncios está sem conexão com a Meta.");
-  const { client, scopes } = await connectionClient(organizationId, connectionId);
+  const { meta: client, platform, scopes } = await connectionClient(organizationId, connectionId);
+  if (!client) throw new ConflictError(readOnlyMessage(platform));
   if (!scopes.includes(WRITE_SCOPE))
     throw new ConflictError(
       "A conexão com a Meta é só de leitura. A administração pode liberar mudanças em Integrações, Meta Ads.",

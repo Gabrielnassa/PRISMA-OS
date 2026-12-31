@@ -1,5 +1,18 @@
 import crypto from "node:crypto";
 import { IntegrationError } from "../errors";
+import {
+  AdsRateLimitError,
+  toCount as count,
+  toNumber as num,
+  toText as text,
+  type AdAccountInfo,
+  type AdLevel,
+  type AdsReader,
+  type DateRange,
+  type EntityInfo,
+  type InsightRow,
+  type Page,
+} from "./ads-reader";
 import { form, readJson, socialFetch } from "./social/http";
 
 /**
@@ -25,15 +38,6 @@ type GraphError = {
 };
 type GraphBody = { error?: GraphError };
 
-/** Limite de uso da API: a leitura para e continua depois da espera. */
-export class AdsRateLimitError extends IntegrationError {
-  constructor(public readonly retryAfterSeconds: number) {
-    super("A Meta pediu uma pausa nas consultas. A leitura continua sozinha em alguns minutos.", true, {
-      providerCode: "rate_limit",
-    });
-  }
-}
-
 // Conta, app e regras por caso de uso (80000 insights, 80003 públicos, 80004 anúncios, 80014 catálogo).
 const RATE_CODES = new Set([4, 17, 32, 613, 80000, 80003, 80004, 80014]);
 const TOKEN_CODES = new Set([102, 190, 463, 467]);
@@ -49,11 +53,6 @@ export interface Usage {
   /** "development_access"/"standard_access" etc., quando informado. */
   tier: string | null;
 }
-
-const num = (v: unknown): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
-};
 
 function parseHeader(headers: Headers, name: string): unknown {
   const raw = headers.get(name);
@@ -139,73 +138,12 @@ export function metaAdsAuthUrl(o: {
   return `https://www.facebook.com/${o.version}/dialog/oauth?${p}`;
 }
 
-export interface AdAccountInfo {
-  /** Número da conta, sem o prefixo act_. */
-  id: string;
-  name: string;
-  currency: string;
-  timezone: string;
-  /** 1 = ativa (códigos da Meta). */
-  status: number;
-  business: string | null;
-}
-
-export type AdLevel = "campaign" | "adset" | "ad";
-
-export interface EntityInfo {
-  id: string;
-  parentId: string | null;
-  name: string;
-  status: string | null;
-  effectiveStatus: string | null;
-  objective: string | null;
-  optimizationGoal: string | null;
-  customEvent: string | null;
-  /** Na menor unidade da moeda, como a API devolve. */
-  dailyBudget: string | null;
-  lifetimeBudget: string | null;
-  startsAt: string | null;
-  endsAt: string | null;
-  learningStage: string | null;
-  learningResults: number | null;
-  thumbnailUrl: string | null;
-  creativeTitle: string | null;
-  creativeBody: string | null;
-}
-
 /** Como uma campanha, conjunto ou anúncio está na Meta agora. */
 export interface EntityState {
   accountId: string | null;
   status: string;
   effectiveStatus: string | null;
   dailyBudget: string | null;
-}
-
-export interface InsightRow {
-  entityId: string;
-  /** Nome e pai que vieram na linha: cobrem campanhas arquivadas, fora da listagem. */
-  name: string;
-  parentId: string | null;
-  /** Só no nível de campanha. */
-  objective: string | null;
-  since: string;
-  until: string;
-  spend: number;
-  impressions: number;
-  reach: number;
-  frequency: number;
-  clicks: number;
-  linkClicks: number;
-  video3s: number;
-  thruplays: number;
-  actions: Record<string, number>;
-  values: Record<string, number>;
-}
-
-export interface Page<T> {
-  rows: T[];
-  /** Cursor da próxima página; nulo quando acabou. */
-  after: string | null;
 }
 
 type Paged<T> = { data?: T[]; paging?: { cursors?: { after?: string }; next?: string } };
@@ -217,9 +155,6 @@ type RawInsight = Record<string, unknown> & {
   action_values?: ActionStat[];
   video_thruplay_watched_actions?: ActionStat[];
 };
-
-const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-const count = (v: unknown): number => Math.max(0, Math.round(num(v)));
 
 function actionMap(list: ActionStat[] | undefined): Record<string, number> {
   const out: Record<string, number> = {};
@@ -279,12 +214,14 @@ function mapInsight(level: AdLevel, r: RawInsight): InsightRow | null {
   };
 }
 
-export interface DateRange {
-  since: string;
-  until: string;
-}
-
-export class MetaAdsClient {
+export class MetaAdsClient implements AdsReader {
+  /** Períodos maiores vão por relatório assíncrono. */
+  readonly directDays = 7;
+  readonly reports = {
+    start: (accountId: string, level: AdLevel, range: DateRange) => this.startReport(accountId, level, range),
+    status: (id: string) => this.reportStatus(id),
+    rows: (id: string, level: AdLevel, after: string | null) => this.reportRows(id, level, after),
+  };
   /** Uso da cota na última resposta. */
   usage: Usage = { pct: 0, waitSeconds: 0, tier: null };
 
@@ -511,7 +448,7 @@ export class MetaAdsClient {
   }
 
   /** Pede um relatório assíncrono (períodos longos) e devolve o número dele. */
-  async startReport(accountId: string, level: AdLevel, range: DateRange): Promise<string> {
+  private async startReport(accountId: string, level: AdLevel, range: DateRange): Promise<string> {
     const { limit: _limit, ...params } = this.insightParams(level, range);
     const r = await this.call<{ report_run_id?: string }>(
       `act_${accountId}/insights`,
@@ -524,7 +461,7 @@ export class MetaAdsClient {
     return r.report_run_id;
   }
 
-  async reportStatus(reportId: string): Promise<"running" | "done" | "failed"> {
+  private async reportStatus(reportId: string): Promise<"running" | "done" | "failed"> {
     const r = await this.call<{ async_status?: string; async_percent_completion?: number }>(
       reportId,
       { fields: "async_status,async_percent_completion" },
@@ -534,7 +471,7 @@ export class MetaAdsClient {
     return r.async_status === "Job Failed" || r.async_status === "Job Skipped" ? "failed" : "running";
   }
 
-  async reportRows(reportId: string, level: AdLevel, after: string | null): Promise<Page<InsightRow>> {
+  private async reportRows(reportId: string, level: AdLevel, after: string | null): Promise<Page<InsightRow>> {
     return this.page<RawInsight, InsightRow>(`${reportId}/insights`, { limit: 500 }, "ler o relatório", after, (r) =>
       mapInsight(level, r),
     );

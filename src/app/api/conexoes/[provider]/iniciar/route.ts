@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuth } from "@/server/auth/next";
 import { toUserMessage } from "@/server/errors";
-import { APP_PROVIDERS, type AppProvider } from "@/server/services/integration-apps";
+import { SOCIAL_APP_PROVIDERS, type SocialAppProvider } from "@/server/services/integration-apps";
 import { startConnection } from "@/server/services/social-accounts";
 
 /** Leva ao login oficial da plataforma para conectar a conta de um cliente. */
@@ -16,9 +16,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
     );
   const auth = await getAuth();
   if (!auth || auth.mustChangePassword) return NextResponse.redirect(new URL("/login", url), 303);
-  if (!(APP_PROVIDERS as readonly string[]).includes(provider)) return back("Plataforma desconhecida.");
+  if (!(SOCIAL_APP_PROVIDERS as readonly string[]).includes(provider)) return back("Plataforma desconhecida.");
   try {
-    return NextResponse.redirect(await startConnection(auth, clientId, provider as AppProvider), 303);
+    return NextResponse.redirect(await startConnection(auth, clientId, provider as SocialAppProvider), 303);
   } catch (err) {
     return back(toUserMessage(err));
   }

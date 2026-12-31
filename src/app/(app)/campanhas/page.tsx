@@ -9,12 +9,20 @@ import { listAdActions } from "@/server/services/ads-actions";
 import { FilterForm } from "@/components/filter-form";
 import { COLUMN_IDS, COLUMNS_COOKIE, parseColumns } from "@/lib/ads/columns";
 import { shortDate } from "@/lib/ads/dates";
+import { AD_PLATFORMS, isAdPlatform, PLATFORM_INFO } from "@/lib/ads/platforms";
 import { VERDICT_LABELS, VERDICTS, type Verdict } from "@/lib/ads/verdict";
 import { plural } from "@/lib/text";
 import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { listAdAccounts, type AdAccount } from "@/server/services/ads-accounts";
-import { isPeriod, listCampaigns, PERIOD_LABELS, PERIODS, type CampaignRow } from "@/server/services/ads-campaigns";
+import {
+  isPeriod,
+  linkedPlatforms,
+  listCampaigns,
+  PERIOD_LABELS,
+  PERIODS,
+  type CampaignRow,
+} from "@/server/services/ads-campaigns";
 import { adsConnectionState, nextConnectionStep } from "@/server/services/ads-connections";
 import { listClients } from "@/server/services/clients";
 import { ColumnPicker } from "./column-picker";
@@ -72,7 +80,7 @@ function sorted(rows: CampaignRow[], sort: Sort): CampaignRow[] {
   });
 }
 
-type Params = Partial<Record<"cliente" | "veredito" | "periodo" | "ordem" | "dir" | "pagina", string>>;
+type Params = Partial<Record<"cliente" | "plataforma" | "veredito" | "periodo" | "ordem" | "dir" | "pagina", string>>;
 
 export default async function CampaignsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const auth = await requireAuth();
@@ -80,17 +88,19 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const clients = await listClients(auth);
   const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente : undefined;
   const verdict = (VERDICTS as readonly string[]).includes(sp.veredito ?? "") ? (sp.veredito as Verdict) : undefined;
+  const platform = isAdPlatform(sp.plataforma) ? sp.plataforma : undefined;
   const period = isPeriod(sp.periodo) ? sp.periodo : "7";
   const key = SORT_KEYS.includes(sp.ordem ?? "") ? (sp.ordem as SortKey) : null;
   const sort: Sort | undefined = key
     ? { key, dir: sp.dir === "asc" || sp.dir === "desc" ? sp.dir : FIRST_DIR(key) }
     : undefined;
 
-  const [openActions, accounts, rows, connection, store] = await Promise.all([
+  const [openActions, accounts, rows, connection, platforms, store] = await Promise.all([
     listAdActions(auth, { open: true, clientId }),
     listAdAccounts(auth, clientId),
-    listCampaigns(auth, { clientId, verdict, period }),
+    listCampaigns(auth, { clientId, platform, verdict, period }),
     adsConnectionState(auth),
+    linkedPlatforms(auth),
     cookies(),
   ]);
   const columns = parseColumns(store.get(COLUMNS_COOKIE)?.value);
@@ -102,6 +112,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     const q = new URLSearchParams();
     const all: Params = {
       cliente: clientId,
+      plataforma: platform,
       veredito: verdict,
       periodo: period === "7" ? undefined : period,
       ordem: sort?.key,
@@ -143,7 +154,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             </section>
           ) : null}
           <FilterForm
-            className="mb-4 grid gap-2 md:grid-cols-[220px_180px_180px_auto_auto] md:items-center md:justify-start"
+            className="mb-4 grid gap-2 md:flex md:flex-wrap md:items-center md:[&>select]:w-52"
             action="/campanhas"
             label="Filtros"
           >
@@ -157,6 +168,16 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   </option>
                 ))}
             </Select>
+            {platforms.length > 1 || platform ? (
+              <Select name="plataforma" defaultValue={platform ?? ""} aria-label="Plataforma">
+                <option value="">Todas as plataformas</option>
+                {AD_PLATFORMS.map((p) => (
+                  <option key={p} value={p}>
+                    {PLATFORM_INFO[p].name}
+                  </option>
+                ))}
+              </Select>
+            ) : null}
             <Select name="veredito" defaultValue={verdict ?? ""} aria-label="Veredito">
               <option value="">Todos os vereditos</option>
               {VERDICTS.map((v) => (
@@ -235,6 +256,15 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 </LinkButton>
               }
             />
+          ) : platform ? (
+            <EmptyState
+              title={`Nenhuma campanha do ${PLATFORM_INFO[platform].name} neste filtro.`}
+              action={
+                <LinkButton variant="secondary" href={href({ plataforma: undefined })}>
+                  Ver todas as plataformas
+                </LinkButton>
+              }
+            />
           ) : reading ? (
             <EmptyState
               title="Lendo as campanhas pela primeira vez."
@@ -269,7 +299,7 @@ function Problems({ accounts, clients }: { accounts: AdAccount[]; clients: Map<s
           <Alert tone="danger" title={`${clients.get(a.clientId) ?? "Cliente"}: números parados`}>
             {a.connected
               ? (a.lastError ?? "A última leitura falhou.")
-              : "A conexão com a Meta caiu. A administração precisa conectar de novo em Integrações."}{" "}
+              : `A conexão com ${PLATFORM_INFO[a.platform].the} caiu. A administração precisa conectar de novo em Integrações.`}{" "}
             <Link href={`/clientes/${a.clientId}?aba=trafego`} className="text-accent hover:underline">
               Ver conta
             </Link>
@@ -311,7 +341,7 @@ function FirstStep({
     );
   return (
     <EmptyState
-      title="A Meta está conectada. Falta ligar as contas."
+      title="A conexão está pronta. Falta ligar as contas."
       description={hasClients ? step : "Cadastre o primeiro cliente e ligue a conta de anúncios dele."}
       action={<LinkButton href="/clientes">Abrir Clientes</LinkButton>}
     />

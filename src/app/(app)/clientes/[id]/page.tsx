@@ -64,7 +64,7 @@ import {
   type Network,
   type SocialAccount,
 } from "@/server/services/social-accounts";
-import { APP_PROVIDERS, appCredentials, type AppProvider } from "@/server/services/integration-apps";
+import { appCredentials, SOCIAL_APP_PROVIDERS, type SocialAppProvider } from "@/server/services/integration-apps";
 import { feedPreview, listPublications, PUBLICATION_STATUS_LABELS } from "@/server/services/publications";
 import { buttonClass } from "@/components/ui";
 
@@ -635,7 +635,7 @@ async function EditorialTab({
   );
 }
 
-const PROVIDER_GROUPS: Array<{ provider: AppProvider; title: string; networks: Network[]; note: string }> = [
+const PROVIDER_GROUPS: Array<{ provider: SocialAppProvider; title: string; networks: Network[]; note: string }> = [
   {
     provider: "meta",
     title: "Instagram e Facebook",
@@ -714,7 +714,7 @@ async function RedesTab({
   const [accounts, ready, pubs, pending, feed, times] = await Promise.all([
     listAccounts(auth, clientId),
     Promise.all(
-      APP_PROVIDERS.map(
+      SOCIAL_APP_PROVIDERS.map(
         async (p) => [p, Boolean(await appCredentials(auth.organizationId, p).catch(() => null))] as const,
       ),
     ),
@@ -723,7 +723,7 @@ async function RedesTab({
     feedPreview(auth, clientId),
     clientBestTimes(auth, clientId),
   ]);
-  const configured = Object.fromEntries(ready) as Record<AppProvider, boolean>;
+  const configured = Object.fromEntries(ready) as Record<SocialAppProvider, boolean>;
   return (
     <div className="flex flex-col gap-6">
       {ok ? <Alert tone="success">{ok}</Alert> : null}

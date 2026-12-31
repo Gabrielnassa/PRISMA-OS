@@ -11,12 +11,12 @@ import { APP_PROVIDER_INFO, listAppStatus, type AppProvider, type AppStatus } fr
 import { publicUrlProblem } from "@/server/services/publications";
 import { getSmtpStatus } from "@/server/services/email";
 import { listWebhooks, WEBHOOK_EVENT_LABELS, WEBHOOK_EVENTS } from "@/server/services/webhooks";
-import { Alert, Badge, Card, CardHeader, Dot, PageHeader, SectionTitle, formatDateTime } from "@/components/ui";
+import { Alert, Badge, Card, CardHeader, Dot, PageHeader, SectionTitle, cx, formatDateTime } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
 import { AiSection } from "./ai-section";
 import { AppKeysForm, SmtpForm, SmtpTestButton, WebhookForm } from "./forms";
-import { AdsConnectionCard } from "./ads-card";
+import { AdsConnections } from "./ads-card";
 import { removeAppAction, removeSmtpAction, webhookOpAction } from "./actions";
 
 export const metadata: Metadata = { title: "Integrações" };
@@ -57,6 +57,21 @@ const APP_STEPS: Record<AppProvider, ReactNode[]> = {
     </>,
     <>Em Credenciais, crie um ID do cliente OAuth do tipo Aplicativo da Web com o endereço de retorno abaixo.</>,
     <>Copie o ID do cliente e a chave secreta. Até a auditoria da API do YouTube, os vídeos sobem como privados.</>,
+    <>
+      Para ler campanhas, ative também a Google Ads API no mesmo projeto e inclua o escopo {code("adwords")} na tela de
+      consentimento.
+    </>,
+  ],
+  tiktok_ads: [
+    <>
+      Em business-api.tiktok.com, entre com a conta do TikTok for Business da agência e crie um app em My Apps. É outro
+      app, diferente do que publica vídeos.
+    </>,
+    <>Em Advertiser redirect URL, cole o endereço de retorno abaixo.</>,
+    <>
+      Em Scope of permission, marque só leitura: Ad Account Management, Ads Management, Reporting e TikTok User Info.
+    </>,
+    <>Envie o app para análise. Aprovado, copie o App ID e o Secret e salve aqui.</>,
   ],
 };
 
@@ -78,52 +93,64 @@ function AppCard({ s, canManage }: { s: AppStatus; canManage: boolean }) {
           </Dot>
         </div>
       </div>
-      <div className="flex flex-1 flex-col gap-5 p-5 text-base">
-        {s.source === "env" ? (
-          <p className="text-muted">
-            Chaves definidas na configuração do servidor ({code(info.env[0])}). App {code(s.publicId ?? "")}.
-          </p>
-        ) : canManage ? (
-          <AppKeysForm
-            provider={s.provider}
-            publicLabel={info.publicLabel}
-            secretLabel={info.secretLabel}
-            publicId={s.publicId}
-            secretHint={s.secretHint}
+      <AppBody s={s} canManage={canManage} className="flex-1 p-5" />
+    </Card>
+  );
+}
+
+/** Chaves, endereço de retorno e passo a passo do app de uma plataforma. */
+function AppBody({ s, canManage, className }: { s: AppStatus; canManage: boolean; className?: string }) {
+  const info = APP_PROVIDER_INFO[s.provider];
+  return (
+    <div className={cx("flex flex-col gap-5 text-base", className)}>
+      {s.source === "env" ? (
+        <p className="text-muted">
+          Chaves definidas na configuração do servidor ({code(info.env[0])}). App {code(s.publicId ?? "")}.
+        </p>
+      ) : canManage ? (
+        <AppKeysForm
+          provider={s.provider}
+          publicLabel={info.publicLabel}
+          secretLabel={info.secretLabel}
+          publicId={s.publicId}
+          secretHint={s.secretHint}
+        />
+      ) : null}
+      {s.redirectUri ? (
+        <div className="flex flex-col gap-1.5">
+          <div className="text-base font-medium text-fg">Endereço de retorno do login</div>
+          <code className="rounded-md bg-bg px-3 py-2 font-mono text-sm leading-relaxed break-all text-fg ring-1 ring-line select-all">
+            {s.redirectUri}
+          </code>
+          <div>
+            <CopyButton text={s.redirectUri} />
+          </div>
+        </div>
+      ) : null}
+      <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
+        <details className="group">
+          <summary className="cursor-pointer text-base text-accent hover:underline">Como criar o app</summary>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-base leading-relaxed text-muted">
+            {APP_STEPS[s.provider].map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+        </details>
+        {canManage && s.source === "saved" ? (
+          <InlineAction
+            action={removeAppAction}
+            fields={{ provider: s.provider }}
+            label="Remover chaves"
+            tone="danger"
+            confirmMessage={
+              s.provider === "tiktok_ads"
+                ? "Remover as chaves do TikTok Ads? As campanhas do TikTok param de atualizar; os números já lidos ficam."
+                : `Remover as chaves da ${info.label}? As contas já conectadas param de renovar o acesso e as publicações agendadas nessa plataforma vão falhar.`
+            }
           />
         ) : null}
-        {s.redirectUri ? (
-          <div className="flex flex-col gap-1.5">
-            <div className="text-base font-medium text-fg">Endereço de retorno do login</div>
-            <code className="rounded-md bg-bg px-3 py-2 font-mono text-sm leading-relaxed break-all text-fg ring-1 ring-line select-all">
-              {s.redirectUri}
-            </code>
-            <div>
-              <CopyButton text={s.redirectUri} />
-            </div>
-          </div>
-        ) : null}
-        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-4">
-          <details className="group">
-            <summary className="cursor-pointer text-base text-accent hover:underline">Como criar o app</summary>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-base leading-relaxed text-muted">
-              {APP_STEPS[s.provider].map((step, i) => (
-                <li key={i}>{step}</li>
-              ))}
-            </ol>
-          </details>
-          {canManage && s.source === "saved" ? (
-            <InlineAction
-              action={removeAppAction}
-              fields={{ provider: s.provider }}
-              label="Remover chaves"
-              tone="danger"
-              confirmMessage={`Remover as chaves da ${info.label}? As contas já conectadas param de renovar o acesso e as publicações agendadas nessa plataforma vão falhar.`}
-            />
-          ) : null}
-        </div>
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -143,6 +170,7 @@ export default async function IntegrationsPage({
     : [null, null, null];
   const urlProblem = publicUrlProblem();
   const vault = secretsConfigured();
+  const tiktokAds = apps?.find((s) => s.provider === "tiktok_ads");
   return (
     <>
       <PageHeader title="Integrações" description="IAs, redes sociais, e-mail e avisos automáticos" />
@@ -184,9 +212,11 @@ export default async function IntegrationsPage({
       <SectionTitle className="mt-10">Redes sociais</SectionTitle>
       {apps ? (
         <div className="grid gap-6 lg:grid-cols-3">
-          {apps.map((s) => (
-            <AppCard key={s.provider} s={s} canManage={canManage} />
-          ))}
+          {apps
+            .filter((s) => s.provider !== "tiktok_ads")
+            .map((s) => (
+              <AppCard key={s.provider} s={s} canManage={canManage} />
+            ))}
         </div>
       ) : (
         <p className="text-base text-muted">
@@ -200,7 +230,7 @@ export default async function IntegrationsPage({
 
       <div id="campanhas" className="mt-10 scroll-mt-16">
         <SectionTitle>Campanhas</SectionTitle>
-        <AdsConnectionCard auth={auth} />
+        <AdsConnections auth={auth} tiktokApp={tiktokAds ? <AppBody s={tiktokAds} canManage={canManage} /> : null} />
       </div>
 
       <SectionTitle className="mt-10">Produção</SectionTitle>

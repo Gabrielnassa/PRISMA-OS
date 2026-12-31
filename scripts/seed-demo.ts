@@ -46,7 +46,7 @@ const { withTx, systemCtx, maybeOne, one } = await import("../src/server/db");
 const { closePool } = await import("../src/server/db/pool");
 const { createCreatives, decideCreative } = await import("../src/server/services/creatives");
 const { listCampaigns } = await import("../src/server/services/ads-campaigns");
-const { DEMO_ACCOUNTS, seedDemoAccount } = await import("./seed-demo-ads");
+const { DEMO_ACCOUNTS, DEMO_MORE, seedDemoAccount } = await import("./seed-demo-ads");
 const { seedFunnel } = await import("./seed-funnel");
 type AuthContext = import("../src/server/auth/types").AuthContext;
 type AiProvider = import("../src/server/ai/types").AiProvider;
@@ -392,6 +392,8 @@ async function main() {
 
   // Campanhas (contas marcadas como demonstração), com um caso de cada veredito.
   for (const [client, account] of Object.entries(DEMO_ACCOUNTS))
+    await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
+  for (const { client, account } of DEMO_MORE)
     await seedDemoAccount({ organizationId: owner.organizationId, clientId: ids.get(client)!, account });
   await seedCreatives(owner, ids.get("Clínica Bem Viver")!);
   await seedFunnel({ organizationId: owner.organizationId, ownerId: owner.userId, editorId: ana.userId, month }, ids);

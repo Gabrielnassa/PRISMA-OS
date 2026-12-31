@@ -75,6 +75,13 @@ const EnvSchema = z.object({
     .regex(/^v\d+\.\d+$/)
     .catch("v27.0")
     .default("v27.0"),
+  // Google Ads API (Campanhas).
+  GOOGLE_ADS_VERSION: z
+    .string()
+    .trim()
+    .regex(/^v\d+$/)
+    .catch("v26")
+    .default("v26"),
   // Google Drive (conta de serviço): importa fotos e vídeos da pasta de cada cliente.
   GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Limite por arquivo importado do Drive (vídeos costumam passar do limite de envio pela tela).
@@ -87,6 +94,8 @@ const EnvSchema = z.object({
   META_APP_SECRET: z.string().trim().optional(),
   TIKTOK_CLIENT_KEY: z.string().trim().optional(),
   TIKTOK_CLIENT_SECRET: z.string().trim().optional(),
+  TIKTOK_ADS_APP_ID: z.string().trim().optional(),
+  TIKTOK_ADS_APP_SECRET: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_ID: z.string().trim().optional(),
   GOOGLE_OAUTH_CLIENT_SECRET: z.string().trim().optional(),
   // Sites extras que podem receber o login de um assistente por MCP (separados por vírgula).

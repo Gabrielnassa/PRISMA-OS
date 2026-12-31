@@ -1,8 +1,8 @@
-# Campanhas da Meta
+# Campanhas: Meta Ads, Google Ads e TikTok Ads
 
-O PRISMA lê as campanhas de Facebook e Instagram dos clientes, mostra os números e diz, com regras fixas, quais estão boas, quais pedem atenção e quais estão ruins. Também pausa, religa e muda a verba diária, **sempre com a aprovação de uma pessoa da administração**. "Feito" e "Descartar" só registram a decisão da equipe no PRISMA.
+O PRISMA lê as campanhas dos clientes nas três plataformas, mostra os números e diz, com regras fixas, quais estão boas, quais pedem atenção e quais estão ruins. Nas campanhas da Meta, também pausa, religa e muda a verba diária, **sempre com a aprovação de uma pessoa da administração**. "Feito" e "Descartar" só registram a decisão da equipe no PRISMA.
 
-## Como conectar
+## Como conectar a Meta
 
 1. **Chaves do app.** Em **Integrações**, salve o ID e a chave secreta do app da Meta no cartão Instagram e Facebook. É o mesmo app da publicação, com o mesmo endereço de retorno (`https://SEU-DOMINIO/api/conexoes/meta/retorno`). No painel da Meta, adicione ao app o caso de uso da **API de Marketing**.
 2. **Conexão da agência.** No cartão **Meta Ads**, proprietário ou administrador escolhe um dos caminhos:
@@ -20,6 +20,36 @@ O PRISMA lê as campanhas de Facebook e Instagram dos clientes, mostra os númer
 
 O nível maior de consultas da API de Marketing (Full) só é liberado depois de 500 chamadas em 15 dias, com menos de 15% de erros. Até lá o limite é menor: a leitura espera e continua sozinha.
 
+## Como conectar o Google Ads
+
+Só leitura. O login pede a permissão do Google Ads, que o Google só oferece completa, mas o PRISMA não tem nenhum código que altere campanhas do Google.
+
+1. No Google Cloud, use o mesmo projeto das chaves do YouTube e ative a **Google Ads API**. Não existe mais token de desenvolvedor (o Google acabou com ele em setembro de 2026): o acesso é do projeto.
+2. Na página da API, confira o **nível de acesso**. Se estiver só para contas de teste, peça o acesso às contas reais. O nível inicial permite 2.880 consultas por dia; o seguinte, 15.000.
+3. Na tela de consentimento, inclua o escopo `https://www.googleapis.com/auth/adwords` e **publique o app**. Enquanto ele estiver em teste, o Google derruba o acesso a cada 7 dias.
+4. Em **Integrações → Google Ads**, entre com a conta Google que acessa a conta de administrador (MCC) ou as contas dos clientes. O endereço de retorno é o mesmo do YouTube (`/api/conexoes/google/retorno`).
+5. Ligue a conta em **Clientes → cliente → Tráfego**.
+
+## Como conectar o TikTok Ads
+
+Só leitura, com um app próprio do **TikTok for Business**, diferente do app que publica vídeos.
+
+1. Em business-api.tiktok.com, crie um app com permissões de leitura (contas, anúncios, relatórios e dados de quem entrou) e o endereço de retorno `https://SEU-DOMINIO/api/conexoes/tiktok_ads/retorno`. Envie para análise.
+2. Aprovado, salve o App ID e o Secret em **Integrações → TikTok Ads** e entre com a conta que acessa as contas de anúncios.
+3. Ligue a conta em **Clientes → cliente → Tráfego**. O acesso não vence, mas pode ser removido no TikTok.
+
+### O que muda em cada plataforma
+
+| | Meta | Google | TikTok |
+| --- | --- | --- | --- |
+| Resultado da campanha | otimização do conjunto | categoria de conversão mais frequente em 30 dias; sem conversão, a estratégia de lances | otimização do grupo; o número é o "Result" do próprio TikTok |
+| Dias relidos a cada leitura | 7 | 30, porque a conversão conta no dia do clique | 7 |
+| Alcance e frequência | sim | o Google não informa | sim |
+| Só nesta plataforma | mudar campanhas pelo PRISMA | presença nas buscas e termos buscados | |
+| Visualização de vídeo | ThruPlay | TrueView | 6 segundos |
+
+**Pesquisa do Google.** A página da campanha mostra em quantas das buscas possíveis o anúncio apareceu, quanto perdeu por verba e quanto por classificação, e os termos que as pessoas digitaram nos últimos 30 dias, com o gasto que não trouxe conversão. Dois motivos entram no veredito: **Verba limita as buscas** (10% ou mais perdidos por verba; numa campanha boa, a recomendação passa a ser aumentar a verba) e **Perde a disputa nas buscas** (40% ou mais perdidos por classificação). Em Performance Max o Google não entrega os termos do mesmo jeito, então a lista não aparece.
+
 ### Quem pode o quê
 
 | Permissão | Papéis |
@@ -28,16 +58,16 @@ O nível maior de consultas da API de Marketing (Full) só é liberado depois de
 | Ligar contas, definir metas, marcar recomendações, pedir explicação à IA | proprietário, administrador, criação |
 | Pedir mudança em campanha | proprietário, administrador, criação |
 | Aprovar e aplicar mudança em campanha | proprietário, administrador |
-| Conectar a agência à Meta | proprietário, administrador |
+| Conectar a agência às plataformas | proprietário, administrador |
 
 ## Leitura dos números
 
-- A primeira leitura traz 90 dias. As seguintes, uma por dia e por conta, releem os últimos 7, porque a Meta corrige números recentes. **Atualizar agora** antecipa a leitura, com intervalo mínimo de 15 minutos.
+- A primeira leitura traz 90 dias. As seguintes, uma por dia e por conta, releem os últimos 7 (30 no Google), porque as plataformas corrigem números recentes. **Atualizar agora** antecipa a leitura, com intervalo mínimo de 15 minutos.
 - A leitura diária é pedida por `enqueueDueAdsSyncs(now)` (`src/server/services/ads-sync.ts`), que precisa ser chamada de hora em hora pelo agendador. Ela enfileira cada conta uma vez por dia, a partir das 5h no fuso da conta.
-- A leitura roda no worker em partes curtas e continua de onde parou se o limite da Meta for atingido ou o worker reiniciar.
+- A leitura roda no worker em partes curtas e continua de onde parou se o limite da plataforma for atingido ou o worker reiniciar.
 - O dia de hoje nunca entra nas contas: ainda está incompleto. Dia sem número aparece vazio, sem linha ligando os vizinhos.
 - Valores na moeda da conta. Contas de moedas diferentes não são somadas.
-- CTR e CPC usam **cliques no link**. Alcance e frequência vêm prontos da Meta para 7, 14 e 28 dias e para o mês, porque alcance de dias diferentes não se soma; nos outros casos aparece "—".
+- CTR e CPC usam **cliques no link**. Alcance e frequência vêm prontos da plataforma para 7, 14 e 28 dias e para o mês, porque alcance de dias diferentes não se soma; nos outros casos aparece "—".
 - **CPL** é o nome do custo por resultado quando a campanha busca leads; nas demais, **CPA**. Campanhas de alcance contam mil impressões como um resultado.
 
 ## Como o veredito funciona
@@ -59,7 +89,7 @@ Com meta de ROAS em campanhas de compra, a conta é a mesma, invertida.
 
 Ajustes:
 
-- Se só o último dia piora o quadro, o veredito fica um degrau mais leve: a Meta ainda pode atribuir conversões recentes.
+- Se só o último dia piora o quadro, o veredito fica um degrau mais leve: a plataforma ainda pode atribuir conversões recentes.
 - Uma campanha boa passa para atenção se o custo subiu 3 dias seguidos, ou se os resultados pararam nos últimos 2 dias.
 - A meta só vale para campanhas que buscam o mesmo resultado, na mesma moeda. As outras são comparadas com o histórico da conta.
 
@@ -85,18 +115,18 @@ Limites: até 20% de verba por vez, uma mudança de verba por dia em cada item, 
 
 ## Limites desta etapa
 
-- Só Meta. Google Ads e TikTok Ads ficam para depois.
-- Criar campanha, conjunto ou anúncio na Meta continua no Gerenciador de Anúncios.
-- Desligar uma conta apaga do PRISMA as campanhas, os números e os diagnósticos dela. Na Meta nada muda.
+- Google Ads e TikTok Ads são só leitura. Pausar ou mudar verba, só na Meta.
+- Criar campanha, conjunto ou anúncio continua no gerenciador de cada plataforma.
+- Desligar uma conta apaga do PRISMA as campanhas, os números e os diagnósticos dela. Na plataforma nada muda.
 - Remover a conexão mantém os números já lidos, mas eles param de atualizar.
 
 ## O que foi testado
 
-**Contra uma API simulada, nunca contra a Meta real**: login, token de usuário do sistema, lista de contas, paginação, relatórios assíncronos, limite de consultas, token vencido, conta grande demais, alcance por período e mudanças de situação e de verba. Os formatos seguem a documentação pública da API de Marketing v27.0. Confirme na primeira conexão real:
+**Contra APIs simuladas, nunca contra contas reais** da Meta, do Google ou do TikTok: login, token de usuário do sistema, lista de contas, paginação, relatórios assíncronos, limite de consultas, token vencido, conta grande demais, alcance por período e mudanças de situação e de verba. Os formatos seguem a documentação pública da API de Marketing v27.0, da Google Ads API v26 e da API do TikTok for Business v1.3. Confirme na primeira conexão real:
 
 - os tipos de resultado de cada objetivo, conferindo leads, conversas e compras com o Gerenciador de Anúncios;
 - o tempo da primeira leitura em contas com muitos anúncios;
 - os dados da fase de aprendizado;
 - a primeira pausa e a primeira mudança de verba, numa campanha pequena, conferindo no Gerenciador.
 
-As regras do veredito têm testes unitários; o isolamento entre clientes, testes com PostgreSQL. Os dados de demonstração (`npm run seed:demo`) trazem três contas fictícias, identificadas na tela, que nunca são lidas da Meta.
+As regras do veredito têm testes unitários; o isolamento entre clientes, testes com PostgreSQL. Os dados de demonstração (`npm run seed:demo`) trazem cinco contas fictícias, identificadas na tela, que nunca são lidas das plataformas.

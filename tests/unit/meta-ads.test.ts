@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { AdsRateLimitError } from "../../src/server/integrations/ads-reader";
 import {
-  AdsRateLimitError,
   inspectToken,
   META_ADS_SCOPES,
   metaAdsAuthUrl,
@@ -58,8 +58,8 @@ describe("chamadas à API de Marketing", () => {
     const c = client();
     const range = { since: "2026-12-01", until: "2026-12-07" };
     await c.dailyInsights("1", "campaign", range, null);
-    expect(await c.startReport("1", "ad", range)).toBe("99");
-    expect(await c.reportStatus("99")).toBe("running");
+    expect(await c.reports.start("1", "ad", range)).toBe("99");
+    expect(await c.reports.status("99")).toBe("running");
     const proof = crypto.createHmac("sha256", "segredo-do-app").update(TOKEN).digest("hex");
     for (const call of calls) {
       expect(call.url.href).toContain("https://graph.facebook.com/v27.0/");

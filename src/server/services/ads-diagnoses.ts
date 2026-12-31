@@ -7,6 +7,7 @@ import { getProvider } from "../ai/gateway";
 import { runAiSkill } from "../orchestrator";
 import { buildTrafficInput, trafficDiagnosisSkill, type TrafficDiagnosisOutput } from "../skills/traffic-diagnosis";
 import { dateInTimeZone } from "@/lib/ads/dates";
+import { PLATFORM_INFO, type AdPlatform } from "@/lib/ads/platforms";
 import { isResultType, OBJECTIVE_LABELS, type ResultType } from "@/lib/ads/results";
 import {
   ACTION_LABELS,
@@ -114,9 +115,12 @@ export async function diagnoseAccount(accountId: string, now = new Date()): Prom
     const account = await maybeOne<{
       organization_id: string;
       client_id: string;
+      platform: AdPlatform;
       currency: string;
       timezone: string;
-    }>(tx, "SELECT organization_id, client_id, currency, timezone FROM ad_accounts WHERE id = $1", [accountId]);
+    }>(tx, "SELECT organization_id, client_id, platform, currency, timezone FROM ad_accounts WHERE id = $1", [
+      accountId,
+    ]);
     if (!account) return 0;
     const { goal, thresholds } = await loadGoals(tx, account.client_id);
     const today = dateInTimeZone(now, account.timezone);
@@ -128,6 +132,7 @@ export async function diagnoseAccount(accountId: string, now = new Date()): Prom
     );
     const campaigns = entities.filter((e) => e.level === "campaign");
     const ctx: AccountContext = {
+      platform: account.platform,
       today,
       currency: account.currency,
       goal,
@@ -271,12 +276,13 @@ export async function explainDiagnosis(auth: AuthContext, diagnosisId: string): 
       name: string;
       objective: string | null;
       result_type: string;
+      platform: AdPlatform;
       currency: string;
       ai_attempts: number;
       creatives: Array<{ title: string | null; body: string | null }>;
     }>(
       tx,
-      `SELECT e.name, e.objective, e.result_type, a.currency, d.ai_attempts,
+      `SELECT e.name, e.objective, e.result_type, a.platform, a.currency, d.ai_attempts,
               coalesce((SELECT jsonb_agg(jsonb_build_object('title', x.creative_title, 'body', x.creative_body)) FROM (
                 SELECT DISTINCT ad.creative_title, ad.creative_body FROM ad_entities ad JOIN ad_entities s ON s.id = ad.parent_id
                 WHERE s.parent_id = e.id AND ad.level = 'ad' AND ad.effective_status = 'ACTIVE' AND coalesce(ad.creative_title, ad.creative_body) IS NOT NULL
@@ -292,7 +298,7 @@ export async function explainDiagnosis(auth: AuthContext, diagnosisId: string): 
     clientId: d.client_id,
     input: buildTrafficInput({
       campaignName: entity.name,
-      objective: entity.objective ? (OBJECTIVE_LABELS[entity.objective] ?? entity.objective) : "Não informado",
+      objective: `${PLATFORM_INFO[entity.platform].name}, ${entity.objective ? (OBJECTIVE_LABELS[entity.objective] ?? entity.objective) : "não informado"}`,
       resultType,
       currency: entity.currency,
       verdict: VERDICT_LABELS[d.verdict],

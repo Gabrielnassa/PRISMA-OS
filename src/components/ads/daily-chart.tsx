@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-/** Um dia do gráfico; textos já formatados no servidor. `spend` nulo = dia sem número da Meta. */
+/** Um dia do gráfico; textos já formatados no servidor. `spend` nulo = dia sem número. */
 export interface ChartDay {
   date: string;
   label: string;
@@ -154,7 +154,13 @@ export function DailyChart({
                   strokeWidth={1}
                   strokeDasharray="4 4"
                 />
-                <text x={width} y={y(goal.value, costMax) - 5} textAnchor="end" className="tabular fill-muted text-xs">
+                {/* Meta no topo da escala: o texto vai para baixo da linha, senão sai do gráfico. */}
+                <text
+                  x={width}
+                  y={y(goal.value, costMax) + (y(goal.value, costMax) < 16 ? 14 : -5)}
+                  textAnchor="end"
+                  className="tabular fill-muted text-xs"
+                >
                   Meta {goal.text}
                 </text>
               </>

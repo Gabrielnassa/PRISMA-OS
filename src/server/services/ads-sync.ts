@@ -7,9 +7,9 @@ import {
   AdsRateLimitError,
   type AdLevel,
   type EntityInfo,
+  type AdsReader,
   type InsightRow,
-  type MetaAdsClient,
-} from "../integrations/meta-ads";
+} from "../integrations/ads-reader";
 import { sleep } from "../integrations/social/http";
 import { enqueueJob, type Job } from "../jobs/queue";
 import { addDays, dateInTimeZone, daysBetween, hourInTimeZone, windowEnding, type DateWindow } from "@/lib/ads/dates";
@@ -22,23 +22,26 @@ import {
   REMOVED_STATUS,
   resultTypeFor,
 } from "@/lib/ads/results";
+import { capitalize, PLATFORM_INFO, type AdPlatform } from "@/lib/ads/platforms";
 import { connectionClient, markAdsReconnect } from "./ads-connections";
 import { diagnoseAccount } from "./ads-diagnoses";
 
 /**
  * Leitura das contas de anúncios. A primeira traz 90 dias; depois, uma por
- * dia, relendo os últimos 7 (a Meta corrige números recentes). Tudo é gravado
+ * dia, relendo os últimos 7 (as plataformas corrigem números recentes; no
+ * Google são 30, porque a conversão conta no dia do clique). Tudo é gravado
  * por cima (upsert), então repetir nunca duplica.
  *
  * O worker roda por poucos minutos de cada vez: a leitura avança em passos
  * pequenos, grava em ad_accounts.sync_state onde parou e, quando o tempo da
- * fatia acaba ou a Meta pede pausa, enfileira a continuação.
+ * fatia acaba ou a plataforma pede pausa, enfileira a continuação.
  */
 
 export const ADS_SYNC_JOB = "ads.sync";
 
 const FIRST_DAYS = 90;
-const REREAD_DAYS = 7;
+const REREAD_DAYS: Record<AdPlatform, number> = { meta: 7, google: 30, tiktok: 7 };
+const TERM_DAYS = 30;
 const DEFAULT_SLICE_MS = 4 * 60_000;
 /** Hora local da conta a partir da qual o dia anterior já está razoavelmente fechado. */
 const DAILY_HOUR = 5;
@@ -48,8 +51,6 @@ const STALE_MS = 3 * 3_600_000;
 const LOCK_MIN = 10;
 const MAX_WAIT_S = 3600;
 const MAX_SLICES = 400;
-/** Até este tamanho o período é lido direto; acima, por relatório assíncrono. */
-const DIRECT_DAYS = 7;
 const REPORT_CHUNK_DAYS = 30;
 const MAX_REPORT_TRIES = 4;
 const PAGE_SIZE = 200;
@@ -63,7 +64,7 @@ interface SyncState {
   /** Data de hoje no fuso da conta quando a leitura começou: define os períodos até o fim. */
   today: string;
   since: string;
-  step: "entities" | "insights" | "reach" | "finish";
+  step: "entities" | "insights" | "reach" | "terms" | "finish";
   level: number;
   after: string | null;
   /** Primeiro dia do pedaço atual (insights). */
@@ -81,6 +82,7 @@ type AccountRow = {
   organization_id: string;
   client_id: string;
   connection_id: string | null;
+  platform: AdPlatform;
   external_id: string;
   currency: string;
   timezone: string;
@@ -91,7 +93,7 @@ type AccountRow = {
   last_synced_at: Date | null;
 };
 
-const ACCOUNT = `SELECT id, organization_id, client_id, connection_id, external_id, currency, timezone, is_demo, sync_status, sync_state, backfilled_at, last_synced_at
+const ACCOUNT = `SELECT id, organization_id, client_id, connection_id, platform, external_id, currency, timezone, is_demo, sync_status, sync_state, backfilled_at, last_synced_at
   FROM ad_accounts WHERE id = $1`;
 
 const inProgress = (state: SyncState | null, status: string, now: number) =>
@@ -121,7 +123,7 @@ export async function enqueueDueAdsSyncs(now: Date): Promise<number> {
   return withTx(systemCtx("ads.enqueue_due"), async (tx) => {
     const accounts = await many<AccountRow & { created_at: Date }>(
       tx,
-      `SELECT a.id, a.organization_id, a.client_id, a.connection_id, a.external_id, a.currency, a.timezone, a.is_demo, a.sync_status, a.sync_state,
+      `SELECT a.id, a.organization_id, a.client_id, a.connection_id, a.platform, a.external_id, a.currency, a.timezone, a.is_demo, a.sync_status, a.sync_state,
               a.backfilled_at, a.last_synced_at, a.created_at
        FROM ad_accounts a JOIN clients c ON c.id = a.client_id AND c.status <> 'archived'
        JOIN ad_connections n ON n.id = a.connection_id AND n.status = 'active'
@@ -161,21 +163,22 @@ export async function requestAdsSync(auth: AuthContext, accountId: string, now =
     const a = await maybeOne<{
       client_id: string;
       connection_id: string | null;
+      platform: AdPlatform;
       is_demo: boolean;
       sync_status: string;
       sync_state: SyncState | null;
       manual_sync_at: Date | null;
     }>(
       tx,
-      `SELECT client_id, connection_id, is_demo, sync_status, sync_state, manual_sync_at FROM ad_accounts
+      `SELECT client_id, connection_id, platform, is_demo, sync_status, sync_state, manual_sync_at FROM ad_accounts
        WHERE id = $1 AND organization_id = $2 FOR UPDATE`,
       [accountId, auth.organizationId],
     );
     if (!a) throw new NotFoundError("Conta de anúncios não encontrada.");
-    if (a.is_demo) throw new ConflictError("Estes são dados de demonstração: não há conta da Meta para ler.");
+    if (a.is_demo) throw new ConflictError("Estes são dados de demonstração: não há conta de anúncios para ler.");
     if (!a.connection_id)
       throw new ConflictError(
-        "Esta conta está sem conexão com a Meta. Peça para a administração conectar em Integrações.",
+        `Esta conta está sem conexão com ${PLATFORM_INFO[a.platform].the}. Peça para a administração conectar em Integrações.`,
       );
     if (inProgress(a.sync_state, a.sync_status, now.getTime()))
       throw new ConflictError("A leitura já está em andamento. Os números aparecem assim que ela terminar.");
@@ -218,7 +221,7 @@ function newState(a: AccountRow, runId: string, now: Date): SyncState {
   const last = a.last_synced_at ? dateInTimeZone(a.last_synced_at, a.timezone) : null;
   const first = addDays(today, -FIRST_DAYS);
   // Depois de dias parada (conexão caída), relê desde a última leitura, sem passar dos 90 dias.
-  const reread = addDays(last && last < today ? last : today, -REREAD_DAYS);
+  const reread = addDays(last && last < today ? last : today, -REREAD_DAYS[a.platform]);
   const since = a.backfilled_at === null || reread < first ? first : reread;
   return {
     runId,
@@ -273,9 +276,11 @@ export async function handleAdsSync(job: Job, opts: SyncOptions = {}): Promise<R
     if (continuation && !mine) return { skipped: "leitura substituída por outra mais nova" };
     if (!mine && inProgress(state, account.sync_status, now().getTime())) return { skipped: "já em andamento" };
     if (!account.connection_id)
-      throw new IntegrationError("A conta está sem conexão com a Meta. Conecte de novo em Integrações.", false, {
-        providerCode: "token_invalid",
-      });
+      throw new IntegrationError(
+        `A conta está sem conexão com ${PLATFORM_INFO[account.platform].the}. Conecte de novo em Integrações.`,
+        false,
+        { providerCode: "token_invalid" },
+      );
     if (!mine) state = newState(account, runId, now());
     const s = state!;
     const { client } = await connectionClient(account.organization_id, account.connection_id);
@@ -325,10 +330,12 @@ export async function handleAdsSync(job: Job, opts: SyncOptions = {}): Promise<R
             ? await entitiesStep(client, account, s, save)
             : s.step === "insights"
               ? await insightsStep(client, account, s, save, { wait, deadline })
-              : await reachStep(client, account, s, save);
+              : s.step === "reach"
+                ? await reachStep(client, account, s, save)
+                : await termsStep(client, account, s, save);
         if (next > 0) return await pause(next, "relatório em preparo");
       } catch (err) {
-        if (err instanceof AdsRateLimitError) return await pause(err.retryAfterSeconds, "limite de uso da Meta");
+        if (err instanceof AdsRateLimitError) return await pause(err.retryAfterSeconds, "limite de uso da plataforma");
         throw err;
       }
     }
@@ -377,7 +384,7 @@ const advance = (s: SyncState, step: SyncState["step"], level = 0) => {
 
 // --- Campanhas, conjuntos e anúncios ----------------------------------------
 
-async function entitiesStep(client: MetaAdsClient, a: AccountRow, s: SyncState, save: Save): Promise<number> {
+async function entitiesStep(client: AdsReader, a: AccountRow, s: SyncState, save: Save): Promise<number> {
   const level = LEVELS[s.level]!;
   const page = await client.entities(a.external_id, level, s.after, s.pageSize).catch((err: unknown) => {
     if (tooMuchData(err) && s.pageSize > MIN_PAGE_SIZE) return null;
@@ -389,15 +396,16 @@ async function entitiesStep(client: MetaAdsClient, a: AccountRow, s: SyncState, 
     return 0;
   }
   await withTx(systemCtx("ads.sync.entities"), async (tx) => {
-    await upsertEntities(tx, a, level, page.rows, s.startedAt);
+    await upsertEntities(tx, a, level, page.rows, s.startedAt, client.budgetsInUnits ?? false);
     s.after = page.after;
     if (!page.after) {
-      // Lista completa: o que não veio foi arquivado ou excluído na Meta.
+      // Lista completa: o que não veio foi arquivado ou excluído na plataforma.
       await tx.query(
         `UPDATE ad_entities SET effective_status = $3 WHERE ad_account_id = $1 AND level = $2 AND last_seen_at < $4 AND effective_status IS DISTINCT FROM $3`,
         [a.id, level, REMOVED_STATUS, s.startedAt],
       );
-      if (level === "adset") {
+      // No Google a campanha já diz o que busca.
+      if (level === "adset" && a.platform !== "google") {
         // A campanha herda o resultado mais comum dos conjuntos (os ativos primeiro).
         await tx.query(
           `UPDATE ad_entities c SET result_type = x.result_type
@@ -419,9 +427,17 @@ async function entitiesStep(client: MetaAdsClient, a: AccountRow, s: SyncState, 
   return 0;
 }
 
-async function upsertEntities(tx: Queryable, a: AccountRow, level: AdLevel, rows: EntityInfo[], seenAt: string) {
+async function upsertEntities(
+  tx: Queryable,
+  a: AccountRow,
+  level: AdLevel,
+  rows: EntityInfo[],
+  seenAt: string,
+  inUnits: boolean,
+) {
   if (rows.length === 0) return;
   const parentLevel = level === "adset" ? "campaign" : level === "ad" ? "adset" : null;
+  const budget = (raw: string | null) => (inUnits ? Number(raw) || null : budgetFromApi(raw, a.currency));
   const unique = [...new Map(rows.map((r) => [r.id, r])).values()];
   const parents = parentLevel
     ? await parentMap(
@@ -467,13 +483,14 @@ async function upsertEntities(tx: Queryable, a: AccountRow, level: AdLevel, rows
             result_type:
               level === "ad" && parent
                 ? parent.resultType
-                : resultTypeFor({
+                : (r.resultType ??
+                  resultTypeFor({
                     optimizationGoal: r.optimizationGoal,
                     customEvent: r.customEvent,
                     objective: r.objective ?? parent?.objective,
-                  }),
-            daily_budget: budgetFromApi(r.dailyBudget, a.currency),
-            lifetime_budget: budgetFromApi(r.lifetimeBudget, a.currency),
+                  })),
+            daily_budget: budget(r.dailyBudget),
+            lifetime_budget: budget(r.lifetimeBudget),
             learning_stage: r.learningStage?.slice(0, 40),
             learning_results: learning === null ? null : Math.max(0, Math.round(Number(learning) || 0)),
             thumbnail_url: r.thumbnailUrl && r.thumbnailUrl.length <= 4000 ? r.thumbnailUrl : null,
@@ -502,7 +519,7 @@ async function known(tx: Queryable, a: AccountRow, level: AdLevel, ids: string[]
   return new Map(rows.map((r) => [r.external_id, { id: r.id, resultType: r.result_type, objective: r.objective }]));
 }
 
-/** Pais pelo código da Meta; os que a listagem não trouxe (arquivados) ganham um registro mínimo. */
+/** Pais pelo código da plataforma; os que a listagem não trouxe (arquivados) ganham um registro mínimo. */
 async function parentMap(tx: Queryable, a: AccountRow, level: AdLevel, ids: Array<string | null>) {
   const wanted = ids.filter((x): x is string => Boolean(x));
   const map = await known(tx, a, level, wanted);
@@ -589,7 +606,7 @@ async function recountResults(tx: Queryable, accountId: string) {
 
 /** Devolve quantos segundos esperar antes de continuar (0 = seguir). */
 async function insightsStep(
-  client: MetaAdsClient,
+  client: AdsReader,
   a: AccountRow,
   s: SyncState,
   save: Save,
@@ -599,7 +616,7 @@ async function insightsStep(
   if (s.chunkSince > s.today) {
     await withTx(systemCtx("ads.sync.insights"), async (tx) => {
       if (s.level < LEVELS.length - 1) advance(s, "insights", s.level + 1);
-      else advance(s, "reach");
+      else advance(s, client.reachByRange ? "reach" : client.searchTerms ? "terms" : "finish");
       await save(tx);
     });
     return 0;
@@ -608,29 +625,28 @@ async function insightsStep(
   const days = Math.min(s.chunkDays, left);
   const range = { since: s.chunkSince, until: addDays(s.chunkSince, days - 1) };
   // O tamanho do que FALTA decide o caminho: um pedaço curto no fim de 90 dias também vai direto.
-  const direct = days <= DIRECT_DAYS || left <= DIRECT_DAYS + 1;
+  const { reports, directDays } = client;
+  const direct = !reports || days <= directDays || left <= directDays + 1;
   try {
     if (!direct && !s.reportId) {
-      s.reportId = await client.startReport(a.external_id, level, range);
+      s.reportId = await reports.start(a.external_id, level, range);
       s.after = null;
       await withTx(systemCtx("ads.sync.report"), save);
     }
-    if (s.reportId) {
+    if (reports && s.reportId) {
       for (let i = 0; ; i++) {
-        const status = await client.reportStatus(s.reportId);
+        const status = await reports.status(s.reportId);
         if (status === "done") break;
         if (status === "failed") {
           s.reportId = null;
           s.reportTries++;
           if (s.reportTries >= MAX_REPORT_TRIES)
             throw new IntegrationError(
-              "A Meta não conseguiu montar o relatório dos números. Nova tentativa depois.",
+              `${capitalize(PLATFORM_INFO[a.platform].the)} não conseguiu montar o relatório dos números. Nova tentativa depois.`,
               true,
-              {
-                providerCode: "report_failed",
-              },
+              { providerCode: "report_failed" },
             );
-          s.chunkDays = Math.max(DIRECT_DAYS, Math.floor(days / 2));
+          s.chunkDays = Math.max(directDays, Math.floor(days / 2));
           await withTx(systemCtx("ads.sync.report"), save);
           return 0;
         }
@@ -639,9 +655,10 @@ async function insightsStep(
         await o.wait(4_000);
       }
     }
-    const page = s.reportId
-      ? await client.reportRows(s.reportId, level, s.after)
-      : await client.dailyInsights(a.external_id, level, range, s.after);
+    const page =
+      reports && s.reportId
+        ? await reports.rows(s.reportId, level, s.after)
+        : await client.dailyInsights(a.external_id, level, range, s.after);
     await withTx(systemCtx("ads.sync.insights"), async (tx) => {
       await upsertMetrics(tx, a, level, page.rows);
       s.after = page.after;
@@ -656,9 +673,11 @@ async function insightsStep(
   } catch (err) {
     if (!tooMuchData(err)) throw err;
     if (days <= 1)
-      throw new IntegrationError("A conta tem dados demais num só dia para a API da Meta devolver.", false, {
-        providerCode: "too_much_data",
-      });
+      throw new IntegrationError(
+        `A conta tem dados demais num só dia para a API ${PLATFORM_INFO[a.platform].of} devolver.`,
+        false,
+        { providerCode: "too_much_data" },
+      );
     // Pedaço menor, do mesmo ponto: o que já entrou é regravado igual.
     s.chunkDays = Math.max(1, Math.floor(days / 2));
     s.after = null;
@@ -668,7 +687,7 @@ async function insightsStep(
   }
 }
 
-/** Códigos da Meta → registros nossos; campanhas arquivadas, que só aparecem nos números, ganham registro mínimo. */
+/** Códigos da plataforma → registros nossos; campanhas arquivadas, que só aparecem nos números, ganham registro mínimo. */
 async function entitiesFor(tx: Queryable, a: AccountRow, level: AdLevel, rows: InsightRow[]) {
   const ids = rows.map((r) => r.entityId);
   const map = await known(tx, a, level, ids);
@@ -722,20 +741,25 @@ async function upsertMetrics(tx: Queryable, a: AccountRow, level: AdLevel, rows:
       conversion_value: purchaseValue(r.values),
       video_3s: r.video3s,
       thruplays: r.thruplays,
+      search_share: r.search?.share ?? null,
+      search_lost_budget: r.search?.lostBudget ?? null,
+      search_lost_rank: r.search?.lostRank ?? null,
       actions: { actions: r.actions, values: r.values },
     };
   });
   await tx.query(
     `INSERT INTO ad_metrics_daily (entity_id, date, organization_id, client_id, spend, impressions, reach, frequency, clicks, link_clicks, landing_page_views,
-       results, result_type, conversion_value, video_3s, thruplays, actions)
+       results, result_type, conversion_value, video_3s, thruplays, search_share, search_lost_budget, search_lost_rank, actions)
      SELECT r.entity_id, r.date, $1, $2, r.spend, r.impressions, r.reach, r.frequency, r.clicks, r.link_clicks, r.landing_page_views, r.results, r.result_type,
-            r.conversion_value, r.video_3s, r.thruplays, r.actions
+            r.conversion_value, r.video_3s, r.thruplays, r.search_share, r.search_lost_budget, r.search_lost_rank, r.actions
      FROM jsonb_to_recordset($3::jsonb) AS r(entity_id uuid, date date, spend numeric, impressions bigint, reach bigint, frequency numeric, clicks bigint,
-       link_clicks bigint, landing_page_views bigint, results numeric, result_type text, conversion_value numeric, video_3s bigint, thruplays bigint, actions jsonb)
+       link_clicks bigint, landing_page_views bigint, results numeric, result_type text, conversion_value numeric, video_3s bigint, thruplays bigint,
+       search_share numeric, search_lost_budget numeric, search_lost_rank numeric, actions jsonb)
      ON CONFLICT (entity_id, date) DO UPDATE SET
        spend = EXCLUDED.spend, impressions = EXCLUDED.impressions, reach = EXCLUDED.reach, frequency = EXCLUDED.frequency, clicks = EXCLUDED.clicks,
        link_clicks = EXCLUDED.link_clicks, landing_page_views = EXCLUDED.landing_page_views, results = EXCLUDED.results, result_type = EXCLUDED.result_type,
-       conversion_value = EXCLUDED.conversion_value, video_3s = EXCLUDED.video_3s, thruplays = EXCLUDED.thruplays, actions = EXCLUDED.actions,
+       conversion_value = EXCLUDED.conversion_value, video_3s = EXCLUDED.video_3s, thruplays = EXCLUDED.thruplays, search_share = EXCLUDED.search_share,
+       search_lost_budget = EXCLUDED.search_lost_budget, search_lost_rank = EXCLUDED.search_lost_rank, actions = EXCLUDED.actions,
        updated_at = now()`,
     [a.organization_id, a.client_id, JSON.stringify(values)],
   );
@@ -756,7 +780,7 @@ export function reachWindows(today: string): Array<{ date: string; key: string; 
   ];
 }
 
-async function reachStep(client: MetaAdsClient, a: AccountRow, s: SyncState, save: Save): Promise<number> {
+async function reachStep(client: AdsReader, a: AccountRow, s: SyncState, save: Save): Promise<number> {
   const level = LEVELS[s.level]!;
   const windows = reachWindows(s.today);
   const id = (r: { since: string; until: string }) => `${r.since}|${r.until}`;
@@ -764,7 +788,7 @@ async function reachStep(client: MetaAdsClient, a: AccountRow, s: SyncState, sav
     ...new Map(windows.map((w) => [id(w.range), { since: w.range.since, until: w.range.until }])).values(),
   ];
   // O alcance é complementar: conta grande demais fica sem ele neste nível, e o resto da leitura segue.
-  const page = await client.reachByRange(a.external_id, level, ranges, s.after).catch((err: unknown) => {
+  const page = await client.reachByRange!(a.external_id, level, ranges, s.after).catch((err: unknown) => {
     if (tooMuchData(err)) return { rows: [], after: null };
     throw err;
   });
@@ -797,8 +821,63 @@ async function reachStep(client: MetaAdsClient, a: AccountRow, s: SyncState, sav
     s.after = page.after;
     if (!page.after) {
       if (s.level < LEVELS.length - 1) advance(s, "reach", s.level + 1);
-      else advance(s, "finish");
+      else advance(s, client.searchTerms ? "terms" : "finish");
     }
+    await save(tx);
+  });
+  return 0;
+}
+
+// --- Termos de busca (Google) -----------------------------------------------------
+
+/** Troca a lista inteira: os termos somados nos últimos 30 dias, até ontem. */
+async function termsStep(client: AdsReader, a: AccountRow, s: SyncState, save: Save): Promise<number> {
+  const until = addDays(s.today, -1);
+  const range = { since: addDays(until, -(TERM_DAYS - 1)), until };
+  const rows = (await client.searchTerms?.(a.external_id, range)) ?? [];
+  await withTx(systemCtx("ads.sync.terms"), async (tx) => {
+    const campaigns = await known(
+      tx,
+      a,
+      "campaign",
+      rows.map((r) => r.campaignId),
+    );
+    await tx.query(
+      "DELETE FROM ad_search_terms t USING ad_entities e WHERE e.id = t.entity_id AND e.ad_account_id = $1",
+      [a.id],
+    );
+    await tx.query(
+      `INSERT INTO ad_search_terms (entity_id, term, organization_id, client_id, status, since, until, spend, impressions, clicks, conversions, conversion_value)
+       SELECT r.entity_id, r.term, $1, $2, r.status, $3, $4, r.spend, r.impressions, r.clicks, r.conversions, r.conversion_value
+       FROM jsonb_to_recordset($5::jsonb) AS r(entity_id uuid, term text, status text, spend numeric, impressions bigint, clicks bigint, conversions numeric, conversion_value numeric)
+       ON CONFLICT (entity_id, term) DO NOTHING`,
+      [
+        a.organization_id,
+        a.client_id,
+        range.since,
+        range.until,
+        JSON.stringify(
+          rows.flatMap((r) => {
+            const e = campaigns.get(r.campaignId);
+            return e
+              ? [
+                  {
+                    entity_id: e.id,
+                    term: r.term.slice(0, 500),
+                    status: r.status.slice(0, 40),
+                    spend: Math.max(0, r.spend),
+                    impressions: r.impressions,
+                    clicks: r.clicks,
+                    conversions: Math.max(0, r.conversions),
+                    conversion_value: r.conversionValue,
+                  },
+                ]
+              : [];
+          }),
+        ),
+      ],
+    );
+    advance(s, "finish");
     await save(tx);
   });
   return 0;

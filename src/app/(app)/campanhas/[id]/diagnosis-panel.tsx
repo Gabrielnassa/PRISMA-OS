@@ -4,7 +4,7 @@ import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { diagnosisStatusAction, explainDiagnosisAction } from "../actions";
 
-/** Feito, Descartar ou Reabrir: registra a decisão da equipe. Nada muda na Meta. */
+/** Feito, Descartar ou Reabrir: registra a decisão da equipe. Nada muda na plataforma. */
 export function DiagnosisActions({ diagnosisId, handled }: { diagnosisId: string; handled: boolean }) {
   const [state, action] = useToastAction(diagnosisStatusAction);
   return (

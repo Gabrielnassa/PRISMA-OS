@@ -1,3 +1,4 @@
+import { AD_PLATFORMS, PLATFORM_INFO } from "@/lib/ads/platforms";
 import crypto from "node:crypto";
 import { z } from "zod";
 import type { AuthContext } from "../auth/types";
@@ -426,21 +427,28 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   }),
   defineTool({
     name: "campanhas",
-    title: "Campanhas da Meta",
+    title: "Campanhas de anúncios",
     description:
-      "Campanhas lidas da Meta com veredito (boa, atenção, ruim ou sem dados), motivo, gasto, resultados, custo por resultado, CTR e ROAS no período, sem contar hoje. Não pausa nem muda verba.",
+      "Campanhas lidas da Meta, do Google Ads e do TikTok Ads com veredito (boa, atenção, ruim ou sem dados), motivo, gasto, resultados, custo por resultado, CTR e ROAS no período, sem contar hoje. Não pausa nem muda verba.",
     scope: "ler",
     input: z.object({
       cliente: ClientRef.optional(),
       veredito: z.enum(VERDICTS).optional(),
+      plataforma: z.enum(AD_PLATFORMS).optional(),
       periodo: z.enum(PERIODS).default("7").describe("7, 14 ou 28 dias, ou mes para o mês atual"),
     }),
     run: async (auth, a) => {
       const clientId = a.cliente ? (await findClient(auth, a.cliente)).id : undefined;
-      const rows = await listCampaigns(auth, { clientId, verdict: a.veredito, period: a.periodo });
+      const rows = await listCampaigns(auth, {
+        clientId,
+        verdict: a.veredito,
+        platform: a.plataforma,
+        period: a.periodo,
+      });
       return rows.slice(0, 60).map((c) => ({
         campanha: c.name,
         cliente: c.clientName,
+        plataforma: PLATFORM_INFO[c.platform].name,
         veredito: VERDICT_LABELS[c.verdict],
         motivo: c.summary,
         recomendacao: c.action ? ACTION_LABELS[c.action] : null,
@@ -505,7 +513,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
         meses: r.months.map((m) => ({
           mes: m.month,
           investimento: m.adSpend
-            ? { valor: m.adSpend.amount, origem: m.adSpend.source === "synced" ? "lido da Meta" : "digitado" }
+            ? { valor: m.adSpend.amount, origem: m.adSpend.source === "synced" ? "lido das plataformas" : "digitado" }
             : null,
           metricas: Object.fromEntries(
             RESULT_METRICS.map((k) => {

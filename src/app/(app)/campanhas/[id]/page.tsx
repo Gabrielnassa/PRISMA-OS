@@ -16,6 +16,8 @@ import {
   LinkButton,
   PageHeader,
   SectionTitle,
+  Stat,
+  StatGroup,
   Table,
   Td,
   Th,
@@ -27,6 +29,7 @@ import { columnHelp, CPL_HELP } from "@/lib/ads/columns";
 import { previousWindow, shortDate, windowLabel } from "@/lib/ads/dates";
 import { formatChange, formatCount, formatDecimal, formatMoney, formatPercent, formatRoas } from "@/lib/ads/format";
 import { changePct, ratio } from "@/lib/ads/metrics";
+import { PLATFORM_INFO } from "@/lib/ads/platforms";
 import { costLabel, deliveryLabel, OBJECTIVE_LABELS, RESULT_LABELS, resultCount } from "@/lib/ads/results";
 import { ACTION_LABELS, type Signal } from "@/lib/ads/verdict";
 import { requireAuth } from "@/server/auth/next";
@@ -41,6 +44,7 @@ import {
   PERIODS,
   type BreakdownRow,
   type CampaignDetail,
+  type SearchPanel,
 } from "@/server/services/ads-campaigns";
 import { DIAGNOSIS_STATUS_LABELS, type Diagnosis } from "@/server/services/ads-diagnoses";
 import { AdActionList } from "@/components/ads/action-list";
@@ -78,6 +82,7 @@ export default async function CampaignPage({
   const provider = await providerStatus(auth.organizationId, "traffic.diagnosis");
   const reading = account?.connected && (account.syncStatus === "pending" || account.syncStatus === "syncing");
   const cost = costLabel(c.resultType);
+  const platform = PLATFORM_INFO[c.platform];
   return (
     <>
       <PageHeader
@@ -94,6 +99,7 @@ export default async function CampaignPage({
         <Link href={`/clientes/${c.clientId}?aba=trafego`} className="text-fg hover:underline">
           {c.clientName}
         </Link>
+        <Fact>{platform.name}</Fact>
         <Fact>{deliveryLabel(c.effectiveStatus)}</Fact>
         {c.objective ? <Fact>{OBJECTIVE_LABELS[c.objective] ?? c.objective}</Fact> : null}
         {c.dailyBudget !== null ? <Fact>{formatMoney(c.dailyBudget, c.currency)} por dia</Fact> : null}
@@ -109,7 +115,7 @@ export default async function CampaignPage({
           <Alert tone="danger" title="Números parados">
             {account.connected
               ? (account.lastError ?? "A última leitura falhou.")
-              : "A conexão com a Meta caiu. A administração precisa conectar de novo em Integrações."}
+              : `A conexão com ${platform.the} caiu. A administração precisa conectar de novo em Integrações.`}
           </Alert>
         </div>
       ) : null}
@@ -136,6 +142,9 @@ export default async function CampaignPage({
           <Recommendation
             diagnosis={diagnosis}
             canManage={canManage}
+            changeHint={
+              c.platform === "meta" ? "use Mudar na Meta" : `abra ${platform.manager}: no Prisma ela é só leitura`
+            }
             canCreate={can(auth.role, "content.create")}
             campaignId={c.id}
             creatives={creatives}
@@ -144,7 +153,7 @@ export default async function CampaignPage({
         ) : null}
       </div>
 
-      {(canManage && account && !account.isDemo) || changes.length ? (
+      {(canManage && account && !account.isDemo && c.platform === "meta") || changes.length ? (
         <section aria-labelledby="mudar" className="mt-8">
           <h2 id="mudar" className="mb-3 text-base font-semibold text-fg">
             Mudar na Meta
@@ -247,6 +256,7 @@ export default async function CampaignPage({
               </div>
             </details>
           </section>
+          {detail.search ? <SearchSection search={detail.search} currency={c.currency} /> : null}
           <Breakdown detail={detail} />
           {history.length ? <History rows={history} /> : null}
         </div>
@@ -280,6 +290,7 @@ function SignalRow({ signal }: { signal: Signal }) {
 function Recommendation({
   diagnosis: d,
   canManage,
+  changeHint,
   canCreate,
   campaignId,
   creatives,
@@ -287,6 +298,7 @@ function Recommendation({
 }: {
   diagnosis: Diagnosis;
   canManage: boolean;
+  changeHint: string;
   canCreate: boolean;
   campaignId: string;
   /** Quantos criativos em uso já saíram desta campanha. */
@@ -328,7 +340,7 @@ function Recommendation({
       ) : null}
       {canManage ? (
         <p className="text-sm text-muted">
-          Feito e Descartar só registram a decisão aqui. Para mudar a campanha, use Mudar na Meta.
+          Feito e Descartar só registram a decisão aqui. Para mudar a campanha, {changeHint}.
         </p>
       ) : null}
       {d.ai ? (
@@ -429,20 +441,19 @@ function Numbers({ detail }: { detail: CampaignDetail }) {
     },
     { label: "CPC", help: columnHelp("cpc"), now: now.cpc, before: before.cpc, format: money },
     { label: "CPM", help: columnHelp("cpm"), now: now.cpm, before: before.cpm, format: money },
-    {
-      label: "Alcance",
-      help: columnHelp("alcance"),
-      now: c.reach,
-      before: null,
-      format: formatCount,
-    },
-    {
-      label: "Frequência",
-      help: columnHelp("frequencia"),
-      now: c.reach ? ratio(now.impressions, c.reach) : null,
-      before: null,
-      format: (v) => formatDecimal(v, 2),
-    },
+    // O Google não informa pessoas únicas.
+    ...(c.platform === "google"
+      ? []
+      : [
+          { label: "Alcance", help: columnHelp("alcance"), now: c.reach, before: null, format: formatCount },
+          {
+            label: "Frequência",
+            help: columnHelp("frequencia"),
+            now: c.reach ? ratio(now.impressions, c.reach) : null,
+            before: null,
+            format: (v: number | null) => formatDecimal(v, 2),
+          },
+        ]),
   ];
   return (
     <section>
@@ -505,8 +516,89 @@ function dailyRows({ campaign: c, daily }: CampaignDetail) {
   });
 }
 
+const TERM_STATUS: Record<string, string> = {
+  ADDED: "Palavra-chave",
+  EXCLUDED: "Negativado",
+  ADDED_EXCLUDED: "Negativado",
+};
+
+/** Pesquisa do Google: quanto das buscas a campanha pega e o que as pessoas digitaram. */
+function SearchSection({ search: { share, terms }, currency }: { search: SearchPanel; currency: string }) {
+  if (!share && !terms) return null;
+  const money = (v: number | null) => formatMoney(v, currency);
+  return (
+    <section>
+      <SectionTitle>Pesquisa do Google</SectionTitle>
+      {share ? (
+        <StatGroup>
+          <Stat
+            label="Presença nas buscas"
+            value={formatPercent(share.share)}
+            hint="das vezes em que o anúncio podia aparecer"
+          />
+          <Stat label="Perdido por verba" value={formatPercent(share.lostBudget)} hint="a verba do dia acabou" />
+          <Stat
+            label="Perdido por classificação"
+            value={formatPercent(share.lostRank)}
+            hint="lance, qualidade do anúncio e página"
+          />
+        </StatGroup>
+      ) : null}
+      {terms ? (
+        <>
+          <p className="mt-6 mb-3 max-w-2xl text-base text-muted">
+            O que as pessoas buscaram, de {shortDate(terms.since)} a {shortDate(terms.until)}.
+            {terms.wastedTerms
+              ? ` ${plural(terms.wastedTerms, "termo custou", "termos custaram")} ${money(terms.wasted)} sem nenhuma conversão: veja quais não têm a ver com o cliente e negative no Google Ads.`
+              : " Todos os termos que gastaram trouxeram conversão."}
+          </p>
+          <Table>
+            <thead>
+              <tr>
+                <Th scope="col">Termo buscado</Th>
+                <Th scope="col">Situação</Th>
+                <Th scope="col" className="text-right">
+                  Gasto
+                </Th>
+                <Th scope="col" className="text-right">
+                  Cliques
+                </Th>
+                <Th scope="col" className="text-right">
+                  Conversões
+                </Th>
+                <Th scope="col" className="text-right">
+                  Custo por conversão
+                </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {terms.rows.map((t) => (
+                <tr key={t.term} className="hover:bg-surface">
+                  <Td className="min-w-56">{t.term}</Td>
+                  <Td className="whitespace-nowrap text-muted">{TERM_STATUS[t.status] ?? "—"}</Td>
+                  <Td className={NUMBER}>{money(t.spend)}</Td>
+                  <Td className={NUMBER}>{formatCount(t.clicks)}</Td>
+                  <Td className={NUMBER}>{formatCount(t.conversions)}</Td>
+                  <Td className={NUMBER}>{money(t.costPerConversion)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          {terms.total > terms.rows.length ? (
+            <p className="mt-2 text-sm text-muted">
+              Os {terms.rows.length} que mais gastaram, de {formatCount(terms.total)} termos.
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
 function Breakdown({ detail: { campaign: c, adsets, ads } }: { detail: CampaignDetail }) {
   const cost = costLabel(c.resultType);
+  const { group } = PLATFORM_INFO[c.platform];
+  const hasReach = c.platform !== "google";
   const shown = (r: BreakdownRow) => r.effectiveStatus === "ACTIVE" || r.totals.spend > 0;
   const groups = adsets
     .filter(shown)
@@ -523,14 +615,14 @@ function Breakdown({ detail: { campaign: c, adsets, ads } }: { detail: CampaignD
       <Td className={NUMBER}>{formatCount(r.totals.results)}</Td>
       <Td className={NUMBER}>{formatMoney(r.totals.cpa, c.currency)}</Td>
       <Td className={NUMBER}>{formatPercent(r.totals.ctr, 2)}</Td>
-      <Td className={NUMBER}>{formatDecimal(r.frequency, 2)}</Td>
+      {hasReach ? <Td className={NUMBER}>{formatDecimal(r.frequency, 2)}</Td> : null}
     </>
   );
   return (
     <section>
-      <SectionTitle>Conjuntos e anúncios</SectionTitle>
+      <SectionTitle>{group.many === "conjuntos" ? "Conjuntos e anúncios" : "Grupos e anúncios"}</SectionTitle>
       {groups.length === 0 ? (
-        <EmptyState title="Nenhum conjunto ativo ou com gasto neste período." />
+        <EmptyState title={`Nenhum ${group.one} ativo ou com gasto neste período.`} />
       ) : (
         <Table>
           <thead>
@@ -550,9 +642,11 @@ function Breakdown({ detail: { campaign: c, adsets, ads } }: { detail: CampaignD
               <Th scope="col" className="text-right">
                 CTR
               </Th>
-              <Th scope="col" className="text-right">
-                Frequência
-              </Th>
+              {hasReach ? (
+                <Th scope="col" className="text-right">
+                  Frequência
+                </Th>
+              ) : null}
             </tr>
           </thead>
           {groups.map(({ adset, ads: inside }) => (

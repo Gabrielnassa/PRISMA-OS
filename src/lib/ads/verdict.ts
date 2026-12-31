@@ -1,7 +1,8 @@
 import { addDays, windowEnding, windowLabel, type DateWindow } from "./dates";
 import { formatChange, formatCount, formatDecimal, formatMoney, formatPercent, formatRoas } from "./format";
 import type { AdGoal, Thresholds } from "./goals";
-import { changePct, sumDays, type DailyMetrics, type MetricTotals } from "./metrics";
+import { capitalize, PLATFORM_INFO, type AdPlatform, type PlatformInfo } from "./platforms";
+import { changePct, searchShare, sumDays, type DailyMetrics, type MetricTotals } from "./metrics";
 import type { Pacing } from "./pacing";
 import { AFTER_CLICK, costLabel, NOT_CLICK_BASED, RESULT_LABELS, resultCount, type ResultType } from "./results";
 
@@ -48,6 +49,10 @@ export const MAX_BUDGET_CHANGE_PCT = 20;
 const LEARNING_RESULTS = 50;
 /** Abaixo disso, CTR e CPM oscilam demais para comparar. */
 const MIN_IMPRESSIONS = 1000;
+/** Pesquisa do Google: perder isto por falta de verba já mostra espaço para crescer. */
+const BUDGET_LOST_PCT = 10;
+/** Pesquisa do Google: perder isto por classificação é bem mais que o normal do leilão. */
+const RANK_LOST_PCT = 40;
 /** Resultados esperados a partir dos quais dois dias zerados deixam de ser acaso. */
 const EXPECTED_FOR_SUDDEN_ZERO = 3;
 const SUDDEN_ZERO_DAYS = 2;
@@ -65,6 +70,8 @@ export type SignalId =
   | "fatigue"
   | "low_ctr"
   | "cpm_rise"
+  | "budget_limited"
+  | "rank_lost"
   | "pacing"
   | "attribution_lag"
   | "learning"
@@ -91,6 +98,7 @@ export interface Signal {
 export type Basis = "goal_cost" | "goal_roas" | "account_history" | "none";
 
 export interface EvaluationInput {
+  platform?: AdPlatform;
   /** Data de hoje no fuso da conta. O dia de hoje está incompleto e nunca entra. */
   today: string;
   currency: string;
@@ -102,9 +110,9 @@ export interface EvaluationInput {
   goal: AdGoal | null;
   thresholds: Thresholds;
   learning: { active: boolean; results: number | null };
-  /** Problemas de entrega informados pela Meta (ex.: "1 anúncio recusado"). */
+  /** Problemas de entrega informados pela plataforma (ex.: "1 anúncio recusado"). */
   issues: string[];
-  /** Pessoas únicas nos últimos 7 dias completos e nos 7 anteriores (vêm prontas da Meta). */
+  /** Pessoas únicas nos últimos 7 dias completos e nos 7 anteriores (vêm prontas da plataforma). */
   reach7d: { current: number | null; previous: number | null };
   pacing: Pacing | null;
 }
@@ -143,6 +151,7 @@ function verdictFromRatio(r: number, attentionPct: number): Verdict {
 
 export function evaluate(input: EvaluationInput): Evaluation {
   const { currency, resultType, thresholds: t } = input;
+  const platform = PLATFORM_INFO[input.platform ?? "meta"];
   const money = (v: number | null) => formatMoney(v, currency);
   const cost = costLabel(resultType);
   const many = RESULT_LABELS[resultType].many;
@@ -180,13 +189,13 @@ export function evaluate(input: EvaluationInput): Evaluation {
       ...s,
     });
 
-  // Problemas informados pela Meta valem em qualquer situação.
+  // Problemas informados pela plataforma valem em qualquer situação.
   if (input.issues.length > 0) {
     add({
       id: "delivery_issue",
       tone: "bad",
       title: "Problema na entrega",
-      detail: `A Meta informou: ${input.issues.join("; ")}.`,
+      detail: `${capitalize(platform.the)} informou: ${input.issues.join("; ")}.`,
       current: input.issues.length,
       window: null,
       action: "trocar_criativo",
@@ -241,6 +250,8 @@ export function evaluate(input: EvaluationInput): Evaluation {
       action: "pausar",
     });
   } else if (input.learning.active) {
+    // Só a Meta publica quantos resultados faltam para sair do aprendizado.
+    const counted = (input.platform ?? "meta") === "meta";
     const have = input.learning.results ?? current.results;
     const missing = Math.max(0, LEARNING_RESULTS - have);
     summary = "Em fase de aprendizado: cedo para julgar.";
@@ -248,9 +259,11 @@ export function evaluate(input: EvaluationInput): Evaluation {
       id: "learning",
       tone: "info",
       title: "Fase de aprendizado",
-      detail: `${formatCount(have)} de ${LEARNING_RESULTS} resultados desde a última mudança importante${missing ? ` (faltam ${formatCount(missing)})` : ""}. Mudar a campanha agora reinicia a contagem.`,
+      detail: counted
+        ? `${formatCount(have)} de ${LEARNING_RESULTS} resultados desde a última mudança importante${missing ? ` (faltam ${formatCount(missing)})` : ""}. Mudar a campanha agora reinicia a contagem.`
+        : `${capitalize(platform.the)} ainda ajusta os lances depois de uma mudança. Com ${resultCount(have, resultType)} de ${period}, os custos oscilam mais que o normal.`,
       current: have,
-      reference: LEARNING_RESULTS,
+      reference: counted ? LEARNING_RESULTS : null,
       window: null,
       action: "aguardar",
     });
@@ -288,7 +301,7 @@ export function evaluate(input: EvaluationInput): Evaluation {
         id: "value_missing",
         tone: "bad",
         title: "Compras sem valor",
-        detail: `${resultCount(current.results, resultType)} de ${period} com valor total de ${money(0)}. O pixel precisa enviar o valor da compra.`,
+        detail: `${resultCount(current.results, resultType)} de ${period} com valor total de ${money(0)}. ${capitalize(platform.tracking)} precisa enviar o valor da compra.`,
         current: 0,
         reference: referenceRoas,
         unit: "roas",
@@ -353,7 +366,7 @@ export function evaluate(input: EvaluationInput): Evaluation {
             id: "attribution_lag",
             tone: "info",
             title: "Conversões ainda em apuração",
-            detail: `Sem ${t.attributionLagDays === 1 ? "o último dia" : `os últimos ${t.attributionLagDays} dias`}, o ${roas ? "ROAS" : cost} é ${value(m)} (${windowLabel(settled)}); com ${t.attributionLagDays === 1 ? "ele" : "eles"}, ${value(current)}. A Meta ainda pode atribuir conversões recentes.`,
+            detail: `Sem ${t.attributionLagDays === 1 ? "o último dia" : `os últimos ${t.attributionLagDays} dias`}, o ${roas ? "ROAS" : cost} é ${value(m)} (${windowLabel(settled)}); com ${t.attributionLagDays === 1 ? "ele" : "eles"}, ${value(current)}. ${capitalize(platform.the)} ainda pode atribuir conversões recentes.`,
             current: roas ? current.roas : current.cpa,
             reference: roas ? m.roas : m.cpa,
             unit: roas ? "roas" : "money",
@@ -443,6 +456,29 @@ export function evaluate(input: EvaluationInput): Evaluation {
     }
     const fatigue = creativeFatigue(input, until);
     if (fatigue) add(fatigue);
+    const search = searchShare(input.days, window);
+    if (search && search.lostBudget >= BUDGET_LOST_PCT)
+      add({
+        id: "budget_limited",
+        tone: "info",
+        title: "Verba limita as buscas",
+        detail: `De ${period}, o anúncio apareceu em ${formatPercent(search.share)} das buscas possíveis e perdeu ${formatPercent(search.lostBudget)} por falta de verba.`,
+        current: search.lostBudget,
+        reference: BUDGET_LOST_PCT,
+        unit: "percent",
+        action: verdict === "boa" ? "aumentar_verba" : null,
+      });
+    if (search && search.lostRank >= RANK_LOST_PCT)
+      add({
+        id: "rank_lost",
+        tone: verdict === "boa" ? "info" : "warn",
+        title: "Perde a disputa nas buscas",
+        detail: `De ${period}, a campanha perdeu ${formatPercent(search.lostRank)} das buscas possíveis por classificação: lance baixo, anúncio pouco relacionado à busca ou página fraca.`,
+        current: search.lostRank,
+        reference: RANK_LOST_PCT,
+        unit: "percent",
+        action: "trocar_criativo",
+      });
   }
 
   // --- Verba do mês (do cliente; não muda o veredito da campanha) -----------
@@ -462,7 +498,7 @@ export function evaluate(input: EvaluationInput): Evaluation {
     });
   }
 
-  const rec = recommend({ verdict, signals, ratioValue, resultType, basis, pacing: p });
+  const rec = recommend({ platform, verdict, signals, ratioValue, resultType, basis, pacing: p });
   return {
     date: until,
     verdict,
@@ -533,7 +569,7 @@ function suddenZero(input: EvaluationInput, until: string, referenceCost: number
     id: "sudden_zero",
     tone: "bad",
     title: "Resultados pararam de repente",
-    detail: `${formatMoney(now.spend, input.currency)} de ${windowLabel(window)} e nenhum resultado. No custo de ${windowLabel(before)} (${formatMoney(usual, input.currency)}), o esperado era cerca de ${formatCount(Math.round(expected))}. Confira pixel, pagamento e anúncios recusados.`,
+    detail: `${formatMoney(now.spend, input.currency)} de ${windowLabel(window)} e nenhum resultado. No custo de ${windowLabel(before)} (${formatMoney(usual, input.currency)}), o esperado era cerca de ${formatCount(Math.round(expected))}. Confira o registro de conversões, o pagamento e os anúncios recusados.`,
     current: 0,
     reference: Math.round(expected * 10) / 10,
     unit: "count",
@@ -584,21 +620,27 @@ const CAUSE_ORDER: SignalId[] = [
   "fatigue",
   "low_ctr",
   "cpm_rise",
+  "rank_lost",
 ];
 
-const CAUSE_TEXT: Partial<Record<SignalId, string>> = {
-  sudden_zero:
-    "Confira se o pixel registra conversões, se o pagamento da conta está em dia e se algum anúncio foi recusado. Não mexa na verba antes disso.",
-  value_missing: "Peça para o pixel (ou a API de Conversões) enviar o valor e a moeda em cada compra.",
-  delivery_issue: "Abra o Gerenciador de Anúncios, corrija ou troque o anúncio com problema e envie para nova análise.",
+/** Numa campanha boa, estes sinais são contexto, não motivo para mexer. */
+const IGNORED_WHEN_GOOD: SignalId[] = ["cpm_rise", "rank_lost"];
+
+const causeText = (p: PlatformInfo): Partial<Record<SignalId, string>> => ({
+  sudden_zero: `Confira se ${p.tracking} registra conversões, se o pagamento da conta está em dia e se algum anúncio foi recusado. Não mexa na verba antes disso.`,
+  value_missing: `Configure ${p.tracking} para enviar o valor e a moeda em cada compra.`,
+  delivery_issue: `Abra ${p.manager}, corrija ou troque o anúncio com problema e envie para nova análise.`,
   conversion_drop:
     "Abra a página no celular, teste o formulário até o fim e confira o tempo de resposta do atendimento.",
   fatigue: "Coloque um criativo novo, com outra imagem e outro começo. O público atual já viu demais o anúncio.",
   low_ctr: "Teste um criativo novo com a oferta mais clara na primeira linha e na imagem.",
   cpm_rise: "Amplie o público ou inclua mais posicionamentos para fugir do leilão mais disputado.",
-};
+  rank_lost:
+    "Aproxime os títulos do anúncio das palavras buscadas, leve para uma página sobre o mesmo assunto e negative os termos que não vendem.",
+});
 
 function recommend(o: {
+  platform: PlatformInfo;
   verdict: Verdict;
   signals: Signal[];
   ratioValue: number | null;
@@ -608,7 +650,7 @@ function recommend(o: {
 }): { action: ActionType; recommendation: string } {
   const cause = CAUSE_ORDER.map((id) => o.signals.find((s) => s.id === id)).find(Boolean);
   const byCause = cause
-    ? { action: cause.action ?? ("aguardar" as ActionType), recommendation: CAUSE_TEXT[cause.id]! }
+    ? { action: cause.action ?? ("aguardar" as ActionType), recommendation: causeText(o.platform)[cause.id]! }
     : null;
   const max = `${MAX_BUDGET_CHANGE_PCT}%`;
 
@@ -622,7 +664,12 @@ function recommend(o: {
     };
   }
   if (o.verdict === "boa") {
-    if (byCause && cause!.id !== "cpm_rise") return byCause;
+    if (byCause && !IGNORED_WHEN_GOOD.includes(cause!.id)) return byCause;
+    if (o.signals.some((s) => s.id === "budget_limited") && o.pacing?.status !== "over")
+      return {
+        action: "aumentar_verba",
+        recommendation: `O custo está bom e há buscas perdidas por falta de verba. Aumente a verba em até ${max} e espere 3 dias antes de mexer de novo.`,
+      };
     if (o.ratioValue !== null && o.ratioValue <= 0.8 && o.pacing?.status !== "over")
       return {
         action: "aumentar_verba",

@@ -13,7 +13,7 @@ export function LinkAccountForm({
   accounts,
 }: {
   clientId: string;
-  accounts: Array<{ externalId: string; label: string }>;
+  accounts: Array<{ value: string; label: string }>;
 }) {
   const [state, action] = useToastAction(linkAdAccountAction);
   return (
@@ -21,12 +21,12 @@ export function LinkAccountForm({
       <input type="hidden" name="clientId" value={clientId} />
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Conta de anúncios" htmlFor="conta-anuncios" className="w-full max-w-md">
-          <Select id="conta-anuncios" name="externalId" defaultValue="" required>
+          <Select id="conta-anuncios" name="account" defaultValue="" required>
             <option value="" disabled>
               Escolha a conta...
             </option>
             {accounts.map((a) => (
-              <option key={a.externalId} value={a.externalId}>
+              <option key={a.value} value={a.value}>
                 {a.label}
               </option>
             ))}

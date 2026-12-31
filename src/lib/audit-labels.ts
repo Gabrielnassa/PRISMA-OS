@@ -55,7 +55,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "publication.retried": "Publicação tentada de novo",
   "social.connected": "Conta conectada",
   "social.disconnected": "Conta desconectada",
-  "ads.connected": "Meta conectada para campanhas",
+  "ads.connected": "Plataforma de anúncios conectada",
   "ads.disconnected": "Conexão de campanhas removida",
   "ads.account_linked": "Conta de anúncios ligada",
   "ads.account_unlinked": "Conta de anúncios desligada",

@@ -24,7 +24,7 @@ test("campanhas: do primeiro passo ao diagnóstico e à meta do cliente", async 
   await expect(page).toHaveURL(/\/clientes\/[0-9a-f-]+\?aba=marca/);
   const clientUrl = page.url().split("?")[0]!;
   await page.goto(`${clientUrl}?aba=trafego`);
-  await expect(page.getByText("A Meta ainda não está conectada.")).toBeVisible();
+  await expect(page.getByText("Nenhuma plataforma de anúncios conectada.")).toBeVisible();
 
   execFileSync("npx", ["tsx", "--conditions=react-server", "tests/e2e/seed-ads.ts", "Ótica Boa Vista", "Ótica Clara"], {
     env: { ...process.env, ...E2E_ENV },

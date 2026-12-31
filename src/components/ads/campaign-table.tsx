@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { COLUMNS, CPL_HELP, type ColumnId } from "@/lib/ads/columns";
 import { formatChange, formatCount, formatDecimal, formatMoney, formatPercent, formatRoas } from "@/lib/ads/format";
+import { PLATFORM_INFO } from "@/lib/ads/platforms";
 import { costLabel, RESULT_LABELS } from "@/lib/ads/results";
 import type { CampaignRow } from "@/server/services/ads-campaigns";
 import { Table, Td, Th, cx, formatDateTime, formatRelative } from "../ui";
@@ -74,6 +75,7 @@ export function CampaignTable({
   sortHref?: (key: SortKey) => string;
 }) {
   const cost = costHeader(rows);
+  const mixed = new Set(rows.map((r) => r.platform)).size > 1;
   const head = (
     key: SortKey,
     label: string,
@@ -122,7 +124,13 @@ export function CampaignTable({
             <Link href={`/campanhas/${r.id}`} className="block font-medium text-fg">
               {r.name}
             </Link>
-            {showClient ? <div className="text-sm text-muted">{r.clientName}</div> : null}
+            {showClient || mixed ? (
+              <div className="text-sm text-muted">
+                {[showClient ? r.clientName : null, mixed ? PLATFORM_INFO[r.platform].name : null]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            ) : null}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <VerdictDot verdict={r.verdict} />
               <span className="tabular font-mono text-fg">{formatMoney(r.totals.spend, r.currency)}</span>
@@ -160,6 +168,7 @@ export function CampaignTable({
                   <Link href={`/campanhas/${r.id}`} className="font-medium text-fg underline-offset-4 hover:underline">
                     {r.name}
                   </Link>
+                  {mixed ? <div className="text-sm text-muted">{PLATFORM_INFO[r.platform].name}</div> : null}
                 </Td>
                 {showClient ? <Td className="whitespace-nowrap">{r.clientName}</Td> : null}
                 {COLUMNS.filter((c) => columns.includes(c.id)).flatMap((c) => {

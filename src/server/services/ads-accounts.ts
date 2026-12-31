@@ -6,6 +6,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { ThresholdsSchema, DEFAULT_THRESHOLDS, type AdGoal, type Thresholds } from "@/lib/ads/goals";
 import type { Pacing } from "@/lib/ads/pacing";
 import { RESULT_TYPES } from "@/lib/ads/results";
+import type { AdPlatform } from "@/lib/ads/platforms";
 import { loadGoals, loadPacing } from "./ads-data";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -21,6 +22,7 @@ export type SyncStatus = "pending" | "syncing" | "ok" | "error";
 export interface AdAccount {
   id: string;
   clientId: string;
+  platform: AdPlatform;
   externalId: string;
   name: string;
   currency: string;
@@ -38,6 +40,7 @@ export interface AdAccount {
 type AccountRow = {
   id: string;
   client_id: string;
+  platform: AdPlatform;
   external_id: string;
   name: string;
   currency: string;
@@ -56,7 +59,7 @@ export async function listAdAccounts(auth: AuthContext, clientId?: string): Prom
     if (clientId) await requireClient(tx, auth, clientId);
     return many<AccountRow>(
       tx,
-      `SELECT a.id, a.client_id, a.external_id, a.name, a.currency, a.timezone, a.is_demo, a.connection_id, a.sync_status, a.last_synced_at, a.last_error
+      `SELECT a.id, a.client_id, a.platform, a.external_id, a.name, a.currency, a.timezone, a.is_demo, a.connection_id, a.sync_status, a.last_synced_at, a.last_error
        FROM ad_accounts a JOIN clients c ON c.id = a.client_id
        WHERE a.organization_id = $1 AND ($2::uuid IS NULL OR a.client_id = $2) AND ($2::uuid IS NOT NULL OR c.status <> 'archived')
        ORDER BY lower(a.name), a.external_id`,
@@ -77,13 +80,14 @@ export async function listAdAccounts(auth: AuthContext, clientId?: string): Prom
   return rows.map((r) => ({
     id: r.id,
     clientId: r.client_id,
+    platform: r.platform,
     externalId: r.external_id,
     name: r.name,
     currency: r.currency,
     timezone: r.timezone,
     isDemo: r.is_demo,
     connected: r.connection_id !== null && active.has(r.connection_id),
-    canChange: Boolean(r.connection_id && active.get(r.connection_id)?.includes(WRITE_SCOPE)),
+    canChange: r.platform === "meta" && Boolean(r.connection_id && active.get(r.connection_id)?.includes(WRITE_SCOPE)),
     syncStatus: r.sync_status,
     lastSyncedAt: r.last_synced_at?.toISOString() ?? null,
     lastError: r.last_error,
@@ -95,9 +99,12 @@ export async function linkAdAccount(
   auth: AuthContext,
   clientId: string,
   externalId: string,
+  platform: AdPlatform = "meta",
 ): Promise<{ accountId: string }> {
   assertCan(auth.role, "ads.manage");
-  const account = (await listAvailableAccounts(auth)).find((a) => a.externalId === externalId);
+  const account = (await listAvailableAccounts(auth)).find(
+    (a) => a.externalId === externalId && a.platform === platform,
+  );
   if (!account) throw new ValidationError("Escolha uma conta da lista. Se ela não aparece, já é de outro cliente.");
   return withTx(userCtx(auth.userId), async (tx) => {
     const client = await requireClient(tx, auth, clientId);
@@ -106,12 +113,13 @@ export async function linkAdAccount(
     try {
       row = await one<{ id: string }>(
         tx,
-        `INSERT INTO ad_accounts (organization_id, client_id, connection_id, external_id, name, currency, timezone, linked_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        `INSERT INTO ad_accounts (organization_id, client_id, connection_id, platform, external_id, name, currency, timezone, linked_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [
           auth.organizationId,
           clientId,
           account.connectionId,
+          account.platform,
           account.externalId,
           account.name.slice(0, 300),
           account.currency,
@@ -135,13 +143,13 @@ export async function linkAdAccount(
       action: "ads.account_linked",
       entityType: "ad_account",
       entityId: row.id,
-      metadata: { account: account.name, externalId: account.externalId },
+      metadata: { platform, account: account.name, externalId: account.externalId },
     });
     return { accountId: row.id };
   });
 }
 
-/** Desliga a conta: campanhas, números e diagnósticos dela saem do sistema (na Meta nada muda). */
+/** Desliga a conta: campanhas, números e diagnósticos dela saem do sistema (na plataforma nada muda). */
 export async function unlinkAdAccount(auth: AuthContext, accountId: string): Promise<{ clientId: string }> {
   assertCan(auth.role, "ads.manage");
   if (!z.string().uuid().safeParse(accountId).success) throw new NotFoundError("Conta de anúncios não encontrada.");

@@ -14,8 +14,11 @@ import { audit, userActor } from "./audit";
  * final da chave secreta.
  */
 
-export const APP_PROVIDERS = ["meta", "tiktok", "google"] as const;
+export const APP_PROVIDERS = ["meta", "tiktok", "google", "tiktok_ads"] as const;
 export type AppProvider = (typeof APP_PROVIDERS)[number];
+/** Apps que conectam as redes dos clientes; o do TikTok for Business só lê anúncios. */
+export type SocialAppProvider = Exclude<AppProvider, "tiktok_ads">;
+export const SOCIAL_APP_PROVIDERS: SocialAppProvider[] = ["meta", "tiktok", "google"];
 
 export const APP_PROVIDER_INFO: Record<
   AppProvider,
@@ -39,11 +42,19 @@ export const APP_PROVIDER_INFO: Record<
   },
   google: {
     label: "Google",
-    networks: "YouTube",
+    networks: "YouTube e Google Ads",
     app: "App do Google",
     publicLabel: "ID do cliente OAuth",
     secretLabel: "Chave secreta do cliente",
     env: ["GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"],
+  },
+  tiktok_ads: {
+    label: "TikTok Ads",
+    networks: "TikTok Ads",
+    app: "App do TikTok for Business",
+    publicLabel: "App ID",
+    secretLabel: "Secret",
+    env: ["TIKTOK_ADS_APP_ID", "TIKTOK_ADS_APP_SECRET"],
   },
 };
 

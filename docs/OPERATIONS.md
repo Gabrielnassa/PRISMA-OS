@@ -48,10 +48,12 @@ Veja `.env.example`. As essenciais:
 | `META_IG_USER_ID` | para o @ do Instagram | ID numérico da conta comercial do Instagram **da agência** (quem faz a consulta) |
 | `META_GRAPH_VERSION` | não | Versão da Graph API (padrão `v23.0`) |
 | `META_ADS_VERSION` | não | Versão da API de Marketing da Meta usada em Campanhas (padrão `v27.0`; veja `docs/CAMPANHAS.md`) |
+| `GOOGLE_ADS_VERSION` | não | Versão da Google Ads API usada em Campanhas (padrão `v26`) |
 | `APP_SECRET_KEY` | para salvar chaves de IA, redes, campanhas, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
 | `META_APP_ID`, `META_APP_SECRET` | não | App da Meta (alternativa a salvar em Integrações; tem prioridade) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | não | App da TikTok (idem) |
-| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube (idem) |
+| `TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_APP_SECRET` | não | App do TikTok for Business, para ler anúncios (idem) |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube e o Google Ads (idem) |
 
 Variáveis definidas com valor vazio (como no `.env.example`) valem como não definidas.
 

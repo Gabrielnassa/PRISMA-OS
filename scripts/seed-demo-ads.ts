@@ -2,9 +2,10 @@
  * Campanhas fictícias para a agência de demonstração (npm run seed:demo) e
  * para os testes de tela. Os números saem de fórmulas fixas sobre "há quantos
  * dias", então são sempre os mesmos em relação a hoje. As contas ficam
- * marcadas como demonstração: nunca são lidas da Meta e a tela avisa.
+ * marcadas como demonstração: nunca são lidas das plataformas e a tela avisa.
  */
 import { addDays, dateInTimeZone, daysBetween } from "../src/lib/ads/dates";
+import type { AdPlatform } from "../src/lib/ads/platforms";
 import type { ResultType } from "../src/lib/ads/results";
 import { systemCtx, withTx, type Queryable } from "../src/server/db";
 import { diagnoseAccount } from "../src/server/services/ads-diagnoses";
@@ -34,11 +35,17 @@ interface DemoCampaign {
   /** Frequência nos 7 dias anteriores, quando diferente (cansaço do criativo). */
   previousFrequency?: number;
   learning?: number;
+  /** Pesquisa do Google: presença, perda por verba e por classificação (0 a 1). */
+  search?: { share: number; lostBudget: number; lostRank: number };
+  /** Termos buscados nos últimos 30 dias. */
+  terms?: Array<{ term: string; spend: number; clicks: number; conversions: number; status?: string }>;
   adset: string;
   ads: DemoAd[];
 }
 
 export interface DemoAccount {
+  /** Sem isto, Meta. */
+  platform?: AdPlatform;
   name: string;
   externalId: string;
   goal: {
@@ -61,7 +68,7 @@ export const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
   "Clínica Bem Viver": {
     name: "Clínica Bem Viver Ads",
     externalId: "demo-clinica",
-    goal: { result: "lead", cost: 25, roas: null, budget: 5400 },
+    goal: { result: "lead", cost: 25, roas: null, budget: 8600 },
     campaigns: [
       {
         name: "Consultas, formulário",
@@ -221,6 +228,86 @@ export const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
   },
 };
 
+/** Contas de outras plataformas, somadas às da Meta de alguns clientes. */
+export const DEMO_MORE: Array<{ client: string; account: DemoAccount }> = [
+  {
+    client: "Clínica Bem Viver",
+    account: {
+      platform: "google",
+      name: "Clínica Bem Viver, Google",
+      externalId: "demo-clinica-google",
+      goal: null,
+      campaigns: [
+        {
+          name: "Pesquisa, consultas na região",
+          objective: "SEARCH",
+          result: "lead",
+          dailyBudget: 70,
+          startedDaysAgo: 90,
+          // Custo bom e verba curta: há buscas que a campanha não alcança.
+          day: (ago) => ({
+            spend: 68 + 3 * wave(ago, 1.2),
+            cpm: 260 + 14 * wave(ago, 2.4),
+            ctr: 7.4 + 0.5 * wave(ago, 3.1),
+            results: spread(3.6, ago),
+          }),
+          frequency: 1,
+          search: { share: 0.46, lostBudget: 0.34, lostRank: 0.2 },
+          terms: [
+            { term: "clínica médica perto de mim", spend: 612.4, clicks: 171, conversions: 34 },
+            { term: "marcar consulta clínico geral", spend: 498.75, clicks: 139, conversions: 31 },
+            { term: "clínica bem viver", spend: 121.3, clicks: 88, conversions: 25, status: "ADDED" },
+            { term: "curso técnico de enfermagem", spend: 96.2, clicks: 31, conversions: 0 },
+            { term: "consulta grátis pelo sus", spend: 84.9, clicks: 27, conversions: 0 },
+            { term: "check-up preço", spend: 77.35, clicks: 22, conversions: 6 },
+            { term: "vaga recepcionista clínica", spend: 41.1, clicks: 14, conversions: 0, status: "EXCLUDED" },
+          ],
+          adset: "Consultas",
+          ads: [
+            {
+              name: "Anúncio de texto",
+              title: "Consulta na sua região | Agende hoje | Convênios",
+              body: "Clínico geral e especialidades, com hora marcada.",
+              share: 1,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    client: "Ótica Clara",
+    account: {
+      platform: "tiktok",
+      name: "Ótica Clara, TikTok",
+      externalId: "demo-otica-tiktok",
+      goal: null,
+      campaigns: [
+        {
+          name: "Provador em vídeo",
+          objective: "WEB_CONVERSIONS",
+          result: "purchase",
+          dailyBudget: 40,
+          startedDaysAgo: 40,
+          day: (ago) => {
+            const results = spread(0.9, ago);
+            return {
+              spend: 38 + 2 * wave(ago, 0.4),
+              cpm: 14 + wave(ago, 1.4),
+              ctr: 1.1 + 0.08 * wave(ago, 2.4),
+              results,
+              value: results * 120,
+            };
+          },
+          frequency: 1.5,
+          adset: "Moda e beleza, 18 a 34 anos",
+          ads: [{ name: "Três armações em 15 s", title: "Ótica Clara", body: "Qual combina com você?", share: 1 }],
+        },
+      ],
+    },
+  },
+];
+
 type Day = {
   date: string;
   spend: number;
@@ -304,11 +391,14 @@ async function insertEntity(
 
 async function insertDays(
   tx: Queryable,
-  o: { org: string; client: string; entity: string; campaign: DemoCampaign; today: string },
+  o: { org: string; client: string; entity: string; campaign: DemoCampaign; today: string; platform: AdPlatform },
   days: Day[],
+  search?: DemoCampaign["search"],
 ) {
+  // O Google não informa pessoas únicas.
+  const hasReach = o.platform !== "google";
   const reach = new Map<string, Record<string, number>>();
-  for (const w of reachWindows(o.today)) {
+  for (const w of hasReach ? reachWindows(o.today) : []) {
     const inside = days.filter((d) => d.date >= w.range.since && d.date <= w.range.until);
     if (inside.length === 0) continue;
     const isPrevious = daysBetween(w.date, o.today) > 1;
@@ -320,9 +410,9 @@ async function insertDays(
   }
   await tx.query(
     `INSERT INTO ad_metrics_daily (entity_id, date, organization_id, client_id, spend, impressions, reach, frequency, clicks, link_clicks, results, result_type,
-       conversion_value, reach_windows)
+       conversion_value, reach_windows, search_share, search_lost_budget, search_lost_rank)
      SELECT $1, r.date, $2, $3, r.spend, r.impressions, r.reach, CASE WHEN r.reach > 0 THEN r.impressions::numeric / r.reach ELSE 0 END, r.clicks, r.link_clicks,
-            r.results, $4, r.value, r.reach_windows
+            r.results, $4, r.value, r.reach_windows, $6, $7, $8
      FROM jsonb_to_recordset($5::jsonb) AS r(date date, spend numeric, impressions bigint, reach bigint, clicks bigint, link_clicks bigint, results numeric,
        value numeric, reach_windows jsonb)`,
     [
@@ -335,7 +425,7 @@ async function insertDays(
           date: d.date,
           spend: d.spend,
           impressions: d.impressions,
-          reach: Math.round(d.impressions / 1.15),
+          reach: hasReach ? Math.round(d.impressions / 1.15) : 0,
           clicks: d.clicks,
           link_clicks: d.linkClicks,
           results: d.results,
@@ -343,6 +433,9 @@ async function insertDays(
           reach_windows: reach.get(d.date) ?? {},
         })),
       ),
+      search?.share ?? null,
+      search?.lostBudget ?? null,
+      search?.lostRank ?? null,
     ],
   );
 }
@@ -357,12 +450,13 @@ export async function seedDemoAccount(o: {
   const now = o.now ?? new Date();
   const today = dateInTimeZone(now, ZONE);
   const { organizationId: org, clientId: client, account } = o;
+  const platform = account.platform ?? "meta";
   const accountId = await withTx(systemCtx("seed.ads"), async (tx) => {
     const syncedAt = new Date(now.getTime() - 2 * 3_600_000).toISOString();
     const { rows } = await tx.query<{ id: string }>(
-      `INSERT INTO ad_accounts (organization_id, client_id, external_id, name, currency, timezone, is_demo, sync_status, backfilled_at, last_synced_at)
-       VALUES ($1, $2, $3, $4, 'BRL', $5, true, 'ok', $6, $6) RETURNING id`,
-      [org, client, account.externalId, account.name, ZONE, syncedAt],
+      `INSERT INTO ad_accounts (organization_id, client_id, platform, external_id, name, currency, timezone, is_demo, sync_status, backfilled_at, last_synced_at)
+       VALUES ($1, $2, $3, $4, $5, 'BRL', $6, true, 'ok', $7, $7) RETURNING id`,
+      [org, client, platform, account.externalId, account.name, ZONE, syncedAt],
     );
     const id = rows[0]!.id;
     if (account.goal)
@@ -392,7 +486,7 @@ export async function seedDemoAccount(o: {
         {
           name: c.adset,
           result_type: c.result,
-          learning_stage: c.learning === undefined ? "SUCCESS" : "LEARNING",
+          learning_stage: platform !== "meta" ? null : c.learning === undefined ? "SUCCESS" : "LEARNING",
           learning_results: c.learning ?? null,
           starts_at: starts,
         },
@@ -413,10 +507,19 @@ export async function seedDemoAccount(o: {
         if (ad.share === 0) continue;
         const days = adDays(c, ad, today);
         lists.push(days);
-        await insertDays(tx, { org, client, entity, campaign: c, today }, days);
+        await insertDays(tx, { org, client, entity, campaign: c, today, platform }, days);
       }
       const total = sum(lists);
-      for (const entity of [adset, campaign]) await insertDays(tx, { org, client, entity, campaign: c, today }, total);
+      const shared = { org, client, campaign: c, today, platform };
+      await insertDays(tx, { ...shared, entity: adset }, total);
+      await insertDays(tx, { ...shared, entity: campaign }, total, c.search);
+      if (c.terms)
+        await tx.query(
+          `INSERT INTO ad_search_terms (entity_id, term, organization_id, client_id, status, since, until, spend, impressions, clicks, conversions)
+           SELECT $1, r.term, $2, $3, coalesce(r.status, 'NONE'), $4, $5, r.spend, r.clicks * 13, r.clicks, r.conversions
+           FROM jsonb_to_recordset($6::jsonb) AS r(term text, status text, spend numeric, clicks bigint, conversions numeric)`,
+          [campaign, org, client, addDays(today, -30), addDays(today, -1), JSON.stringify(c.terms)],
+        );
     }
     return id;
   });

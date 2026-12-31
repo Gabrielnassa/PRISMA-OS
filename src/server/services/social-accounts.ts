@@ -14,7 +14,7 @@ import {
 import { open, randomToken, seal, sha256 } from "../crypto/secrets";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
-import { appCredentials, publicBase, redirectUri, type AppProvider } from "./integration-apps";
+import { appCredentials, publicBase, redirectUri, type SocialAppProvider } from "./integration-apps";
 import { exchangeMetaCode, listMetaPages, metaAuthUrl, type MetaPage } from "../integrations/social/meta";
 import {
   exchangeTikTokCode,
@@ -23,7 +23,8 @@ import {
   tiktokCreatorInfo,
   tiktokUser,
 } from "../integrations/social/tiktok";
-import { exchangeGoogleCode, refreshGoogle, youtubeAuthUrl, youtubeChannel } from "../integrations/social/youtube";
+import { exchangeGoogleCode, googleAuthUrl, refreshGoogle } from "../integrations/google-oauth";
+import { YOUTUBE_RECONNECT, YOUTUBE_SCOPES, youtubeChannel } from "../integrations/social/youtube";
 
 /**
  * Contas dos clientes nas redes, conectadas pelo login oficial de cada
@@ -39,7 +40,7 @@ export const NETWORK_LABELS: Record<Network, string> = {
   tiktok: "TikTok",
   youtube: "YouTube",
 };
-export const NETWORK_PROVIDER: Record<Network, AppProvider> = {
+export const NETWORK_PROVIDER: Record<Network, SocialAppProvider> = {
   instagram: "meta",
   facebook: "meta",
   tiktok: "tiktok",
@@ -130,7 +131,7 @@ export async function listAllAccounts(auth: AuthContext): Promise<Array<SocialAc
 // Login nas plataformas
 // ---------------------------------------------------------------------------
 
-async function credentialsOrThrow(orgId: string, provider: AppProvider) {
+async function credentialsOrThrow(orgId: string, provider: SocialAppProvider) {
   const creds = await appCredentials(orgId, provider);
   if (!creds) {
     const name = provider === "meta" ? "Meta" : provider === "tiktok" ? "TikTok" : "Google";
@@ -141,7 +142,7 @@ async function credentialsOrThrow(orgId: string, provider: AppProvider) {
   return creds;
 }
 
-function requireRedirect(provider: AppProvider): string {
+function requireRedirect(provider: SocialAppProvider): string {
   const base = publicBase();
   const uri = redirectUri(provider);
   if (!uri)
@@ -156,7 +157,11 @@ function requireRedirect(provider: AppProvider): string {
 }
 
 /** Começa a conexão: devolve o endereço do login oficial da plataforma. */
-export async function startConnection(auth: AuthContext, clientId: string, provider: AppProvider): Promise<string> {
+export async function startConnection(
+  auth: AuthContext,
+  clientId: string,
+  provider: SocialAppProvider,
+): Promise<string> {
   assertCan(auth.role, "social.connect");
   const creds = await credentialsOrThrow(auth.organizationId, provider);
   const uri = requireRedirect(provider);
@@ -184,7 +189,13 @@ export async function startConnection(auth: AuthContext, clientId: string, provi
   if (provider === "meta") return metaAuthUrl({ appId: creds.publicId, redirectUri: uri, state, version });
   if (provider === "tiktok") return tiktokAuthUrl({ clientKey: creds.publicId, redirectUri: uri, state });
   const challenge = crypto.createHash("sha256").update(verifier!).digest("base64url");
-  return youtubeAuthUrl({ clientId: creds.publicId, redirectUri: uri, state, codeChallenge: challenge });
+  return googleAuthUrl({
+    clientId: creds.publicId,
+    redirectUri: uri,
+    state,
+    codeChallenge: challenge,
+    scopes: YOUTUBE_SCOPES,
+  });
 }
 
 export type ConnectionOutcome =
@@ -196,7 +207,7 @@ type PendingPage = Omit<MetaPage, "pageToken"> & { pageToken: string };
 /** Volta do login: confere o pedido, troca o código pelo acesso e guarda a conta. */
 export async function finishConnection(
   auth: AuthContext,
-  provider: AppProvider,
+  provider: SocialAppProvider,
   input: { code?: string | null; state?: string | null; error?: string | null },
 ): Promise<ConnectionOutcome> {
   assertCan(auth.role, "social.connect");
@@ -296,13 +307,16 @@ export async function finishConnection(
   }
 
   const verifier = st.verifier_sealed ? open(st.verifier_sealed, stateContext(st.id)) : "";
-  const g = await exchangeGoogleCode({
-    clientId: creds.publicId,
-    clientSecret: creds.secret,
-    code: input.code,
-    redirectUri: uri,
-    codeVerifier: verifier,
-  });
+  const g = await exchangeGoogleCode(
+    {
+      clientId: creds.publicId,
+      clientSecret: creds.secret,
+      code: input.code,
+      redirectUri: uri,
+      codeVerifier: verifier,
+    },
+    YOUTUBE_RECONNECT,
+  );
   if (!g.refreshToken)
     throw new IntegrationError(
       "O Google não liberou o acesso contínuo. Remova o acesso do app na conta Google e conecte de novo.",
@@ -560,7 +574,10 @@ export async function accountAccess(tx: Queryable, accountId: string): Promise<A
     const t =
       row.network === "tiktok"
         ? await refreshTikTok({ clientKey: creds.publicId, clientSecret: creds.secret, refreshToken: refresh })
-        : await refreshGoogle({ clientId: creds.publicId, clientSecret: creds.secret, refreshToken: refresh });
+        : await refreshGoogle(
+            { clientId: creds.publicId, clientSecret: creds.secret, refreshToken: refresh },
+            YOUTUBE_RECONNECT,
+          );
     token = t.accessToken;
     const newRefresh = "refreshToken" in t && t.refreshToken ? t.refreshToken : refresh;
     await tx.query(
