@@ -13,12 +13,14 @@ import {
   type InsightRow,
   type Page,
 } from "./ads-reader";
+import type { StorySpec } from "@/lib/ads/ad-spec";
 import { form, readJson, socialFetch } from "./social/http";
 
 /**
  * API de Marketing da Meta: contas de anúncios, campanhas, conjuntos,
- * anúncios e números (insights). A única escrita é updateEntity (situação e
- * verba diária), chamada só por ads-actions.ts depois da aprovação. O token vai no cabeçalho, toda
+ * anúncios e números (insights). As escritas são updateEntity (situação e
+ * verba diária, ads-actions.ts) e a criação de anúncio pausado
+ * (ads-launches.ts), sempre depois da aprovação. O token vai no cabeçalho, toda
  * chamada leva appsecret_proof (um token vazado sem a chave do app não serve)
  * e as páginas seguintes são pedidas pelo cursor, nunca pela URL que a Meta
  * devolve (ela traz o token). Nenhum token entra em mensagem de erro ou log.
@@ -214,6 +216,21 @@ function mapInsight(level: AdLevel, r: RawInsight): InsightRow | null {
   };
 }
 
+function multipart(fields: URLSearchParams, file: { field: string; data: Buffer; type: string; name: string }) {
+  const body = new FormData();
+  for (const [k, v] of fields) body.set(k, v);
+  body.set(file.field, new Blob([new Uint8Array(file.data)], { type: file.type }), file.name);
+  return body;
+}
+
+/** O conteúdo de um anúncio existente, para servir de modelo. */
+export interface AdModel {
+  accountId: string | null;
+  adsetId: string | null;
+  spec: StorySpec | null;
+  urlTags: string | null;
+}
+
 export class MetaAdsClient implements AdsReader {
   /** Períodos maiores vão por relatório assíncrono. */
   readonly directDays = 7;
@@ -238,6 +255,7 @@ export class MetaAdsClient implements AdsReader {
     params: Record<string, string | number | boolean | undefined>,
     action: string,
     method: "GET" | "POST" = "GET",
+    file?: { field: string; data: Buffer; type: string; name: string },
   ): Promise<T> {
     const { token, appSecret, version } = this.o;
     const proof = crypto.createHmac("sha256", appSecret).update(token).digest("hex");
@@ -247,7 +265,13 @@ export class MetaAdsClient implements AdsReader {
     const res =
       method === "GET"
         ? await socialFetch(`${url}?${query}`, { headers, network: "a Meta", timeoutMs: 90_000 })
-        : await socialFetch(url, { method, headers, body: query, network: "a Meta", timeoutMs: 90_000 });
+        : await socialFetch(url, {
+            method,
+            headers,
+            body: file ? multipart(query, file) : query,
+            network: "a Meta",
+            timeoutMs: file ? 240_000 : 90_000,
+          });
     this.usage = readUsage(res.headers);
     const body = await readJson<T & GraphBody>(res);
     if (!res.ok || body.error) throw adsError(res.status, body.error ?? {}, action, this.usage);
@@ -361,6 +385,99 @@ export class MetaAdsClient implements AdsReader {
   /** Muda a situação ou a verba diária (na menor unidade da moeda). */
   async updateEntity(id: string, change: { status: "ACTIVE" | "PAUSED" } | { daily_budget: number }): Promise<void> {
     await this.call(id, change, "mudar a campanha", "POST");
+  }
+
+  async adModel(adId: string): Promise<AdModel> {
+    const r = await this.call<{
+      account_id?: string;
+      adset_id?: string;
+      creative?: { object_story_spec?: StorySpec; url_tags?: string };
+    }>(adId, { fields: "account_id,adset_id,creative{object_story_spec,url_tags}" }, "ler o anúncio modelo");
+    return {
+      accountId: text(r.account_id),
+      adsetId: text(r.adset_id),
+      spec: r.creative?.object_story_spec ?? null,
+      urlTags: text(r.creative?.url_tags),
+    };
+  }
+
+  /** Envia a imagem para a biblioteca da conta. A mesma imagem devolve sempre o mesmo código. */
+  async uploadImage(accountId: string, data: Buffer): Promise<string> {
+    const r = await this.call<{ images?: Record<string, { hash?: string }> }>(
+      `act_${accountId}/adimages`,
+      { bytes: data.toString("base64") },
+      "enviar a imagem",
+      "POST",
+    );
+    const hash = Object.values(r.images ?? {})[0]?.hash;
+    if (!hash)
+      throw new IntegrationError("A Meta não devolveu o código da imagem.", true, { providerCode: "meta_error" });
+    return hash;
+  }
+
+  async uploadVideo(accountId: string, name: string, file: { data: Buffer; mimeType: string }): Promise<string> {
+    const r = await this.call<{ id?: string; video_id?: string }>(
+      `act_${accountId}/advideos`,
+      { name },
+      "enviar o vídeo",
+      "POST",
+      {
+        field: "source",
+        data: file.data,
+        type: file.mimeType,
+        name: file.mimeType === "video/quicktime" ? "video.mov" : "video.mp4",
+      },
+    );
+    const id = r.id ?? r.video_id;
+    if (!id) throw new IntegrationError("A Meta não devolveu o código do vídeo.", true, { providerCode: "meta_error" });
+    return id;
+  }
+
+  /** Situação do vídeo enviado e a capa que a Meta criou para ele. */
+  async videoState(videoId: string): Promise<{ status: string; picture: string | null }> {
+    const r = await this.call<{ status?: { video_status?: string }; picture?: string }>(
+      videoId,
+      { fields: "status,picture" },
+      "acompanhar o vídeo",
+    );
+    return { status: r.status?.video_status ?? "processing", picture: text(r.picture) };
+  }
+
+  async createCreative(accountId: string, name: string, spec: StorySpec, urlTags: string | null): Promise<string> {
+    const r = await this.call<{ id?: string }>(
+      `act_${accountId}/adcreatives`,
+      { name, object_story_spec: JSON.stringify(spec), url_tags: urlTags ?? undefined },
+      "montar o anúncio",
+      "POST",
+    );
+    if (!r.id)
+      throw new IntegrationError("A Meta não devolveu o conteúdo do anúncio.", true, { providerCode: "meta_error" });
+    return r.id;
+  }
+
+  /** Anúncio do conjunto que já usa este conteúdo: evita criar dois quando a resposta anterior se perdeu. */
+  async adWithCreative(adsetId: string, creativeId: string): Promise<string | null> {
+    const r = await this.page<{ id?: string; creative?: { id?: string } }, string>(
+      `${adsetId}/ads`,
+      { fields: "id,creative{id}", limit: 200 },
+      "conferir os anúncios do conjunto",
+      null,
+      (a) => (a.id && a.creative?.id === creativeId ? a.id : null),
+    );
+    return r.rows[0] ?? null;
+  }
+
+  /** Cria o anúncio, sempre pausado. */
+  async createPausedAd(accountId: string, o: { name: string; adsetId: string; creativeId: string }): Promise<string> {
+    const r = await this.call<{ id?: string }>(
+      `act_${accountId}/ads`,
+      { name: o.name, adset_id: o.adsetId, creative: JSON.stringify({ creative_id: o.creativeId }), status: "PAUSED" },
+      "criar o anúncio",
+      "POST",
+    );
+    if (!r.id)
+      throw new IntegrationError("A Meta não devolveu o número do anúncio.", true, { providerCode: "meta_error" });
+    return r.id;
   }
 
   async entities(accountId: string, level: AdLevel, after: string | null, limit = 200): Promise<Page<EntityInfo>> {

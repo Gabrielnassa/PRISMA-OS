@@ -33,6 +33,8 @@ const PAGES: Hit[] = [
   ["Comparar IAs", "/comparar"],
   ["Glossário", "/glossario"],
   ["Integrações", "/integracoes"],
+  ["Financeiro", "/financeiro"],
+  ["Contratos e mensalidades", "/financeiro/contratos"],
   ["Custos", "/custos"],
   ["Equipe", "/usuarios"],
   ["Atividade", "/historico"],

@@ -573,6 +573,7 @@ describe("privacidade", () => {
       landingPages: 1,
       npsResponses: 0,
       resultMonths: 0,
+      charges: 0,
     });
     await deleteClient(owner, clientId, "Café da Esquina");
     const { n } = await sys((tx) =>

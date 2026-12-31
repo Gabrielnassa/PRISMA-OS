@@ -109,6 +109,7 @@ export interface ClientDeletionSummary {
   partners: number;
   /** Meses com números de resultado informados. */
   resultMonths: number;
+  charges: number;
   /** Gerações na fila ou em andamento: a exclusão espera por elas. */
   inProgress: boolean;
 }
@@ -126,6 +127,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     landing_pages: number;
     partners: number;
     result_months: number;
+    charges: number;
     busy: boolean;
   }>(
     tx,
@@ -140,6 +142,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
             (SELECT count(*)::int FROM landing_pages WHERE client_id = $1) AS landing_pages,
             (SELECT count(*)::int FROM partners WHERE client_id = $1) AS partners,
             (SELECT count(*)::int FROM client_monthly_results WHERE client_id = $1) AS result_months,
+            (SELECT count(*)::int FROM client_charges WHERE client_id = $1) AS charges,
             EXISTS (SELECT 1 FROM content_items WHERE client_id = $1 AND status = 'generating')
               OR EXISTS (SELECT 1 FROM jobs WHERE client_id = $1 AND type NOT IN ('ads.sync', 'seo.sync') AND status IN ('queued', 'running')) AS busy`,
     [client.id],
@@ -157,6 +160,7 @@ async function summarize(tx: Queryable, client: { id: string; name: string }): P
     landingPages: r.landing_pages,
     partners: r.partners,
     resultMonths: r.result_months,
+    charges: r.charges,
     inProgress: r.busy,
   };
 }
@@ -225,6 +229,7 @@ export async function deleteClient(
         landingPages: summary.landingPages,
         partners: summary.partners,
         resultMonths: summary.resultMonths,
+        charges: summary.charges,
       },
     });
     return { summary, keys };

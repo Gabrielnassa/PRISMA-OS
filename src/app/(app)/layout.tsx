@@ -4,15 +4,17 @@ import { can, ROLE_LABELS } from "@/server/authz/permissions";
 import { Sidebar, type ShellInfo } from "@/components/shell/sidebar";
 import { ToastProvider } from "@/components/toast";
 import { pendingAdActions } from "@/server/services/ads-actions";
+import { overdueCount } from "@/server/services/finance";
 import { menuCounts, unreadCount } from "@/server/services/inbox";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAuth();
-  const [provider, unread, counts, adActions] = await Promise.all([
+  const [provider, unread, counts, adActions, overdue] = await Promise.all([
     providerStatus(auth.organizationId),
     unreadCount(auth),
     menuCounts(auth),
     pendingAdActions(auth),
+    overdueCount(auth),
   ]);
   const info: ShellInfo = {
     organizationName: auth.organizationName,
@@ -24,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     counts: {
       "/aprovacoes": { n: counts.approvals, label: "aguardando aprovação" },
       "/campanhas": { n: adActions, label: adActions === 1 ? "mudança para decidir" : "mudanças para decidir" },
+      "/financeiro": { n: overdue, label: overdue === 1 ? "cobrança vencida" : "cobranças vencidas" },
       "/publicacoes": { n: counts.failedPublications, label: "com falha" },
     },
     ai: provider.configured

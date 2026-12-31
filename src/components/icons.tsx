@@ -15,6 +15,13 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
 });
 
 export const Icon = {
+  finance: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <rect x="3" y="6" width="18" height="13" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M7 15h4" />
+    </svg>
+  ),
   dashboard: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />

@@ -362,7 +362,7 @@ async function readState(
 }
 
 /** Abre a conexão, exige a permissão de mudança e marca a reconexão se o token caiu. */
-async function withMeta<T>(
+export async function withMeta<T>(
   organizationId: string,
   connectionId: string | null,
   fn: (client: MetaAdsClient) => Promise<T>,
@@ -468,8 +468,10 @@ export async function pendingAdActions(auth: AuthContext): Promise<number> {
       (
         await one<{ n: number }>(
           tx,
-          `SELECT count(*)::int AS n FROM ad_actions x JOIN clients c ON c.id = x.client_id AND c.status <> 'archived'
-           WHERE x.organization_id = $1 AND x.status IN ('pending', 'unknown')`,
+          `SELECT count(*)::int AS n FROM (
+             SELECT client_id FROM ad_actions WHERE organization_id = $1 AND status IN ('pending', 'unknown')
+             UNION ALL SELECT client_id FROM ad_launches WHERE organization_id = $1 AND status = 'pending') x
+           JOIN clients c ON c.id = x.client_id AND c.status <> 'archived'`,
           [auth.organizationId],
         )
       ).n,

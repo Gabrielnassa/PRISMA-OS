@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AutoRefresh } from "@/components/ads/auto-refresh";
 import { CampaignTable, type Sort, type SortKey } from "@/components/ads/campaign-table";
 import { Alert, Badge, EmptyState, LinkButton, PageHeader, Select } from "@/components/ui";
+import { AdLaunchList } from "@/components/ads/launch-list";
+import { listAdLaunches } from "@/server/services/ads-launches";
 import { AdActionList } from "@/components/ads/action-list";
 import { listAdActions } from "@/server/services/ads-actions";
 import { FilterForm } from "@/components/filter-form";
@@ -95,8 +97,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     ? { key, dir: sp.dir === "asc" || sp.dir === "desc" ? sp.dir : FIRST_DIR(key) }
     : undefined;
 
-  const [openActions, accounts, rows, connection, platforms, store] = await Promise.all([
+  const [openActions, openLaunches, accounts, rows, connection, platforms, store] = await Promise.all([
     listAdActions(auth, { open: true, clientId }),
+    listAdLaunches(auth, { open: true, clientId }),
     listAdAccounts(auth, clientId),
     listCampaigns(auth, { clientId, platform, verdict, period }),
     adsConnectionState(auth),
@@ -145,6 +148,14 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         />
       ) : (
         <>
+          {openLaunches.length ? (
+            <section aria-labelledby="anuncios-novos" className="mb-8">
+              <h2 id="anuncios-novos" className="mb-2 text-base font-semibold text-fg">
+                Anúncios novos para decidir
+              </h2>
+              <AdLaunchList items={openLaunches} canApprove={can(auth.role, "ads.approve")} showCreative />
+            </section>
+          ) : null}
           {openActions.length ? (
             <section aria-labelledby="mudancas" className="mb-8">
               <h2 id="mudancas" className="mb-2 text-base font-semibold text-fg">

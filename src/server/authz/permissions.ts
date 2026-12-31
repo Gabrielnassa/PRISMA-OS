@@ -24,6 +24,9 @@ const MATRIX = {
   "users.manage": ["owner", "admin"],
   "costs.manage": ["owner", "admin"],
   "costs.view": ["owner", "admin"],
+  // Mensalidades, despesas e margem da agência.
+  "finance.view": ["owner", "admin"],
+  "finance.manage": ["owner", "admin"],
   "client.create": ["owner", "admin"],
   "client.archive": ["owner", "admin"],
   "client.delete": ["owner", "admin"],

@@ -41,6 +41,7 @@ export function DeleteClientCard({ clientId, summary }: { clientId: string; summ
               <li>{plural(summary.partners, "parceria", "parcerias")}, com contato e autorizações de uso</li>
             ) : null}
             {summary.resultMonths ? <li>resultados de {plural(summary.resultMonths, "mês", "meses")}</li> : null}
+            {summary.charges ? <li>{plural(summary.charges, "cobrança", "cobranças")} do financeiro</li> : null}
             {summary.npsResponses ? (
               <li>{plural(summary.npsResponses, "resposta", "respostas")} de NPS, com comentários</li>
             ) : null}

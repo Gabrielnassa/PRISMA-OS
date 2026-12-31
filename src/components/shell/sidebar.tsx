@@ -69,6 +69,7 @@ const SECTIONS: Array<{ id: string; title?: string; closed?: boolean; items: Ite
     closed: true,
     items: [
       { href: "/integracoes", label: "Integrações", icon: "integrations" },
+      { href: "/financeiro", label: "Financeiro", icon: "finance", admin: true },
       { href: "/custos", label: "Custos", icon: "costs", admin: true },
       { href: "/usuarios", label: "Equipe", icon: "users", admin: true },
       { href: "/historico", label: "Atividade", icon: "reports", principal: true },

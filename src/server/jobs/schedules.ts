@@ -4,6 +4,7 @@ import { runMaintenance } from "../services/maintenance";
 import { enqueueDueAdsSyncs } from "../services/ads-sync";
 import { enqueueDueSeoSyncs } from "../services/seo";
 import { sendDigests } from "../services/digest";
+import { runFinance } from "../services/finance";
 import { copyNewFiles } from "../services/file-copies";
 import { syncDuePostHistory } from "../services/best-time";
 
@@ -37,6 +38,7 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
   },
   { key: "historico-posts", next: everyMinutes(60), startNow: true, run: (now) => syncDuePostHistory(now) },
   { key: "copia-arquivos", next: everyMinutes(60), startNow: true, run: (now) => copyNewFiles(now) },
+  { key: "financeiro", next: dailyAt(6, 40), startNow: true, run: (now) => runFinance(now) },
   { key: "resumo", next: dailyAt(7, 30), run: (now) => sendDigests(now) },
 ];
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/ads/auto-refresh";
+import { AdLaunchList } from "@/components/ads/launch-list";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
 import { Alert, Badge, Dot, PageHeader, formatDateTime, formatRelative, formatUsd } from "@/components/ui";
@@ -10,9 +11,11 @@ import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
 import { getCreative, mediaOptions, type CreativeDetail, type CreativeMedia } from "@/server/services/creatives";
+import { launchOptions, listAdLaunches } from "@/server/services/ads-launches";
 import { listMedia } from "@/server/services/media";
 import { decideCreativeAction } from "../actions";
 import { TextForm } from "./text-form";
+import { LaunchForm } from "./launch-form";
 import { ImageForm, VideoForm } from "./media-forms";
 
 export const metadata: Metadata = { title: "Criativo" };
@@ -42,7 +45,12 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
       )
     : [];
   const vertical = k.media.filter((m) => m.kind === "image" && m.ratio === "9:16" && m.status === "done" && m.assetId);
-  const working = k.media.some((m) => m.status === "pending" || m.status === "running");
+  const launches = can(auth.role, "ads.view") ? await listAdLaunches(auth, { creativeId: k.id }) : [];
+  const launch =
+    k.status === "approved" && !k.isDemo && can(auth.role, "ads.manage") ? await launchOptions(auth, k.id) : null;
+  const working =
+    k.media.some((m) => m.status === "pending" || m.status === "running") ||
+    launches.some((l) => l.status === "running");
   return (
     <>
       <PageHeader
@@ -145,6 +153,27 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           )}
         </section>
       </div>
+      {launch || launches.length ? (
+        <section aria-labelledby="meta" className="mt-10">
+          <h2 id="meta" className="mb-3 text-base font-semibold text-fg">
+            Anúncio na Meta
+          </h2>
+          {launches.length ? (
+            <div className="mb-6">
+              <AdLaunchList items={launches} canApprove={can(auth.role, "ads.approve")} />
+            </div>
+          ) : null}
+          {launch?.models.length && launch.files.length ? (
+            <LaunchForm creativeId={k.id} name={k.angle} options={launch} canApply={can(auth.role, "ads.approve")} />
+          ) : launch ? (
+            <p className="max-w-prose text-base text-muted">
+              {launch.models.length
+                ? "Gere ou envie uma imagem em JPG ou PNG, ou um vídeo em MP4, para levar este criativo à Meta."
+                : "Para levar este criativo à Meta, o cliente precisa de uma conta de anúncios ligada em Campanhas, com pelo menos um anúncio que sirva de modelo."}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
     </>
   );
 }

@@ -3,8 +3,9 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/server/auth/next";
-import { runAction, str, type ActionState } from "@/server/actions";
+import { bool, runAction, str, type ActionState } from "@/server/actions";
 import type { CreativeStatus, Ratio } from "@/lib/creatives";
+import { decideAdLaunch, requestAdLaunch } from "@/server/services/ads-launches";
 import { createCreatives, decideCreative, requestCreativeMedia, updateCreative } from "@/server/services/creatives";
 
 export async function createCreativesAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -72,5 +73,37 @@ export async function requestMediaAction(_prev: ActionState, form: FormData): Pr
     );
     refresh();
     return { message: video ? "Vídeo pedido. Leva alguns minutos." : "Imagem pedida. Leva cerca de um minuto." };
+  });
+}
+
+export async function requestAdLaunchAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const { message } = await requestAdLaunch(
+      auth,
+      {
+        creativeId: str(form, "creativeId"),
+        modelId: str(form, "modelId"),
+        assetId: str(form, "assetId"),
+        name: str(form, "name"),
+        link: str(form, "link"),
+        rightsConfirmed: bool(form, "rightsConfirmed"),
+      },
+      { apply: str(form, "op") === "apply" },
+    );
+    refresh();
+    return { message };
+  });
+}
+
+export async function adLaunchOpAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const op = str(form, "op");
+    try {
+      return await decideAdLaunch(auth, str(form, "id"), op === "approve" || op === "retry" ? op : "reject");
+    } finally {
+      refresh();
+    }
   });
 }
