@@ -20,6 +20,10 @@ não oferece PostgreSQL e troca a pasta do site a cada atualização. Quem prefe
 O plano gratuito serve para testar: 500 MB de banco, 1 GB de arquivos de até 50 MB, sem backup, e o projeto pausa após
 uma semana parado. Para clientes reais, use o Pro.
 
+O gratuito também aceita só **dois projetos ativos por pessoa**, somando todas as organizações em que ela é dona ou
+administradora. Se o Supabase recusar o terceiro, pause um dos outros, passe para o Pro ou crie o projeto na conta do
+sócio.
+
 ## Parte 2: preparar
 
 No Terminal do Codespace, com o PRISMA atualizado:
@@ -112,5 +116,6 @@ Se a conta principal usa duas etapas e perdeu o celular e os códigos de reserva
 
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a
 API de arquivos do Supabase. A cópia, o primeiro acesso, o envio de imagens, o reinício do site e a tarefa agendada
-passaram. **Ainda não foi testado numa conta real da Hostinger e do Supabase.** A saúde do sistema mostra o resultado na
+passaram. Os testes de integração passam também no PostgreSQL 17, a versão dos projetos novos do Supabase. **Ainda não foi
+testado numa conta real da Hostinger e do Supabase.** A saúde do sistema mostra o resultado na
 primeira publicação.
