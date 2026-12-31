@@ -3,9 +3,15 @@
 import { useActionState } from "react";
 import { Field, Input, Textarea } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
-import { orgSettingsAction, passwordAction } from "./actions";
+import { emailAction, orgSettingsAction, passwordAction } from "./actions";
 
-export function OrgSettingsForm({ org, canEdit }: { org: { name: string; globalContext: string; requireDistinctApprover: boolean }; canEdit: boolean }) {
+export function OrgSettingsForm({
+  org,
+  canEdit,
+}: {
+  org: { name: string; globalContext: string; requireDistinctApprover: boolean };
+  canEdit: boolean;
+}) {
   const [state, action] = useActionState(orgSettingsAction, { status: "idle" });
   return (
     <ActionForm action={action} state={state} className="grid gap-4 p-5">
@@ -18,13 +24,24 @@ export function OrgSettingsForm({ org, canEdit }: { org: { name: string; globalC
           htmlFor="o-context"
           hint="Regras que valem para todos os clientes (ex.: linguagem inclusiva, cuidados com temas de saúde)."
         >
-          <Textarea id="o-context" name="globalContext" defaultValue={org.globalContext} maxLength={20000} className="min-h-40" />
+          <Textarea
+            id="o-context"
+            name="globalContext"
+            defaultValue={org.globalContext}
+            maxLength={20000}
+            className="min-h-40"
+          />
         </Field>
-        <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" name="requireDistinctApprover" defaultChecked={org.requireDistinctApprover} className="mt-0.5 accent-iris-400" />
+        <label className="flex items-start gap-3 text-base">
+          <input
+            type="checkbox"
+            name="requireDistinctApprover"
+            defaultChecked={org.requireDistinctApprover}
+            className="mt-0.5 accent-accent"
+          />
           <span>
-            <span className="font-medium text-ink-100">Exigir aprovador diferente de quem solicitou</span>
-            <span className="block text-ink-400">Impede que a mesma pessoa envie e aprove a própria peça.</span>
+            <span className="font-medium text-fg">Exigir aprovador diferente de quem solicitou</span>
+            <span className="block text-muted">Impede que a mesma pessoa envie e aprove a própria peça.</span>
           </span>
         </label>
       </fieldset>
@@ -41,7 +58,12 @@ export function OrgSettingsForm({ org, canEdit }: { org: { name: string; globalC
 export function PasswordForm({ redirectTo, stacked = false }: { redirectTo?: string; stacked?: boolean }) {
   const [state, action] = useActionState(passwordAction, { status: "idle" });
   return (
-    <ActionForm action={action} state={state} resetOnSuccess className={stacked ? "grid gap-4 p-5" : "grid gap-4 p-5 md:grid-cols-3"}>
+    <ActionForm
+      action={action}
+      state={state}
+      resetOnSuccess
+      className={stacked ? "grid gap-4 p-5" : "grid gap-4 p-5 md:grid-cols-3"}
+    >
       {redirectTo ? <input type="hidden" name="redirectTo" value={redirectTo} /> : null}
       <Field label="Senha atual" htmlFor="pw-current">
         <Input id="pw-current" name="current" type="password" autoComplete="current-password" required />
@@ -59,6 +81,26 @@ export function PasswordForm({ redirectTo, stacked = false }: { redirectTo?: str
         <SubmitButton variant={stacked ? "primary" : "secondary"} className={stacked ? "h-10 w-full" : undefined}>
           {stacked ? "Salvar e continuar" : "Alterar senha"}
         </SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function EmailForm() {
+  const [state, action] = useActionState(emailAction, { status: "idle" });
+  return (
+    <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-5 md:grid-cols-2">
+      <Field label="Novo e-mail de login" htmlFor="em-new">
+        <Input id="em-new" name="email" type="email" autoComplete="email" required maxLength={200} />
+      </Field>
+      <Field label="Sua senha" htmlFor="em-password" hint="Para confirmar que é você.">
+        <Input id="em-password" name="password" type="password" autoComplete="current-password" required />
+      </Field>
+      <div className="md:col-span-2">
+        <FormMessage state={state} />
+      </div>
+      <div>
+        <SubmitButton variant="secondary">Trocar login</SubmitButton>
       </div>
     </ActionForm>
   );

@@ -20,7 +20,9 @@ function strict(node: unknown): unknown {
     if (!KEEP.has(key)) continue;
     if (key === "format" && !FORMATS.has(String(value))) continue;
     if (key === "properties") {
-      out.properties = Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, strict(v)]));
+      out.properties = Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, strict(v)]),
+      );
     } else if (key === "items" || key === "anyOf") {
       out[key] = strict(value);
     } else {
@@ -70,7 +72,32 @@ function requireAll(node: unknown): unknown {
   return out;
 }
 
-/** Remove chaves com `null` (campos opcionais devolvidos vazios pela OpenAI). */
+// Formatos de texto que o Gemini aceita no esquema; os demais ficam para a validação Zod.
+const GEMINI_FORMATS = new Set(["date-time", "date", "time"]);
+
+/** Variante para o Gemini: sem `const` (vira `enum` de um valor) e só com os formatos aceitos. */
+export function toGeminiJsonSchema(schema: z.ZodType): Record<string, unknown> {
+  return adaptGemini(toOutputJsonSchema(schema)) as Record<string, unknown>;
+}
+
+function adaptGemini(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(adaptGemini);
+  if (!node || typeof node !== "object") return node;
+  const { const: fixed, format, properties, items, anyOf, ...rest } = node as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...rest };
+  if (fixed !== undefined) out.enum = [fixed];
+  if (GEMINI_FORMATS.has(String(format))) out.format = format;
+  if (items) out.items = adaptGemini(items);
+  if (anyOf) out.anyOf = adaptGemini(anyOf);
+  if (properties) {
+    out.properties = Object.fromEntries(
+      Object.entries(properties as Record<string, unknown>).map(([k, v]) => [k, adaptGemini(v)]),
+    );
+  }
+  return out;
+}
+
+/** Remove chaves com `null` (campos opcionais devolvidos vazios pela IA). */
 export function nullsToUndefined(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(nullsToUndefined);
   if (!value || typeof value !== "object") return value;

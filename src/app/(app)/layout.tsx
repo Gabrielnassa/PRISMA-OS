@@ -3,21 +3,40 @@ import { providerStatus } from "@/server/ai/gateway";
 import { can, ROLE_LABELS } from "@/server/authz/permissions";
 import { Sidebar, type ShellInfo } from "@/components/shell/sidebar";
 import { ToastProvider } from "@/components/toast";
-import { unreadCount } from "@/server/services/inbox";
+import { pendingAdActions } from "@/server/services/ads-actions";
+import { overdueCount } from "@/server/services/finance";
+import { menuCounts, unreadCount } from "@/server/services/inbox";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const auth = await requireAuth();
-  const provider = providerStatus();
+  const [provider, unread, counts, adActions, overdue] = await Promise.all([
+    providerStatus(auth.organizationId),
+    unreadCount(auth),
+    menuCounts(auth),
+    pendingAdActions(auth),
+    overdueCount(auth),
+  ]);
   const info: ShellInfo = {
     organizationName: auth.organizationName,
     userName: auth.userName,
     roleLabel: ROLE_LABELS[auth.role],
     isAdmin: can(auth.role, "users.manage"),
-    unread: await unreadCount(auth),
+    isPrincipal: auth.isPrincipal,
+    unread,
+    counts: {
+      "/aprovacoes": { n: counts.approvals, label: "aguardando aprovação" },
+      "/campanhas": { n: adActions, label: adActions === 1 ? "mudança para decidir" : "mudanças para decidir" },
+      "/financeiro": { n: overdue, label: overdue === 1 ? "cobrança vencida" : "cobranças vencidas" },
+      "/publicacoes": { n: counts.failedPublications, label: "com falha" },
+    },
     ai: provider.configured
       ? provider.isDemo
         ? { state: "demo", label: "IA em demonstração", detail: provider.detail }
-        : { state: "ready", label: `IA conectada · ${provider.model}`, detail: provider.detail }
+        : {
+            state: "ready",
+            label: provider.connected > 1 ? `${provider.connected} IAs conectadas` : `IA conectada · ${provider.model}`,
+            detail: provider.detail,
+          }
       : { state: "off", label: "IA não conectada", detail: provider.detail },
   };
   return (
@@ -25,7 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="min-h-dvh lg:flex">
         <Sidebar info={info} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-16 pt-7 sm:px-6 md:px-10 md:pt-10">{children}</main>
+          {/* Margem de 28 px; a barra de topo de cada página (PageHeader) fica no alto da coluna. */}
+          <main className="w-full flex-1 px-4 pb-16 md:px-7">{children}</main>
         </div>
       </div>
     </ToastProvider>

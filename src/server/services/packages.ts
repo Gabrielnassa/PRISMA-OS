@@ -4,6 +4,8 @@ import { assertCan } from "../authz/permissions";
 import type { AuthContext } from "../auth/types";
 import { ValidationError } from "../errors";
 import { getProvider } from "../ai/gateway";
+import type { AiProvider } from "../ai/types";
+import { copywriterSkill, editorialSkill } from "../skills/registry";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
 import { computeCostUsd, currentPrice } from "./costs";
@@ -24,7 +26,11 @@ export interface ClientPackage {
   updatedAt: string | null;
 }
 
-const count = z.coerce.number().int("Use números inteiros.").min(0, "Não pode ser negativo.").max(200, "Máximo de 200 por mês.");
+const count = z.coerce
+  .number()
+  .int("Use números inteiros.")
+  .min(0, "Não pode ser negativo.")
+  .max(200, "Máximo de 200 por mês.");
 export const PackageSchema = z.object({
   posts: count,
   carousels: count,
@@ -33,15 +39,36 @@ export const PackageSchema = z.object({
   notes: z.string().trim().max(1000).default(""),
 });
 
-export const EMPTY_PACKAGE: ClientPackage = { posts: 0, carousels: 0, stories: 0, videos: 0, notes: "", updatedAt: null };
+export const EMPTY_PACKAGE: ClientPackage = {
+  posts: 0,
+  carousels: 0,
+  stories: 0,
+  videos: 0,
+  notes: "",
+  updatedAt: null,
+};
 
 export async function loadPackage(tx: Queryable, clientId: string): Promise<ClientPackage> {
-  const r = await maybeOne<{ posts: number; carousels: number; stories: number; videos: number; notes: string; updated_at: Date }>(
-    tx,
-    "SELECT posts, carousels, stories, videos, notes, updated_at FROM client_packages WHERE client_id = $1",
-    [clientId],
-  );
-  return r ? { posts: r.posts, carousels: r.carousels, stories: r.stories, videos: r.videos, notes: r.notes, updatedAt: r.updated_at.toISOString() } : EMPTY_PACKAGE;
+  const r = await maybeOne<{
+    posts: number;
+    carousels: number;
+    stories: number;
+    videos: number;
+    notes: string;
+    updated_at: Date;
+  }>(tx, "SELECT posts, carousels, stories, videos, notes, updated_at FROM client_packages WHERE client_id = $1", [
+    clientId,
+  ]);
+  return r
+    ? {
+        posts: r.posts,
+        carousels: r.carousels,
+        stories: r.stories,
+        videos: r.videos,
+        notes: r.notes,
+        updatedAt: r.updated_at.toISOString(),
+      }
+    : EMPTY_PACKAGE;
 }
 
 export async function getPackage(auth: AuthContext, clientId: string): Promise<ClientPackage> {
@@ -51,7 +78,11 @@ export async function getPackage(auth: AuthContext, clientId: string): Promise<C
   });
 }
 
-export async function setPackage(auth: AuthContext, clientId: string, input: z.input<typeof PackageSchema>): Promise<void> {
+export async function setPackage(
+  auth: AuthContext,
+  clientId: string,
+  input: z.input<typeof PackageSchema>,
+): Promise<void> {
   assertCan(auth.role, "client.package");
   const parsed = PackageSchema.safeParse(input);
   if (!parsed.success) {
@@ -97,31 +128,56 @@ export interface PackageEstimate {
   note: string;
 }
 
-/** Custo médio real por peça (todas as execuções ligadas a peças, últimos 90 dias, sem demonstração). */
-async function measuredPerPiece(tx: Queryable, organizationId: string, clientId: string): Promise<{ usd: number; pieces: number } | null> {
+/**
+ * Custo médio real por peça (todas as execuções ligadas a peças, últimos 90
+ * dias, sem demonstração). Conta só as peças escritas pelo modelo que vai
+ * escrever as próximas: a média de outro modelo erraria a estimativa.
+ */
+async function measuredPerPiece(
+  tx: Queryable,
+  organizationId: string,
+  clientId: string,
+  writer: AiProvider | null,
+): Promise<{ usd: number; pieces: number } | null> {
   const scoped = async (clientOnly: boolean) =>
     one<{ total: string | null; pieces: number }>(
       tx,
       `SELECT sum(coalesce(cost_usd, estimated_cost_usd))::text AS total, count(DISTINCT content_item_id)::int AS pieces
        FROM ai_runs
        WHERE organization_id = $1 AND content_item_id IS NOT NULL AND NOT is_demo AND created_at > now() - interval '90 days'
-         AND ($3::boolean IS FALSE OR client_id = $2)`,
-      [organizationId, clientId, clientOnly],
+         AND ($3::boolean IS FALSE OR client_id = $2)
+         AND ($4::text IS NULL OR content_item_id IN (
+           SELECT w.content_item_id FROM ai_runs w
+           WHERE w.organization_id = $1 AND w.skill_id = $6 AND w.provider = $4
+             -- A resposta pode trazer a versão do modelo no fim do nome (-2026-10-20, -001).
+             AND regexp_replace(w.model, '-([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{3})$', '') = $5))`,
+      [organizationId, clientId, clientOnly, writer?.id ?? null, writer?.model ?? null, copywriterSkill.id],
     );
   // Primeiro o próprio cliente (com amostra mínima); senão, a média da agência.
   for (const clientOnly of [true, false]) {
     const r = await scoped(clientOnly);
-    if (r.pieces >= (clientOnly ? 3 : 1) && r.total !== null) return { usd: Number(r.total) / r.pieces, pieces: r.pieces };
+    if (r.pieces >= (clientOnly ? 3 : 1) && r.total !== null)
+      return { usd: Number(r.total) / r.pieces, pieces: r.pieces };
   }
   return null;
 }
 
-export async function estimatePackageCost(tx: Queryable, organizationId: string, clientId: string, pkg: ClientPackage): Promise<PackageEstimate> {
+export async function estimatePackageCost(
+  tx: Queryable,
+  organizationId: string,
+  clientId: string,
+  pkg: ClientPackage,
+  /** IA que vai atender cada parte (consulte antes da transação, com `getProvider`). */
+  ai: { piece: AiProvider | null; plan: AiProvider | null },
+): Promise<PackageEstimate> {
   const aiPieces = pkg.posts + pkg.carousels + pkg.stories;
-  const provider = getProvider();
-  const price = provider && !provider.isDemo ? await currentPrice(tx, organizationId, provider.id, provider.model) : null;
-  const planUsd = price ? computeCostUsd(TYPICAL_PLAN_TOKENS, price) : null;
-  const measured = await measuredPerPiece(tx, organizationId, clientId);
+  const provider = ai.piece;
+  const priceOf = async (p: AiProvider | null) =>
+    p && !p.isDemo ? currentPrice(tx, organizationId, p.id, p.model) : null;
+  const price = await priceOf(ai.piece);
+  const planPrice = await priceOf(ai.plan);
+  const planUsd = planPrice ? computeCostUsd(TYPICAL_PLAN_TOKENS, planPrice) : null;
+  const measured = await measuredPerPiece(tx, organizationId, clientId, provider && !provider.isDemo ? provider : null);
   const round = (v: number) => Math.round(v * 10000) / 10000;
   if (measured) {
     const total = measured.usd * aiPieces + (planUsd ?? 0);
@@ -161,7 +217,7 @@ export async function estimatePackageCost(tx: Queryable, organizationId: string,
       ? "Modo de demonstração, sem custo. Conecte a chave da IA para estimar."
       : provider
         ? `Sem tarifa cadastrada para ${provider.model}. Cadastre em Custos.`
-        : "Conecte a chave da IA (Claude ou ChatGPT) para estimar o custo.",
+        : "Conecte uma IA em Integrações para estimar o custo.",
   };
 }
 
@@ -174,10 +230,14 @@ export interface PackageOverview {
 }
 
 export async function getPackageOverview(auth: AuthContext, clientId: string): Promise<PackageOverview> {
+  const [piece, plan] = await Promise.all([
+    getProvider(auth.organizationId, copywriterSkill.id),
+    getProvider(auth.organizationId, editorialSkill.id),
+  ]);
   return withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
     const pkg = await loadPackage(tx, clientId);
-    const estimate = await estimatePackageCost(tx, auth.organizationId, clientId, pkg);
+    const estimate = await estimatePackageCost(tx, auth.organizationId, clientId, pkg, { piece, plan });
     const p = await one<{ posts: number; carousels: number; stories: number; videos: number; spend: string }>(
       tx,
       `SELECT count(*) FILTER (WHERE format = 'post')::int AS posts,
@@ -191,6 +251,11 @@ export async function getPackageOverview(auth: AuthContext, clientId: string): P
        WHERE client_id = $1 AND status <> 'archived' AND created_at >= date_trunc('month', now())`,
       [clientId],
     );
-    return { pkg, estimate, produced: { posts: p.posts, carousels: p.carousels, stories: p.stories, videos: p.videos }, monthSpendUsd: Number(p.spend) };
+    return {
+      pkg,
+      estimate,
+      produced: { posts: p.posts, carousels: p.carousels, stories: p.stories, videos: p.videos },
+      monthSpendUsd: Number(p.spend),
+    };
   });
 }

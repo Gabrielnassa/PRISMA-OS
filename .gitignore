@@ -25,3 +25,11 @@ next-env.d.ts
 /servidor/config.env
 /servidor/app.env
 /servidor/backups/
+/playwright-report-visual/
+
+# Hospedagem sem VPS (senhas)
+/hospedagem/
+/.e2e-storage*/
+
+# Cópias de trabalho de sessões paralelas
+/.claude/worktrees/

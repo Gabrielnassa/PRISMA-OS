@@ -26,6 +26,10 @@ Testes: `tests/integration/isolation.test.ts` (organizações, membros sem atrib
 ## Autenticação e sessões
 
 - Senhas com **scrypt** (N=2¹⁵, r=8, p=1, sal aleatório) e comparação em tempo constante; e-mail inexistente consome o mesmo tempo (hash fictício).
+- Conta principal: uma por agência (`organizations.principal_user_id`). Só ela vê a página Atividade e o último acesso das outras pessoas; o banco aplica a mesma regra em `audit_logs` (as demais veem o que elas próprias fizeram e a trilha das peças dos clientes que acessam). Outra pessoa proprietária não altera, não desativa e não redefine a senha dela. Trocar a conta principal só pelo servidor (`npm run acessos`).
+- **Duas etapas** (opcional, por pessoa, em Configurações): código de 6 dígitos do aplicativo autenticador (TOTP, RFC 6238). A chave fica criptografada no banco; cada código vale uma vez. Oito códigos de reserva, guardados só como hash. Só a senha não abre sessão: ela abre um desafio curto, com limite de tentativas. Uma pessoa administradora desliga as duas etapas de quem perdeu o celular (menos as da conta principal, só pelo servidor), e isso fica na auditoria.
+- Trocar o próprio login ou senha pede a senha atual, encerra as outras sessões e fica registrado.
+- Assistentes por MCP (`/api/mcp`): OAuth com PKCE, login da própria pessoa, acesso de 1 hora com renovação trocada a cada uso, só o hash no banco, retorno só para endereços conhecidos (`MCP_REDIRECT_HOSTS` amplia). As ferramentas usam os mesmos serviços das telas, com o papel da pessoa; nenhuma aprova, publica, apaga ou muda verba.
 - Política mínima: 10 caracteres com letras e números. Usuários convidados recebem senha temporária que **expira em 7 dias** e cuja troca é **obrigatória**: enquanto não for trocada, todas as páginas levam a `/trocar-senha` e as rotas de API respondem 403.
 - Sessão: token de 256 bits; só o SHA-256 é guardado. Cookie `httpOnly`, `SameSite=Lax`, `Secure` em produção, expiração configurável (`SESSION_TTL_HOURS`).
 - Troca de senha e redefinição revogam as outras sessões. A desativação de um membro vale **só para a organização** que a fez (`memberships.deactivated_at`) e revoga apenas as sessões abertas nessa organização; um administrador não consegue bloquear a conta de alguém em outra agência.
@@ -49,7 +53,7 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 
 ## Ações sensíveis e aprovação humana
 
-- Nada é publicado, enviado ou pago automaticamente nesta fase. Publicação e anúncios (fases 4 e 6) exigirão versão aprovada e confirmação explícita.
+- Nada é publicado sem versão aprovada e confirmação de uma pessoa. Mudança em campanha e anúncio novo na Meta exigem aprovação da administração, e anúncio novo entra sempre pausado.
 - Aprovação amarrada ao hash canônico da versão; qualquer edição exige nova aprovação.
 - Gerações de IA respeitam o teto mensal por cliente (interrupção configurável); execuções atendidas por modelo sem tarifa entram no teto por estimativa.
 - Chamadas de IA repetidas com a mesma chave não são cobradas duas vezes (reaproveitamento ou "já em execução"); chamadas interativas têm limite por pessoa por minuto.
@@ -82,18 +86,21 @@ A organização pode exigir que o aprovador seja diferente de quem enviou (Confi
 ## Segredos
 
 - Somente variáveis de ambiente (`.env` fora do Git; `.env.example` sem valores reais).
-- A chave da IA (Anthropic ou OpenAI) nunca chega ao navegador; a interface mostra apenas se há provedor configurado. Na OpenAI, as chamadas usam `store: false`: as respostas não ficam guardadas na conta.
+- As chaves das IAs nunca chegam ao navegador: a interface mostra se há conexão e, para a administração, o final da chave. As salvas em Integrações ficam em `ai_keys`, seladas com `APP_SECRET_KEY` e amarradas à organização e à IA (copiada para outra linha, não abre); a RLS só as mostra à administração. Os endereços das APIs são fixos no código. ChatGPT, Gemini e Muse recebem `store: false`.
 - A chave da conta de serviço do Google (`GOOGLE_SERVICE_ACCOUNT_JSON`) fica só no servidor; o acesso ao Drive é somente leitura e limitado às pastas compartilhadas com a conta de serviço.
 - O token da Meta (`META_ACCESS_TOKEN`) também fica só no servidor e vai no cabeçalho `Authorization`, nunca na URL (que pode parar em logs).
+- Campanhas: o token da conexão com a Meta fica criptografado no banco com `APP_SECRET_KEY`, nunca volta para a tela nem para os registros, e o app pede só permissões de leitura. À IA vão apenas os números e os textos dos anúncios da campanha, marcados como dados.
 - Erros inesperados são registrados no servidor e o usuário recebe mensagem genérica.
 
 ## LGPD
 
 - Dados pessoais armazenados: nome e e-mail de usuários, IP e user-agent de sessões e tentativas de login (o e-mail das tentativas é guardado como hash), contatos/responsáveis informados no perfil do cliente.
+- Leads dos clientes (nome, e-mail, telefone, observações e autorização de contato): só na tabela `leads`, com isolamento por cliente; mascarados para o papel de leitura; fora de logs, auditoria e webhooks. Anonimização, exclusão e retenção em [FUNIL.md](FUNIL.md#privacidade-lgpd).
+- Endereços públicos novos (`/api/publico/leads/<token>`, `/nps/<token>`): só o hash do token fica no banco, com limite de uso por endereço, corpo limitado e CORS restrito à origem da página.
 - Finalidade: autenticação, auditoria e operação dos serviços contratados pela agência.
 - Exclusão: memórias, arquivos, peças e o cliente inteiro são excluíveis pela interface (cliente e peças: proprietário e administrador). Excluir o cliente apaga perfil, memória, arquivos (também do armazenamento), peças, tarefas e skills exclusivas. Ficam os custos de IA, sem o texto gerado, e a auditoria somente inserção; a remoção da auditoria de um cliente excluído é um procedimento administrativo ([OPERATIONS.md](OPERATIONS.md)).
 - Recomenda-se definir a política de retenção de `login_attempts`, `sessions` e `audit_logs` com o encarregado (DPO) da agência.
-- Provedor de IA: o contexto do cliente é enviado à API da Anthropic para gerar conteúdo. Verifique os termos de retenção de dados da conta antes de usar dados sensíveis.
+- Provedor de IA: o contexto do cliente é enviado à API da IA escolhida para a tarefa e, se ela cair, à reserva. No plano gratuito do Gemini, o Google usa e pode ler esse conteúdo: use chave com cobrança ativada. Verifique os termos de retenção de dados da conta antes de usar dados sensíveis.
 
 ## Dependências
 

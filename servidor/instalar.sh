@@ -72,9 +72,11 @@ if [ ! -f "$PASTA/app.env" ]; then
     cat >"$PASTA/app.env" <<'MODELO'
 # Chaves opcionais do PRISMA OS. Depois de editar: bash servidor/reiniciar.sh
 # As chaves das redes sociais e o e-mail também podem ser salvos pela tela de Integrações.
-# Claude (Anthropic) ou ChatGPT (OpenAI): uma das duas para gerar textos com IA.
+# IAs: uma já basta para gerar textos (também podem ser salvas em Integrações). Guia: docs/IAS.md
 ANTHROPIC_API_KEY=
 OPENAI_API_KEY=
+GEMINI_API_KEY=
+MUSE_API_KEY=
 # Google Drive (conta de serviço, JSON em base64)
 GOOGLE_SERVICE_ACCOUNT_JSON=
 MODELO

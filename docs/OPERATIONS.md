@@ -27,16 +27,18 @@ Veja `.env.example`. As essenciais:
 | `DATABASE_URL` | sim | Usuário de **login da aplicação** (não dono das tabelas) |
 | `MIGRATION_DATABASE_URL` | para migrations | Usuário proprietário do schema |
 | `APP_URL` | recomendada | URL pública (verificação de origem das rotas de API) |
-| `ANTHROPIC_API_KEY` | para IA | Chave da API Anthropic; sem ela a geração por IA fica indisponível (criação manual continua funcionando) |
+| `ANTHROPIC_API_KEY` | para IA | Chave da API Anthropic; as chaves de IA também podem ser salvas em Integrações. Sem nenhuma, a criação manual continua funcionando |
 | `ANTHROPIC_MODEL` | não | Padrão `claude-opus-5-5` |
 | `ANTHROPIC_EFFORT` | não | Vazio = esforço de cada skill (ideias `low`; textos e revisão `medium`). `low`…`max` força o mesmo esforço para todas |
 | `ANTHROPIC_FALLBACKS` | não | `default` (fallback do servidor em recusas por política) ou `off` |
 | `OPENAI_API_KEY` | para IA (alternativa) | Chave da API OpenAI (ChatGPT), criada em platform.openai.com → API keys. A assinatura do ChatGPT não inclui chave de API |
 | `OPENAI_MODEL` | não | Padrão `gpt-6.1-sol`. Outros da lista oficial do SDK: `gpt-6-astra` (topo, mais caro), `gpt-6.1-terra` (mais barato) |
 | `OPENAI_EFFORT` | não | Vazio = esforço de cada skill; `low`…`max` força o mesmo para todas |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | não | Gemini (Google). Modelo padrão `gemini-3.8-flash`. Para dados de clientes, chave com cobrança ativada |
+| `MUSE_API_KEY`, `MUSE_MODEL` | não | Muse (Meta), chave de dev.meta.ai. Modelo padrão `muse-spark-1.3` |
 | `STORAGE_LOCAL_DIR` | não | Diretório dos arquivos (padrão `./storage`) — use volume persistente |
 | `TRUST_PROXY` | não | `true` somente atrás de **um** proxy confiável que acrescenta o IP do cliente ao `X-Forwarded-For` (usa-se o último valor). Sem isso, o limite de tentativas de login usa o e-mail e um limite global para IP desconhecido |
-| `AI_PROVIDER` | não | `anthropic`, `openai`, `demo` (bloqueado em produção) ou `none`. Sem ele: Claude se houver `ANTHROPIC_API_KEY`, senão OpenAI |
+| `AI_PROVIDER` | não | `anthropic`, `openai`, `gemini` ou `muse`: qual IA vem primeiro na escolha automática (sem ele, Claude, se conectado). `demo` (bloqueado em produção) e `none` desligam as IAs de verdade |
 | `AI_TIMEOUT_MS` | não | Tempo limite por chamada à IA (padrão 180000) |
 | `JOB_LOCK_TIMEOUT_MS` | não | Reserva de uma tarefa sem renovação antes de ser considerada abandonada (padrão 600000; o worker renova a cada ¼ desse valor) |
 | `GENERATION_RATE_PER_MINUTE` | não | Gerações e chamadas interativas de IA por pessoa por minuto (padrão 10) |
@@ -45,10 +47,13 @@ Veja `.env.example`. As essenciais:
 | `META_ACCESS_TOKEN` | para o @ do Instagram | Token da Meta com `instagram_basic` e `pages_read_engagement` (veja abaixo). Sem ele, a sugestão de cores funciona só por imagens |
 | `META_IG_USER_ID` | para o @ do Instagram | ID numérico da conta comercial do Instagram **da agência** (quem faz a consulta) |
 | `META_GRAPH_VERSION` | não | Versão da Graph API (padrão `v23.0`) |
-| `APP_SECRET_KEY` | para redes, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
+| `META_ADS_VERSION` | não | Versão da API de Marketing da Meta usada em Campanhas (padrão `v27.0`; veja `docs/CAMPANHAS.md`) |
+| `GOOGLE_ADS_VERSION` | não | Versão da Google Ads API usada em Campanhas (padrão `v26`) |
+| `APP_SECRET_KEY` | para salvar chaves de IA, redes, campanhas, e-mail e webhooks | Chave mestra (32+ caracteres) que criptografa as credenciais guardadas no banco |
 | `META_APP_ID`, `META_APP_SECRET` | não | App da Meta (alternativa a salvar em Integrações; tem prioridade) |
 | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | não | App da TikTok (idem) |
-| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube (idem) |
+| `TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_APP_SECRET` | não | App do TikTok for Business, para ler anúncios (idem) |
+| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | não | Cliente OAuth do Google para o YouTube, o Google Ads e o Search Console (idem) |
 
 Variáveis definidas com valor vazio (como no `.env.example`) valem como não definidas.
 
@@ -100,6 +105,15 @@ Pelo terminal do servidor (pede a senha nova duas vezes; também libera o bloque
 npm run user:reset-password -- --email pessoa@exemplo.com
 ```
 
+### Celular perdido (duas etapas)
+
+A pessoa entra com um dos códigos de reserva. Sem eles, alguém da administração desliga as duas etapas dela em **Equipe**.
+Para a conta principal, só no servidor:
+
+```bash
+npm run user:reset-password -- --email pessoa@exemplo.com --desligar-duas-etapas
+```
+
 ## Backup e restauração
 
 Faça backup do **banco** e do **diretório de arquivos** juntos (as versões referenciam arquivos por chave).
@@ -117,10 +131,29 @@ tar -xzf storage-AAAA-MM-DD.tgz -C "$STORAGE_LOCAL_DIR"
 
 Recomendações: backup diário com retenção de 30 dias, teste de restauração mensal num ambiente separado e backup imediatamente antes de cada migration.
 
+### Cópia dos arquivos
+
+De hora em hora, o PRISMA copia fotos, vídeos e peças para outro lugar. Configure um dos dois:
+
+| Destino | Variáveis |
+| --- | --- |
+| Serviço compatível com S3 (Cloudflare R2, Backblaze B2, Amazon S3) | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_KEY_ID`, `BACKUP_S3_SECRET` |
+| Pasta em outro disco | `BACKUP_DIR` |
+
+```bash
+npm run arquivos -- copiar      # copia agora
+npm run arquivos -- restaurar   # traz de volta o que falta; nunca substitui o que está no lugar
+```
+
+- O que é apagado no PRISMA sai da cópia depois de 30 dias.
+- Um arquivo que sumiu sem ser apagado continua na cópia, e **Integrações > Saúde do sistema** avisa.
+- A cópia não inclui o banco. Uma pasta no mesmo disco não protege contra a perda do disco.
+- Testado com um serviço S3 simulado e com o exemplo de assinatura da documentação da Amazon. Falta testar numa conta real.
+
 ## Verificação de saúde
 
 - `GET /api/health` — sem login; responde `200` quando banco, isolamento (RLS efetivo), fila e armazenamento estão OK e `503` caso contrário. Não expõe dados nem segredos.
-- Página **Integrações** — mesmo diagnóstico com detalhes e o botão "Testar conexão" (chamada mínima e real à IA, registrada na auditoria).
+- Página **Integrações** — mesmo diagnóstico com detalhes e o botão "Testar" (chamada mínima e real à IA, registrada na auditoria).
 - Alerta de worker: tarefas na fila há mais de 2 minutos aparecem como "worker possivelmente parado".
 
 ## Logs
@@ -187,32 +220,30 @@ O acesso é só leitura (`drive.readonly`), pelo fluxo oficial de conta de servi
 
 ## Redes sociais, aprovação pelo cliente e avisos
 
-- **Chave de criptografia**: `APP_SECRET_KEY` (32+ caracteres aleatórios, `openssl rand -hex 32`) protege, com AES-256-GCM, as chaves dos apps, os tokens das contas e a senha do e-mail guardados no banco. Os scripts do Mac (`~/.prisma-os/config.env`) e do Codespaces (`.devcontainer/.chave-secreta`, também copiada para cada backup) geram sozinhos. Trocar ou perder a chave obriga a cadastrar de novo as chaves dos apps, reconectar as contas e salvar o e-mail.
+- **Chave de criptografia**: `APP_SECRET_KEY` (32+ caracteres aleatórios, `openssl rand -hex 32`) protege, com AES-256-GCM, as chaves das IAs e dos apps, os tokens das contas e a senha do e-mail guardados no banco. Os scripts do Mac (`~/.prisma-os/config.env`) e do Codespaces (`.devcontainer/.chave-secreta`, também copiada para cada backup) geram sozinhos. Trocar ou perder a chave obriga a cadastrar de novo as chaves das IAs e dos apps, reconectar as contas e salvar o e-mail.
 - **Publicação**: guia completo em [REDES-SOCIAIS.md](REDES-SOCIAIS.md). A fila usa as tarefas `social.publish` (com `run_after` para agendamentos e até 6 tentativas que continuam do estado salvo em `publications.provider_state`) e `social.metrics` (um dia depois). As imagens para Instagram e TikTok ficam em `storage/publish/<id>/` só durante o envio, servidas por `/api/publico/publicacao/<id>/<arquivo>` com assinatura HMAC válida por 3 horas.
 - **Aprovação pelo cliente**: `/aprovar/<token>` (token de 192 bits, guardado só como hash, vale 14 dias e apenas para o pedido em que foi gerado). A decisão grava `approvals.decided_via = 'client_link'` e o nome informado, e confere o hash da versão como a aprovação da equipe.
 - **E-mail**: SMTP salvo em Integrações (Hostinger: `smtp.hostinger.com`, porta 465 com SSL). Tarefa `email.send`; sem SMTP, os avisos não são enfileirados.
 - **Webhooks**: POST JSON com `X-Prisma-Event`, `X-Prisma-Timestamp` e `X-Prisma-Signature: sha256=HMAC(segredo, "<timestamp>.<corpo>")`. Só `https` para endereços públicos; até 4 tentativas.
 - **Agenda**: `/api/agenda/<token>.ics`, por pessoa, com as pautas do mês anterior a dois meses à frente e as publicações agendadas.
 
-## ChatGPT (OpenAI) no lugar do Claude
+## IAs (Claude, ChatGPT, Gemini e Muse)
 
-O sistema funciona com qualquer um dos dois provedores; as skills, a fila, o controle de qualidade e os custos são os mesmos. Para usar a OpenAI:
+Chaves, escolha por tarefa, reserva e comparação: [IAS.md](IAS.md). As chaves podem ser salvas em Integrações ou definidas no servidor (variáveis acima; Mac: atalho **Configurar chave da IA** para Claude e ChatGPT; Codespaces: secrets com os mesmos nomes).
 
-1. Em platform.openai.com → API keys, crie uma chave e, em Billing, adicione saldo (a assinatura do ChatGPT Plus/Pro não serve para a API).
-2. Defina `OPENAI_API_KEY` (e `AI_PROVIDER=openai` se também houver chave da Anthropic). Servidor: variável de ambiente; Mac: atalho **Configurar chave da IA** → opção 2; Codespaces: secret `OPENAI_API_KEY`.
-3. Reinicie e use Integrações → "Testar conexão".
-
-Detalhes: Responses API com saída em JSON Schema estrito, esforço de raciocínio por skill e `store: false` (as respostas não ficam guardadas na conta da OpenAI). Tokens em cache são separados dos de entrada para cada parte ser cobrada pela sua tarifa. As tarifas iniciais (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`) vieram de agregadores porque o site da OpenAI não estava acessível na configuração: confira em openai.com/api/pricing e ajuste em Custos. Modelo sem tarifa cadastrada entra no teto por estimativa, como no fallback do Claude.
+As tarifas da OpenAI (`gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`) vieram de agregadores: confira em openai.com/api/pricing e ajuste em Custos. Modelo sem tarifa cadastrada entra no teto por estimativa.
 
 ## Instagram: cores da marca pelo @
 
 Em Clientes → Perfil da marca → Identidade visual, "Sugerir cores" lê as cores de imagens do cliente (logotipo, fotos ou print do perfil; PNG, JPEG, GIF ou SVG) e, com a API da Meta configurada, também pelo @ do Instagram: foto de perfil e até 9 posts recentes. A sugestão só preenche o formulário; nada é salvo sem "Salvar perfil da marca".
 
+A mesma conta lê os concorrentes quando o cliente ainda não conectou o Instagram ([AGENCIA.md](AGENCIA.md)).
+
 A consulta usa a API oficial ("Business Discovery" da Graph API com login do Facebook). Nada é raspado do site do Instagram. Funciona para contas **comerciais ou de criador**; contas pessoais e privadas não aparecem. Para configurar:
 
 1. A conta do Instagram **da agência** precisa ser profissional (comercial ou criador) e estar vinculada a uma Página do Facebook.
 2. Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto do Instagram (API com login do Facebook).
-3. Gere um token de usuário com `instagram_basic` e `pages_read_engagement` (o Explorador da Graph API serve para o primeiro teste) e troque-o por um token de longa duração. Para não expirar, use um usuário do sistema no Gerenciador de Negócios.
+3. Gere um token de usuário com `instagram_basic`, `instagram_manage_insights` e `pages_read_engagement` (o Explorador da Graph API serve para o primeiro teste) e troque-o por um token de longa duração. Para não expirar, use um usuário do sistema no Gerenciador de Negócios.
 4. Descubra o ID da conta do Instagram da agência: `GET /me/accounts?fields=instagram_business_account` com o token.
 5. Defina `META_ACCESS_TOKEN` e `META_IG_USER_ID` no ambiente do servidor e reinicie. Em Integrações, o cartão "Instagram: cores da marca pelo @" mostra se está configurado.
 
@@ -254,3 +285,37 @@ npm run test:e2e      # Playwright (banco prisma_os_e2e, porta 3100, worker incl
 ```
 
 Se a versão do Playwright não encontrar o Chromium instalado, defina `PLAYWRIGHT_CHROMIUM_PATH`.
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` roda em todo PR e em cada envio para `main`, em dois trabalhos:
+
+- **Formatação, lint, tipos, testes e build**: `format:check`, `lint`, `typecheck`, `knip` (arquivos e dependências sem uso), `npm audit --omit=dev`, `npm test` com PostgreSQL 16 e `npm run build`.
+- **Testes de navegador e comparação visual**: dentro da imagem Docker do Playwright, `test:e2e:prod` e `test:visual`. O relatório do Playwright fica anexado à execução por 14 dias.
+
+O banco do CI é preparado por `node scripts/setup-ci-db.mjs` (os mesmos papéis e bancos do `setup-local-db.sh`, sem precisar do `psql`).
+
+### Formatação
+
+Prettier com 120 colunas e ordem das classes do Tailwind. `npm run format` corrige, `npm run format:check` só confere (é o que o CI roda). O pre-commit (husky + lint-staged) formata os arquivos alterados. Commits só de formatação entram em `.git-blame-ignore-revs`; para o `git blame` local ignorá-los: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
+### Dados de demonstração
+
+```bash
+npm run seed:demo     # banco do .env; recusa produção e banco que já tenha a agência
+```
+
+Cria a "Agência Demonstração" (login `demo@prisma.local` / `demonstracao-123`, ou `DEMO_EMAIL` e `DEMO_PASSWORD`) com 8 clientes e cerca de 60 peças em todos os estados, linhas editoriais, aprovações, publicações com métricas, custos de IA, responsáveis, prazos e avisos. Tudo passa pelos serviços do sistema; a IA é um provedor local do script, sem chamada externa. Para popular de novo, use um banco vazio.
+
+### Comparação visual e capturas
+
+```bash
+npm run build
+npm run capturas            # regenera as referências e copia para docs/img/telas
+npm run capturas -- antes   # idem, para docs/img/antes
+npm run capturas -- --conferir   # só compara com as referências, como o CI
+```
+
+`npm run capturas` sobe sozinho um PostgreSQL 16.4 da imagem oficial (porta 55432) e o navegador da imagem do Playwright: a ordenação de texto do banco muda a ordem das listas, então um banco local com outra collation não serve de base.
+
+`tests/visual/telas.spec.ts` fotografa 10 telas, em desktop e celular, com os dados de demonstração num build de produção, e compara com `tests/visual/__snapshots__`. Datas e tempos relativos ficam mascarados. As referências são geradas na imagem `mcr.microsoft.com/playwright` da mesma versão do `@playwright/test` (é o que `npm run capturas` faz, e o que o CI usa), para a comparação não acusar diferença só por fonte do sistema. Ao atualizar o `@playwright/test`, atualize a versão da imagem no `ci.yml` e regenere as referências. `docs/img/antes` guarda as telas de antes do redesenho da Fase 1 do briefing (`docs/briefing-melhorias.pdf`).

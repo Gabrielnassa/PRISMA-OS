@@ -2,38 +2,75 @@ import Link from "next/link";
 import { pageParam } from "@/lib/page-param";
 import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
-import { listContents } from "@/server/services/content";
+import { CONTENT_SORTS, listContents, type ContentSortKey } from "@/server/services/content";
 import { listClients } from "@/server/services/clients";
 import { can } from "@/server/authz/permissions";
 import { CONTENT_STATUSES, STATUS_LABELS, type ContentStatus } from "@/lib/content/status";
-import { Alert, Card, EmptyState, Input, LinkButton, PageHeader, Select } from "@/components/ui";
+import { Alert, Button, Card, EmptyState, Input, LinkButton, PageHeader, Select } from "@/components/ui";
+import { FilterForm } from "@/components/filter-form";
+import { plural } from "@/lib/text";
 import { ContentTable } from "@/components/content-table";
 import { toContentRows } from "@/components/content-rows";
-import { deleteContentsAction } from "./actions";
+import { assignableMembers } from "@/server/services/tasks";
+import { nextDir, parseSort, type Sort } from "@/lib/sort";
+import { bulkContentsAction, deleteContentsAction } from "./actions";
 
 export const metadata: Metadata = { title: "Conteúdos" };
 const PAGE = 30;
 
-export default async function ContentsPage({ searchParams }: { searchParams: Promise<{ cliente?: string; status?: string; q?: string; pagina?: string; excluido?: string }> }) {
+export default async function ContentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    cliente?: string;
+    status?: string;
+    q?: string;
+    pagina?: string;
+    ordem?: string;
+    dir?: string;
+    excluido?: string;
+  }>;
+}) {
   const auth = await requireAuth();
   const sp = await searchParams;
   const clients = await listClients(auth, { includeArchived: true });
   const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente : undefined;
-  const status = (CONTENT_STATUSES as readonly string[]).includes(sp.status ?? "") ? (sp.status as ContentStatus) : undefined;
+  const status = (CONTENT_STATUSES as readonly string[]).includes(sp.status ?? "")
+    ? (sp.status as ContentStatus)
+    : undefined;
   const page = pageParam(sp.pagina);
-  const { items, total } = await listContents(auth, { clientId, status, search: sp.q, limit: PAGE, offset: (page - 1) * PAGE });
-  const qs = (p: number) => {
+  const sort: Sort<ContentSortKey> = parseSort(CONTENT_SORTS, sp) ?? { key: "atualizado", dir: "desc" };
+  const edit = can(auth.role, "content.edit");
+  const [{ items, total }, members] = await Promise.all([
+    listContents(auth, { clientId, status, search: sp.q, sort, limit: PAGE, offset: (page - 1) * PAGE }),
+    // Sem cliente escolhido, cada peça pode ter uma equipe: só dá para passar para si.
+    edit && clientId ? assignableMembers(auth, clientId) : [{ id: auth.userId, name: "Mim" }],
+  ]);
+  const qs = (p: number, s: Sort<ContentSortKey> = sort) => {
     const u = new URLSearchParams();
     if (clientId) u.set("cliente", clientId);
     if (status) u.set("status", status);
     if (sp.q) u.set("q", sp.q);
-    u.set("pagina", String(p));
+    if (s.key !== "atualizado" || s.dir !== "desc") {
+      u.set("ordem", s.key);
+      u.set("dir", s.dir);
+    }
+    if (p > 1) u.set("pagina", String(p));
     return `/conteudos?${u.toString()}`;
   };
+  const sortHrefs = Object.fromEntries(
+    (Object.keys(CONTENT_SORTS) as ContentSortKey[]).map((k) => [
+      k,
+      qs(1, { key: k, dir: nextDir(CONTENT_SORTS, sort, k) }),
+    ]),
+  ) as Record<ContentSortKey, string>;
   return (
     <>
-      <PageHeader title="Conteúdos" actions={can(auth.role, "content.create") ? <LinkButton href="/criar">Criar conteúdo</LinkButton> : null} />
-      <form className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_220px_auto]" action="/conteudos">
+      <PageHeader
+        title="Conteúdos"
+        actions={can(auth.role, "content.create") ? <LinkButton href="/criar">Criar conteúdo</LinkButton> : null}
+      />
+      <FilterForm className="mb-6 grid gap-2 md:grid-cols-[1fr_220px_220px_auto]" action="/conteudos">
         <label className="sr-only" htmlFor="q">
           Buscar
         </label>
@@ -54,10 +91,16 @@ export default async function ContentsPage({ searchParams }: { searchParams: Pro
             </option>
           ))}
         </Select>
-        <button type="submit" className="inline-flex h-9 items-center justify-center rounded-md border border-ink-700 bg-ink-900 px-3.5 text-[13.5px] font-medium text-ink-100 transition-colors hover:border-ink-600 hover:bg-ink-850">
-          Filtrar
-        </button>
-      </form>
+        {sp.ordem ? (
+          <>
+            <input type="hidden" name="ordem" value={sort.key} />
+            <input type="hidden" name="dir" value={sort.dir} />
+          </>
+        ) : null}
+        <Button type="submit" variant="secondary">
+          Buscar
+        </Button>
+      </FilterForm>
       {sp.excluido === "1" ? (
         <div className="mb-6">
           <Alert tone="success" title="Conteúdo excluído">
@@ -71,15 +114,29 @@ export default async function ContentsPage({ searchParams }: { searchParams: Pro
         <Card>
           <ContentTable
             items={toContentRows(items)}
-            onDelete={can(auth.role, "content.delete") ? deleteContentsAction : undefined}
+            bulk={{
+              members,
+              onApply: edit ? bulkContentsAction : undefined,
+              onDelete: can(auth.role, "content.delete") ? deleteContentsAction : undefined,
+            }}
+            sort={sort}
+            sortHrefs={sortHrefs}
             footer={
-              <div className="flex items-center justify-between px-5 py-3 text-sm text-ink-400">
+              <div className="flex items-center justify-between px-5 py-3 text-base text-muted">
                 <span>
-                  {total} conteúdo(s) · página {page} de {Math.max(1, Math.ceil(total / PAGE))}
+                  {plural(total, "conteúdo", "conteúdos")} · página {page} de {Math.max(1, Math.ceil(total / PAGE))}
                 </span>
                 <span className="flex gap-3">
-                  {page > 1 ? <Link href={qs(page - 1)} className="hover:text-ink-50">← Anterior</Link> : null}
-                  {page * PAGE < total ? <Link href={qs(page + 1)} className="hover:text-ink-50">Próxima →</Link> : null}
+                  {page > 1 ? (
+                    <Link href={qs(page - 1)} className="hover:text-fg">
+                      ← Anterior
+                    </Link>
+                  ) : null}
+                  {page * PAGE < total ? (
+                    <Link href={qs(page + 1)} className="hover:text-fg">
+                      Próxima →
+                    </Link>
+                  ) : null}
                 </span>
               </div>
             }

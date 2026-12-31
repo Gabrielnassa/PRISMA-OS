@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import pg from "pg";
+import { pgConfig } from "./connection";
 
 export interface MigrationResult {
   applied: string[];
@@ -18,9 +19,13 @@ const MIGRATIONS_DIR = path.resolve(process.cwd(), "db/migrations");
  * Cada arquivo roda em sua própria transação; checksums impedem edição de
  * migrations já aplicadas.
  */
-export async function migrate(opts: { migrationUrl: string; appUrl?: string; log?: (msg: string) => void }): Promise<MigrationResult> {
+export async function migrate(opts: {
+  migrationUrl: string;
+  appUrl?: string;
+  log?: (msg: string) => void;
+}): Promise<MigrationResult> {
   const log = opts.log ?? (() => undefined);
-  const client = new pg.Client({ connectionString: opts.migrationUrl, application_name: "prisma-os-migrate" });
+  const client = new pg.Client({ ...pgConfig(opts.migrationUrl), application_name: "prisma-os-migrate" });
   await client.connect();
   const result: MigrationResult = { applied: [], skipped: [], appRoleGranted: null, warnings: [] };
   try {
@@ -46,7 +51,9 @@ export async function migrate(opts: { migrationUrl: string; appUrl?: string; log
       const existing = applied.get(file);
       if (existing) {
         if (existing !== checksum) {
-          throw new Error(`Migration ${file} foi alterada após aplicada (checksum divergente). Crie uma nova migration.`);
+          throw new Error(
+            `Migration ${file} foi alterada após aplicada (checksum divergente). Crie uma nova migration.`,
+          );
         }
         result.skipped.push(file);
         continue;
@@ -55,7 +62,10 @@ export async function migrate(opts: { migrationUrl: string; appUrl?: string; log
       await client.query("BEGIN");
       try {
         await client.query(sql);
-        await client.query("INSERT INTO prisma_meta.schema_migrations (version, checksum) VALUES ($1, $2)", [file, checksum]);
+        await client.query("INSERT INTO prisma_meta.schema_migrations (version, checksum) VALUES ($1, $2)", [
+          file,
+          checksum,
+        ]);
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK");
@@ -65,7 +75,8 @@ export async function migrate(opts: { migrationUrl: string; appUrl?: string; log
     }
 
     if (opts.appUrl) {
-      const appUser = decodeURIComponent(new URL(opts.appUrl).username);
+      // No pooler do Supabase o usuário vem como "papel.projeto"; o papel no banco é só a primeira parte.
+      const appUser = decodeURIComponent(new URL(opts.appUrl).username).replace(/\.[a-z0-9]{20}$/, "");
       const ownerUser = (await client.query<{ u: string }>("SELECT current_user AS u")).rows[0]?.u;
       if (!appUser) {
         result.warnings.push("DATABASE_URL não informa usuário; não foi possível conceder o papel prisma_app.");

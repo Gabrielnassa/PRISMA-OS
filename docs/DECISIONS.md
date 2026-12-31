@@ -86,3 +86,7 @@ Raspar o site do Instagram quebraria os termos de uso e mudaria sem aviso. A sug
 ## 21. Exclusão definitiva sem apagar custos nem auditoria
 
 Arquivar é o caminho reversível; excluir apaga de vez peças e clientes, só por proprietário e administrador, com confirmação (o nome do cliente é conferido no servidor). As execuções de IA ficam nos totais de custos, sem vínculo e sem o texto gerado, porque o provedor já cobrou e o relatório do mês precisa fechar. A auditoria continua somente inserção e registra a exclusão; apagá-la é um procedimento administrativo à parte (OPERATIONS.md). Alternativa descartada: lixeira com restauração, que manteria os dados do cliente guardados depois de a agência pedir a exclusão.
+
+## 22. Várias IAs com escolha por tarefa e reserva
+
+A reserva só assume quando o problema é da IA ou da conta. Recusa por política não passa adiante, para não procurar um modelo que aceite o que outro recusou; resposta cortada ou fora do formato segue a nova tentativa da fila. Cada tentativa é uma execução própria em `ai_runs`, porque cada uma pode ter sido cobrada. O automático mantém o Claude primeiro, para que conectar uma segunda chave não troque de IA sem ninguém pedir. Na comparação, a identidade não sai do servidor antes do voto: esconder só na tela não seria cego.

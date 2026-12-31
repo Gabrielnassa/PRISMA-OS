@@ -1,26 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { env } from "../env";
+import { assertSafeKey, isSafeKey } from "./keys";
+import { SupabaseStorageDriver } from "./supabase";
+
+export { assertSafeKey };
 
 /**
- * Armazenamento de arquivos desacoplado. O driver local grava em disco; um
- * driver compatível com S3/Supabase Storage pode implementar a mesma interface.
+ * Armazenamento de arquivos desacoplado: em disco (padrão) ou numa pasta
+ * privada do Supabase Storage, para hospedagens que apagam o disco a cada
+ * atualização. Os arquivos só saem pelas rotas do sistema, com permissão.
  */
 export interface StorageDriver {
   readonly name: string;
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
   delete(key: string): Promise<void>;
+  /** Todas as chaves guardadas (cópias e mudança de servidor). */
+  list(): AsyncIterable<string>;
   healthCheck(): Promise<{ ok: boolean; detail: string }>;
 }
 
-const KEY_RE = /^[a-z0-9][a-z0-9/_-]*\.[a-z0-9]{2,5}$/;
-
-export function assertSafeKey(key: string): void {
-  if (!KEY_RE.test(key) || key.includes("..") || key.includes("//")) {
-    throw new Error(`Chave de armazenamento inválida: ${key}`);
-  }
-}
 
 export class LocalStorageDriver implements StorageDriver {
   readonly name = "local";
@@ -50,6 +50,19 @@ export class LocalStorageDriver implements StorageDriver {
     await fs.rm(this.resolve(key), { force: true });
   }
 
+  async *list(): AsyncIterable<string> {
+    const root = path.resolve(this.root);
+    const entries = await fs.readdir(root, { recursive: true, withFileTypes: true }).catch((err: unknown) => {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw err;
+    });
+    for (const e of entries) {
+      if (!e.isFile()) continue;
+      const key = path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join("/");
+      if (isSafeKey(key)) yield key;
+    }
+  }
+
   async healthCheck(): Promise<{ ok: boolean; detail: string }> {
     try {
       const root = path.resolve(this.root);
@@ -64,10 +77,18 @@ export class LocalStorageDriver implements StorageDriver {
   }
 }
 
+function createDriver(): StorageDriver {
+  const e = env();
+  if (e.STORAGE_DRIVER === "local") return new LocalStorageDriver(e.STORAGE_LOCAL_DIR);
+  if (!e.SUPABASE_URL || !e.SUPABASE_SECRET_KEY)
+    throw new Error("STORAGE_DRIVER=supabase exige SUPABASE_URL e SUPABASE_SECRET_KEY.");
+  return new SupabaseStorageDriver({ url: e.SUPABASE_URL, secretKey: e.SUPABASE_SECRET_KEY, bucket: e.SUPABASE_BUCKET });
+}
+
 let driver: StorageDriver | undefined;
 
 export function storage(): StorageDriver {
-  driver ??= new LocalStorageDriver(env().STORAGE_LOCAL_DIR);
+  driver ??= createDriver();
   return driver;
 }
 

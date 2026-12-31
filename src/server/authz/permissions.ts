@@ -24,6 +24,9 @@ const MATRIX = {
   "users.manage": ["owner", "admin"],
   "costs.manage": ["owner", "admin"],
   "costs.view": ["owner", "admin"],
+  // Mensalidades, despesas e margem da agência.
+  "finance.view": ["owner", "admin"],
+  "finance.manage": ["owner", "admin"],
   "client.create": ["owner", "admin"],
   "client.archive": ["owner", "admin"],
   "client.delete": ["owner", "admin"],
@@ -44,10 +47,29 @@ const MATRIX = {
   "integrations.manage": ["owner", "admin"],
   "social.connect": ["owner", "admin", "editor"],
   "social.publish": ["owner", "admin", "editor"],
+  "ads.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "ads.manage": ["owner", "admin", "editor"],
+  "ads.connect": ["owner", "admin"],
+  // Aprovar e aplicar mudanças na Meta (gastam o dinheiro do cliente).
+  "ads.approve": ["owner", "admin"],
+  "seo.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "seo.manage": ["owner", "admin", "editor"],
+  "seo.connect": ["owner", "admin"],
+  "partners.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "partners.manage": ["owner", "admin", "editor"],
+  "partners.delete": ["owner", "admin"],
+  "competitors.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "competitors.manage": ["owner", "admin", "editor"],
   "approval.share": ["owner", "admin", "editor", "reviewer"],
   "skills.manage": ["owner", "admin"],
   "skills.run": ["owner", "admin", "editor"],
-  "audit.view": ["owner", "admin"],
+  "leads.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  // E-mail, telefone e observações sem máscara.
+  "leads.contact": ["owner", "admin", "editor", "reviewer"],
+  "leads.manage": ["owner", "admin", "editor"],
+  "leads.delete": ["owner", "admin"],
+  "results.view": ["owner", "admin", "editor", "reviewer", "viewer"],
+  "results.manage": ["owner", "admin", "editor"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof MATRIX;

@@ -20,7 +20,7 @@ END
 \$\$;
 SQL
 
-for db in prisma_os prisma_os_test prisma_os_e2e; do
+for db in prisma_os prisma_os_test prisma_os_copy prisma_os_e2e; do
   if ! psql -tAc "SELECT 1 FROM pg_database WHERE datname = '${db}'" | grep -q 1; then
     psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${db} OWNER prisma_owner"
   fi

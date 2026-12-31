@@ -1,10 +1,18 @@
 import crypto from "node:crypto";
-import { maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
+import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
 import type { AuthContext } from "../auth/types";
 import { env } from "../env";
-import { ConflictError, IntegrationError, ProviderNotConfiguredError, RateLimitError, ValidationError } from "../errors";
-import { getProvider } from "../ai/gateway";
-import type { StructuredResult, TokenUsage, UsageByModel } from "../ai/types";
+import {
+  ConflictError,
+  IntegrationError,
+  ProviderNotConfiguredError,
+  RateLimitError,
+  ValidationError,
+} from "../errors";
+import { getProviderChain } from "../ai/gateway";
+import { canFallBack } from "../ai/router";
+import { taskForSkill } from "../ai/tasks";
+import type { AiProvider, StructuredResult, TokenUsage, UsageByModel } from "../ai/types";
 import type { AiSkill } from "../skills/types";
 import { assertWithinBudget, computeCostUsd, currentPrice, type PriceRow } from "../services/costs";
 import { audit, userActor } from "../services/audit";
@@ -27,11 +35,20 @@ export interface SkillRunResult<O> {
   runId: string;
   output: O;
   isDemo: boolean;
+  /** IA que atendeu (a reserva, quando a principal falhou). */
+  provider: string;
   model: string;
   usage: TokenUsage;
   costUsd: number | null;
   reused: boolean;
 }
+
+interface FailedAttempt {
+  ok: false;
+  runId: string;
+  failure: IntegrationError;
+}
+type Attempt<O> = { ok: true; result: SkillRunResult<O> } | FailedAttempt;
 
 function log(event: string, data: Record<string, unknown>) {
   console.log(JSON.stringify({ level: "info", msg: event, ...data, at: new Date().toISOString() }));
@@ -62,14 +79,21 @@ const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, 
  * fica nulo ("sem tarifa") e a estimativa usa a tarifa do modelo configurado,
  * para que o teto mensal do cliente continue valendo.
  */
-async function priceUsage(tx: Queryable, organizationId: string, providerId: string, primaryModel: string, byModel: UsageByModel) {
+async function priceUsage(
+  tx: Queryable,
+  organizationId: string,
+  providerId: string,
+  primaryModel: string,
+  byModel: UsageByModel,
+) {
   const primary = await currentPrice(tx, organizationId, providerId, primaryModel);
   let cost: number | null = 0;
   let estimated: number | null = 0;
   let priceId: string | null = null;
   const breakdown: Array<{ model: string; usage: TokenUsage; costUsd: number | null; priceId: string | null }> = [];
   for (const entry of byModel) {
-    const price: PriceRow | null = entry.model === primaryModel ? primary : await currentPrice(tx, organizationId, providerId, entry.model);
+    const price: PriceRow | null =
+      entry.model === primaryModel ? primary : await currentPrice(tx, organizationId, providerId, entry.model);
     const c = price ? computeCostUsd(entry.usage, price) : null;
     breakdown.push({ model: entry.model, usage: entry.usage, costUsd: c, priceId: price?.id ?? null });
     priceId ??= price?.id ?? null;
@@ -82,39 +106,138 @@ async function priceUsage(tx: Queryable, organizationId: string, providerId: str
 }
 
 /**
- * Orquestrador (seção 8): valida acesso e limites, recupera contexto, executa
- * a skill pelo gateway de IA, valida a saída e registra resultado, custo e erros.
+ * Limite de chamadas por pessoa e teto do cliente, antes de gastar. Tentativas
+ * da reserva não contam para o limite (a pessoa fez um pedido só). `calls`:
+ * quantas chamadas o pedido fará.
  */
-export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillRunRequest<In>): Promise<SkillRunResult<O>> {
-  const parsedInput = skill.inputSchema.safeParse(req.input);
-  if (!parsedInput.success) throw new ValidationError(`Entrada inválida para a skill ${skill.name}.`);
-  const input = parsedInput.data;
-  const provider = getProvider();
-  if (!provider) throw new ProviderNotConfiguredError();
-  const { auth } = req;
+export async function assertAiAllowance(tx: Queryable, auth: AuthContext, clientId: string, calls = 1): Promise<void> {
+  const recent = await one<{ n: number }>(
+    tx,
+    `SELECT count(*)::int AS n FROM ai_runs
+     WHERE created_by = $1 AND job_id IS NULL AND fallback_of IS NULL AND created_at > now() - interval '1 minute'`,
+    [auth.userId],
+  );
+  if (recent.n + calls > env().GENERATION_RATE_PER_MINUTE)
+    throw new RateLimitError("Muitas solicitações à IA em sequência. Aguarde um minuto.");
+  await assertWithinBudget(tx, clientId);
+}
 
-  const key = req.idempotencyKey ? effectiveKey(req.idempotencyKey, skill.id, skill.version, provider.isDemo ? "demo" : `${provider.id}:${provider.model}`, input) : null;
+/** As duas IAs falharam: a mensagem conta as duas causas; vale tentar de novo se uma delas for passageira. */
+function bothFailed(first: IntegrationError, second: IntegrationError, fallbackName: string): IntegrationError {
+  // Recusa por política da reserva: é a resposta final, sem nova tentativa.
+  if (second.code === "refused") return second;
+  return new IntegrationError(
+    `${first.message} A reserva (${fallbackName}) também falhou: ${second.message}`,
+    first.retryable || second.retryable,
+    { cause: second, providerCode: second.code },
+  );
+}
+
+/**
+ * Orquestrador (seção 8): valida acesso e limites, recupera contexto, executa
+ * a skill na IA escolhida para a tarefa, valida a saída e registra resultado,
+ * custo e erros. Se a principal cair (fora do ar, limite, chave, crédito ou
+ * modelo), a reserva assume; cada tentativa é uma execução em `ai_runs`.
+ */
+export async function runAiSkill<I, O, In>(
+  skill: AiSkill<I, O, In>,
+  req: SkillRunRequest<In>,
+): Promise<SkillRunResult<O>> {
+  const input = parseInput(skill, req.input);
+  const chain = await getProviderChain(req.auth.organizationId, taskForSkill(skill.id));
+  let first = null as FailedAttempt | null;
+  for (const [i, provider] of chain.entries()) {
+    const out: Attempt<O> = await attempt(skill, input, req, provider, {
+      chain,
+      fallbackOf: first?.runId ?? null,
+      checkRate: !first && !req.jobId,
+    });
+    if (out.ok) return out.result;
+    if (first) throw bothFailed(first.failure, out.failure, provider.label);
+    if (i + 1 >= chain.length || !canFallBack(out.failure.code)) throw out.failure;
+    first = out;
+    log("skill.fallback", {
+      skill: skill.id,
+      from: provider.id,
+      to: chain[i + 1]!.id,
+      runId: out.runId,
+      error: out.failure.code,
+    });
+  }
+  throw new ProviderNotConfiguredError();
+}
+
+/**
+ * Executa a skill numa IA determinada, sem reserva (comparação entre IAs). Quem
+ * chama confere antes o limite e o teto com `assertAiAllowance`. A falha da IA
+ * volta como valor, para a comparação seguir com as demais.
+ */
+export async function runAiSkillOn<I, O, In>(
+  provider: AiProvider,
+  skill: AiSkill<I, O, In>,
+  req: SkillRunRequest<In>,
+): Promise<Attempt<O>> {
+  return attempt(skill, parseInput(skill, req.input), req, provider, {
+    chain: [provider],
+    fallbackOf: null,
+    checkRate: false,
+  });
+}
+
+function parseInput<I, O, In>(skill: AiSkill<I, O, In>, raw: In): I {
+  const parsed = skill.inputSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError(`Entrada inválida para a skill ${skill.name}.`);
+  return parsed.data;
+}
+
+async function attempt<I, O, In>(
+  skill: AiSkill<I, O, In>,
+  input: I,
+  req: SkillRunRequest<In>,
+  provider: AiProvider,
+  opts: { chain: AiProvider[]; fallbackOf: string | null; checkRate: boolean },
+): Promise<Attempt<O>> {
+  const { auth } = req;
+  const keyFor = (p: AiProvider) =>
+    req.idempotencyKey
+      ? effectiveKey(req.idempotencyKey, skill.id, skill.version, p.isDemo ? "demo" : `${p.id}:${p.model}`, input)
+      : null;
+  const key = keyFor(provider);
 
   // 1) Reaproveitamento idempotente e preparação (transação curta, sem chamada externa).
   const prep = await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, req.clientId);
     if (key) {
-      const existing = await maybeOne<{
-        id: string; status: string; output: unknown; is_demo: boolean; model: string; input_tokens: number; output_tokens: number;
-        cache_read_tokens: number; cache_write_tokens: number; cost_usd: string | null; stale: boolean;
+      // O pedido pode já ter sido atendido pela outra IA da tarefa (ex.: a reserva
+      // respondeu e a tarefa foi interrompida depois): olha as duas chaves.
+      const previous = await many<{
+        id: string;
+        idempotency_key: string;
+        status: string;
+        output: unknown;
+        is_demo: boolean;
+        provider: string;
+        model: string;
+        input_tokens: number;
+        output_tokens: number;
+        cache_read_tokens: number;
+        cache_write_tokens: number;
+        cost_usd: string | null;
+        stale: boolean;
       }>(
         tx,
-        `SELECT id, status, output, is_demo, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,
+        `SELECT id, idempotency_key, status, output, is_demo, provider, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd,
                 created_at < now() - make_interval(secs => $3) AS stale
-         FROM ai_runs WHERE organization_id = $1 AND idempotency_key = $2 FOR UPDATE`,
-        [auth.organizationId, key, (env().AI_TIMEOUT_MS * 2 + 60_000) / 1000],
+         FROM ai_runs WHERE organization_id = $1 AND idempotency_key = ANY($2::text[]) ORDER BY id FOR UPDATE`,
+        [auth.organizationId, opts.chain.map(keyFor), (env().AI_TIMEOUT_MS * 2 + 60_000) / 1000],
       );
-      if (existing?.status === "succeeded") {
-        const out = skill.outputSchema.safeParse(existing.output);
-        if (out.success) return { reuse: existing, output: out.data };
+      for (const run of previous.filter((r) => r.status === "succeeded")) {
+        const out = skill.outputSchema.safeParse(run.output);
+        if (out.success) return { reuse: run, output: out.data };
       }
       // Chamada com a mesma chave ainda em andamento: não paga duas vezes.
-      if (existing?.status === "running" && !existing.stale) throw new AiRunInProgressError();
+      if (previous.some((r) => r.status === "running" && !r.stale)) throw new AiRunInProgressError();
+      const existing = previous.find((r) => r.idempotency_key === key);
       if (existing) {
         // Execução anterior falhou ou foi abandonada: libera a chave, preservando o histórico.
         await tx.query(
@@ -127,22 +250,15 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
         );
       }
     }
-    if (!req.jobId) {
-      // Chamadas interativas (ideias, revisão) têm limite por pessoa, como as gerações.
-      const recent = await one<{ n: number }>(
-        tx,
-        "SELECT count(*)::int AS n FROM ai_runs WHERE created_by = $1 AND job_id IS NULL AND created_at > now() - interval '1 minute'",
-        [auth.userId],
-      );
-      if (recent.n >= env().GENERATION_RATE_PER_MINUTE) throw new RateLimitError("Muitas solicitações à IA em sequência. Aguarde um minuto.");
-    }
-    await assertWithinBudget(tx, req.clientId);
+    // Chamadas interativas (ideias, revisão) têm limite por pessoa, como as gerações.
+    if (opts.checkRate) await assertAiAllowance(tx, auth, req.clientId);
+    else await assertWithinBudget(tx, req.clientId);
     const context = await buildClientContext(tx, auth.organizationId, req.clientId);
     const run = await maybeOne<{ id: string }>(
       tx,
       `INSERT INTO ai_runs (organization_id, client_id, content_item_id, job_id, skill_id, skill_version, provider, model, is_demo,
-         status, input_summary, idempotency_key, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'running', $10, $11, $12)
+         status, input_summary, idempotency_key, created_by, fallback_of)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'running', $10, $11, $12, $13)
        ON CONFLICT (organization_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
        RETURNING id`,
       [
@@ -158,6 +274,7 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
         JSON.stringify({ ...req.summary, memoryCount: context.memoryCount, contextChars: context.text.length }),
         key,
         auth.userId,
+        opts.fallbackOf,
       ],
     );
     // Outra requisição criou a mesma execução ao mesmo tempo.
@@ -169,13 +286,22 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
     const r = prep.reuse;
     log("skill.reused", { skill: skill.id, runId: r.id });
     return {
-      runId: r.id,
-      output: prep.output as O,
-      isDemo: r.is_demo,
-      model: r.model,
-      usage: { inputTokens: r.input_tokens, outputTokens: r.output_tokens, cacheReadTokens: r.cache_read_tokens, cacheWriteTokens: r.cache_write_tokens },
-      costUsd: r.cost_usd === null ? null : Number(r.cost_usd),
-      reused: true,
+      ok: true,
+      result: {
+        runId: r.id,
+        output: prep.output as O,
+        isDemo: r.is_demo,
+        provider: r.provider,
+        model: r.model,
+        usage: {
+          inputTokens: r.input_tokens,
+          outputTokens: r.output_tokens,
+          cacheReadTokens: r.cache_read_tokens,
+          cacheWriteTokens: r.cache_write_tokens,
+        },
+        costUsd: r.cost_usd === null ? null : Number(r.cost_usd),
+        reused: true,
+      },
     };
   }
   const { runId, context } = prep as { runId: string; context: Awaited<ReturnType<typeof buildClientContext>> };
@@ -200,14 +326,18 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
     else {
       // Erro fora do mapeamento do provedor: a pessoa vê uma mensagem genérica; o detalhe fica no registro da execução.
       technicalError = (err as Error)?.message ?? String(err);
-      failure = new IntegrationError("Falha inesperada ao chamar a IA. O detalhe foi registrado.", false, { cause: err, providerCode: "unexpected" });
+      failure = new IntegrationError("Falha inesperada ao chamar a IA. O detalhe foi registrado.", false, {
+        cause: err,
+        providerCode: "unexpected",
+      });
     }
   }
 
   // 3) Registro do resultado, custo e auditoria. Em contexto de sistema (a
   // execução já foi autorizada na preparação): se a pessoa perder o acesso
   // durante a chamada, o consumo cobrado continua registrado.
-  const billed = (failure as unknown as { usage?: TokenUsage; usageByModel?: UsageByModel; model?: string } | null) ?? null;
+  const billed =
+    (failure as unknown as { usage?: TokenUsage; usageByModel?: UsageByModel; model?: string } | null) ?? null;
   const usage: TokenUsage = result?.usage ?? billed?.usage ?? ZERO;
   const servedModel = result?.model ?? billed?.model ?? provider.model;
   const usageByModel: UsageByModel = result?.usageByModel ?? billed?.usageByModel ?? [{ model: servedModel, usage }];
@@ -248,6 +378,7 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
       metadata: {
         skill: skill.id,
         version: skill.version,
+        provider: provider.id,
         model: servedModel,
         isDemo: provider.isDemo,
         costUsd: priced.cost,
@@ -260,6 +391,7 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
   log(result ? "skill.succeeded" : "skill.failed", {
     skill: skill.id,
     runId,
+    provider: provider.id,
     model: servedModel,
     durationMs: Date.now() - started,
     inputTokens: usage.inputTokens,
@@ -267,6 +399,19 @@ export async function runAiSkill<I, O, In>(skill: AiSkill<I, O, In>, req: SkillR
     costUsd,
     error: failure?.code,
   });
-  if (!result || output === null) throw failure ?? new IntegrationError("Falha desconhecida na IA", false);
-  return { runId, output, isDemo: result.isDemo, model: servedModel, usage, costUsd, reused: false };
+  if (!result || output === null)
+    return { ok: false, runId, failure: failure ?? new IntegrationError("Falha desconhecida na IA", false) };
+  return {
+    ok: true,
+    result: {
+      runId,
+      output,
+      isDemo: result.isDemo,
+      provider: provider.id,
+      model: servedModel,
+      usage,
+      costUsd,
+      reused: false,
+    },
+  };
 }

@@ -39,6 +39,7 @@ Depois disso, toda peça aprovada ganha o painel **Publicar** (agora ou agendado
 
 - Só sai a **versão aprovada** (a exata). Se a peça mudar depois de agendada, a publicação falha com aviso até a nova versão ser aprovada.
 - Sempre há confirmação antes de enviar. Nada é publicado sozinho na aprovação.
+- Se alguém marcado na foto ou no vídeo não tem autorização de uso na data, o agendamento para e diz o motivo ([PARCERIAS.md](PARCERIAS.md), "Trava na publicação").
 - O envio roda em segundo plano, com novas tentativas. Uma tentativa nova continua do ponto em que parou, sem post duplicado.
 - Se a plataforma recusar o acesso (senha trocada, permissão removida), a conta fica marcada para **Reconectar** na aba Redes e quem pediu a publicação recebe e-mail (se o e-mail estiver configurado).
 - Cada publicação fica registrada: quem pediu, quando, em qual conta, o link do post e as métricas.

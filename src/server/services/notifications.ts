@@ -32,7 +32,17 @@ async function emailsOf(organizationId: string, userIds: string[]): Promise<stri
 }
 
 /** Peça enviada para aprovação: avisa quem aprova e tem acesso ao cliente (menos quem pediu). */
-export async function notifyApprovalRequested(o: { organizationId: string; clientId: string; contentId: string; title: string; clientName: string; requestedBy: string; requestedByName: string; versionNumber: number; note: string }): Promise<void> {
+export async function notifyApprovalRequested(o: {
+  organizationId: string;
+  clientId: string;
+  contentId: string;
+  title: string;
+  clientName: string;
+  requestedBy: string;
+  requestedByName: string;
+  versionNumber: number;
+  note: string;
+}): Promise<void> {
   await safe(async () => {
     const rows = await withTx(systemCtx("notify.approvers"), (tx) =>
       many<{ email: string }>(
@@ -61,7 +71,18 @@ export async function notifyApprovalRequested(o: { organizationId: string; clien
   });
 }
 
-export async function notifyApprovalDecided(organizationId: string, o: { requestedBy: string | null; contentId: string; title: string; clientName: string; decision: "approved" | "rejected"; by: string; note: string }): Promise<void> {
+export async function notifyApprovalDecided(
+  organizationId: string,
+  o: {
+    requestedBy: string | null;
+    contentId: string;
+    title: string;
+    clientName: string;
+    decision: "approved" | "rejected";
+    by: string;
+    note: string;
+  },
+): Promise<void> {
   await safe(async () => {
     if (!o.requestedBy) return;
     await notifyUsers(organizationId, [o.requestedBy], {
@@ -82,14 +103,72 @@ export async function notifyApprovalDecided(organizationId: string, o: { request
   });
 }
 
-export async function notifyPublicationFailed(organizationId: string, o: { requestedBy: string | null; network: string; account: string; title: string; error: string }): Promise<void> {
+export async function notifyPublicationFailed(
+  organizationId: string,
+  o: { requestedBy: string | null; network: string; account: string; title: string; error: string },
+): Promise<void> {
   await safe(async () => {
     if (!o.requestedBy) return;
-    await notifyUsers(organizationId, [o.requestedBy], { kind: "publication.failed", title: `Publicação não saiu: ${o.title}`, body: `${o.network} · ${o.error.slice(0, 300)}`, href: "/publicacoes?status=failed" });
+    await notifyUsers(organizationId, [o.requestedBy], {
+      kind: "publication.failed",
+      title: `Publicação não saiu: ${o.title}`,
+      body: `${o.network} · ${o.error.slice(0, 300)}`,
+      href: "/publicacoes?status=failed",
+    });
     await queueEmail(organizationId, {
       to: await emailsOf(organizationId, [o.requestedBy]),
       subject: `Publicação não saiu: ${o.title} (${o.network})`,
       text: `A publicação de "${o.title}" em ${o.network} (${o.account}) falhou.\n\nMotivo: ${o.error}\n\nVer publicações: ${link("/publicacoes")}`,
     });
   });
+}
+
+/** Pedido de mudança em campanha: avisa a administração (menos quem pediu). */
+export async function notifyAdActionRequested(o: {
+  organizationId: string;
+  requestedBy: string;
+  requestedByName: string;
+  clientName: string;
+  name: string;
+  summary: string;
+  reason: string;
+}): Promise<void> {
+  await safe(async () => {
+    const admins = await withTx(systemCtx("notify.ad_approvers"), (tx) =>
+      many<{ user_id: string }>(
+        tx,
+        "SELECT user_id FROM memberships WHERE organization_id = $1 AND deactivated_at IS NULL AND role IN ('owner', 'admin') AND user_id <> $2",
+        [o.organizationId, o.requestedBy],
+      ),
+    );
+    const ids = admins.map((a) => a.user_id);
+    const title = `Para aprovar na Meta: ${o.name}`;
+    const body = `${o.clientName}. ${o.summary}. Pedido por ${o.requestedByName}.`;
+    await notifyUsers(o.organizationId, ids, { kind: "ads.change_requested", title, body, href: "/campanhas" });
+    await queueEmail(o.organizationId, {
+      to: await emailsOf(o.organizationId, ids),
+      subject: title,
+      text: [body, o.reason ? `Motivo: ${o.reason}` : "", `Decidir: ${link("/campanhas")}`]
+        .filter(Boolean)
+        .join("\n\n"),
+    });
+  });
+}
+
+export async function notifyAdActionDecided(o: {
+  organizationId: string;
+  requestedBy: string;
+  campaignId: string;
+  name: string;
+  summary: string;
+  result: string;
+}): Promise<void> {
+  await safe(() =>
+    notifyUsers(o.organizationId, [o.requestedBy], {
+      kind: "ads.change_decided",
+      title: `${o.summary}: ${o.name}`,
+      body: o.result,
+      href: `/campanhas/${o.campaignId}`,
+    }),
+  );
 }

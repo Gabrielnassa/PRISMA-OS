@@ -1,16 +1,23 @@
 "use client";
 
 import { useActionState } from "react";
-import { Field, Input } from "@/components/ui";
+import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
+import { AI_IDS, AI_INFO } from "@/lib/ai-catalog";
 import { addPriceAction } from "./actions";
 
 export function PriceForm() {
   const [state, action] = useActionState(addPriceAction, { status: "idle" });
   return (
     <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-5 md:grid-cols-3">
-      <Field label="Provedor" htmlFor="p-provider">
-        <Input id="p-provider" name="provider" defaultValue="anthropic" required />
+      <Field label="IA" htmlFor="p-provider">
+        <Select id="p-provider" name="provider" defaultValue="anthropic" required>
+          {AI_IDS.map((id) => (
+            <option key={id} value={id}>
+              {AI_INFO[id].name}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Modelo" htmlFor="p-model">
         <Input id="p-model" name="model" defaultValue="claude-opus-5-5" required />
@@ -27,7 +34,12 @@ export function PriceForm() {
       <Field label="Escrita de cache (US$/milhão)" htmlFor="p-cw">
         <Input id="p-cw" name="cacheWrite" inputMode="decimal" />
       </Field>
-      <Field label="Fonte da tarifa" htmlFor="p-source" hint="Link da tabela oficial ou contrato." className="md:col-span-3">
+      <Field
+        label="Fonte da tarifa"
+        htmlFor="p-source"
+        hint="Link da tabela oficial ou contrato."
+        className="md:col-span-3"
+      >
         <Input id="p-source" name="source" required minLength={3} />
       </Field>
       <div className="md:col-span-3">

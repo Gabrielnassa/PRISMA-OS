@@ -2,17 +2,42 @@
 
 import type { ActionState } from "@/server/actions";
 import { ActionForm, useFormPending } from "./form";
-import { cx } from "./ui";
+import { Button, cx } from "./ui";
 import { useToastAction } from "./toast";
 
-function InlineButton({ label, pendingText, tone }: { label: string; pendingText: string; tone: "neutral" | "danger" }) {
+function InlineButton({
+  label,
+  pendingText,
+  tone,
+  asButton,
+}: {
+  label: string;
+  pendingText: string;
+  tone: "neutral" | "danger";
+  asButton: boolean;
+}) {
   const pending = useFormPending();
+  if (asButton)
+    return (
+      <Button
+        type="submit"
+        size="sm"
+        variant={tone === "danger" ? "danger" : "secondary"}
+        disabled={pending}
+        aria-busy={pending}
+      >
+        {pending ? pendingText : label}
+      </Button>
+    );
   return (
     <button
       type="submit"
       disabled={pending}
       aria-busy={pending}
-      className={cx("text-xs hover:underline disabled:cursor-wait disabled:opacity-60", tone === "danger" ? "text-red-300" : "text-ink-300 hover:text-ink-50")}
+      className={cx(
+        "text-sm hover:underline disabled:cursor-wait disabled:opacity-60",
+        tone === "danger" ? "text-danger" : "text-muted hover:text-fg",
+      )}
     >
       {pending ? pendingText : label}
     </button>
@@ -31,6 +56,7 @@ export function InlineAction({
   pendingText,
   confirmMessage,
   tone = "neutral",
+  asButton = false,
   className,
 }: {
   action: (prev: ActionState, form: FormData) => Promise<ActionState>;
@@ -39,17 +65,26 @@ export function InlineAction({
   pendingText?: string;
   confirmMessage?: string;
   tone?: "neutral" | "danger";
+  /** Botão com moldura, para a decisão principal da linha (padrão: link discreto). */
+  asButton?: boolean;
   className?: string;
 }) {
   const [state, dispatch] = useToastAction(action);
   return (
-    <ActionForm action={dispatch} state={state} confirmMessage={confirmMessage} confirmLabel={label} danger={tone === "danger"} className={className}>
+    <ActionForm
+      action={dispatch}
+      state={state}
+      confirmMessage={confirmMessage}
+      confirmLabel={label}
+      danger={tone === "danger"}
+      className={className}
+    >
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <InlineButton label={label} pendingText={pendingText ?? "Aguarde..."} tone={tone} />
+      <InlineButton label={label} pendingText={pendingText ?? "Aguarde..."} tone={tone} asButton={asButton} />
       {state.status === "error" ? (
-        <p role="alert" className="mt-1 text-xs text-red-300">
+        <p role="alert" className="mt-1 text-sm text-danger">
           {state.message}
         </p>
       ) : null}

@@ -5,6 +5,7 @@ import { login, resolveSession } from "../../src/server/auth/service";
 import type { AuthContext } from "../../src/server/auth/types";
 import type { Role } from "../../src/server/authz/permissions";
 import type { AiProvider, StructuredRequest, StructuredResult, UsageByModel } from "../../src/server/ai/types";
+import { systemCtx, withTx } from "../../src/server/db";
 import { IntegrationError } from "../../src/server/errors";
 import { svgToPng } from "../../src/server/render/engine";
 
@@ -16,12 +17,28 @@ export function uniqueEmail(prefix = "user"): string {
 
 export async function newOrg(name = "Agência Teste"): Promise<{ owner: AuthContext; email: string }> {
   const email = uniqueEmail("owner");
-  await createOrganizationWithOwner({ organizationName: `${name} ${crypto.randomUUID().slice(0, 4)}`, ownerName: "Pessoa Dona", ownerEmail: email, password: PASSWORD });
+  await createOrganizationWithOwner({
+    organizationName: `${name} ${crypto.randomUUID().slice(0, 4)}`,
+    ownerName: "Pessoa Dona",
+    ownerEmail: email,
+    password: PASSWORD,
+  });
   return { owner: await authFor(email, PASSWORD), email };
 }
 
+/** Entra só com a senha (conta sem duas etapas). */
+export async function signIn(email: string, password: string, ip?: string) {
+  const r = await login({ email, password, ip });
+  if (!("token" in r)) throw new Error("esta conta pede código");
+  return r;
+}
+
 export async function authFor(email: string, password: string): Promise<AuthContext> {
-  const { token } = await login({ email, password, ip: `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` });
+  const { token } = await signIn(
+    email,
+    password,
+    `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+  );
   const auth = await resolveSession(token);
   if (!auth) throw new Error("sessão não resolvida");
   return auth;
@@ -35,9 +52,23 @@ export async function addMember(owner: AuthContext, role: Role): Promise<AuthCon
   return authFor(email, temporaryPassword);
 }
 
+/** Dá a uma pessoa da equipe acesso a um cliente. */
+export async function giveAccess(owner: AuthContext, member: AuthContext, clientId: string): Promise<void> {
+  await withTx(systemCtx("test"), (tx) =>
+    tx.query("INSERT INTO client_access (organization_id, client_id, user_id) VALUES ($1, $2, $3)", [
+      owner.organizationId,
+      clientId,
+      member.userId,
+    ]),
+  );
+}
+
 /** PNG real gerado localmente (para testes de upload e renderização). */
 export function samplePng(width = 1200, height = 1200, color = "#6a7b8c"): Buffer {
-  return svgToPng(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/><circle cx="${width / 2}" cy="${height / 2}" r="${width / 4}" fill="#eeeeee"/></svg>`, width);
+  return svgToPng(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/><circle cx="${width / 2}" cy="${height / 2}" r="${width / 4}" fill="#eeeeee"/></svg>`,
+    width,
+  );
 }
 
 /**
@@ -65,7 +96,12 @@ export class FakeProvider implements AiProvider {
     if (failure) throw failure;
     if (!req.demo) throw new Error("sem demo");
     if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
-    const byModel = this.nextUsageByModel ?? [{ model: this.model, usage: { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 2000, cacheWriteTokens: 0 } }];
+    const byModel = this.nextUsageByModel ?? [
+      {
+        model: this.model,
+        usage: { inputTokens: 1000, outputTokens: 500, cacheReadTokens: 2000, cacheWriteTokens: 0 },
+      },
+    ];
     this.nextUsageByModel = null;
     const usage = byModel.reduce(
       (a, x) => ({

@@ -4,7 +4,7 @@
 
 Central operacional de marketing com IA para agências que atendem vários clientes: perfil de marca estruturado, criação de posts e carrosséis com IA, peças realmente renderizadas e editáveis, controle de qualidade, aprovação vinculada à versão exata, exportação, histórico e custos — com isolamento de dados por cliente no backend **e** no banco.
 
-> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. Geração de vídeo, sites e anúncios ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
+> Estado atual: produção de conteúdo completa (marca, linha editorial, criação, aprovação pela equipe ou pelo cliente) e publicação nas redes pelas APIs oficiais (Instagram, Facebook, TikTok e YouTube), com e-mail, webhooks e agenda. As campanhas da Meta, do Google Ads e do TikTok Ads são lidas e avaliadas; na Meta, pausar, religar e mudar a verba passam pela aprovação da administração. A IA escreve variações de anúncio e cria imagem e vídeo de cada uma; publicar o anúncio na Meta continua manual. O SEO lê o Google Search Console, e as parcerias (UGC, influenciadores e imprensa) guardam a autorização de uso de cada conteúdo. Sites ainda não existem e não aparecem na interface. Veja [docs/STATUS.md](docs/STATUS.md).
 
 ## O que já funciona
 
@@ -26,13 +26,21 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Aprovação vinculada ao hash da versão; alteração exige nova aprovação; reprovação vira sugestão revisável na memória | Aprovações |
 | Exportação PNG/ZIP (com legenda e textos alternativos) da versão aprovada; rascunhos identificados | Conteúdos → Exportar |
 | Dashboard com dados reais e filtros por cliente, período, canal e status | Início |
-| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Histórico, Custos |
+| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Atividade (conta principal), Custos |
 | Saúde do sistema e teste real de conexão com a IA | Integrações, `GET /api/health` |
 | IA à escolha: Claude (Anthropic) ou ChatGPT (OpenAI), com custos por modelo nos dois | Integrações, `.env` |
 | Pacote mensal por cliente com custo de IA estimado e linha editorial do mês (IA propõe, equipe aprova, peças criadas com as fotos do cliente) | Clientes → Linha editorial |
 | Importação de fotos e vídeos da pasta do Google Drive de cada cliente | Clientes → Arquivos |
 | O mês de cada cliente no painel (produzido × contratado, linha editorial, o que está parado esperando alguém) e calendário com as pautas de todos os clientes | Início, Calendário |
 | Entrega do mês num ZIP (todas as peças aprovadas, uma pasta por peça com imagens e legenda), copiar legenda e duplicar peça | Início, Linha editorial, página da peça |
+| Busca do Google por cliente: cliques, posição, respostas por IA e o que melhorar | SEO |
+| Criadores UGC, influenciadores e imprensa, com autorização de uso, prazo e prova | Parcerias |
+| Trava que não deixa publicar foto ou vídeo de pessoa sem autorização de uso em vigor | Mídia, Publicações |
+| Números públicos dos concorrentes no Instagram e registro dos anúncios que a equipe viu | Concorrentes |
+| Contratos, cobranças, despesas e margem de cada cliente, com aviso de vencimento | Financeiro |
+| Anúncio novo na Meta a partir de um criativo aprovado, sempre pausado | Criativos |
+| Login em duas etapas com aplicativo autenticador | Configurações |
+| Cópia de fotos e vídeos em outro serviço, com restauração | Integrações → Saúde do sistema |
 | Primeiros passos de cada cliente (perfil, logotipo, fotos, pacote, linha editorial, IA) | Clientes → Visão geral |
 | Chaves dos apps da Meta, TikTok e Google salvas criptografadas (ou na configuração do servidor) | Integrações |
 | Contas de cada cliente conectadas pelo login oficial: Página do Facebook + Instagram profissional, TikTok, canal do YouTube | Clientes → Redes |
@@ -42,9 +50,10 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Webhooks assinados (HMAC) para n8n, Zapier e Make | Integrações → Webhooks |
 | Agenda privada (ICS) com pautas e publicações para Google Agenda, Apple Calendário ou Outlook | Calendário |
 | Link do mês: o cliente aprova ou pede ajuste em todas as peças pendentes num só link | Aprovações |
-| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações), em PDF ou por link para o cliente | Cliente → Relatório do mês |
+| Relatório do mês por cliente (entregas, publicações, alcance, curtidas, aprovações, anúncios, leads, busca no Google e parcerias), em PDF ou por link; no link, essas últimas partes só entram se você marcar | Cliente → Relatório do mês |
 | Responsável e prazo por peça (prazo vem da data da pauta), "Minhas tarefas" e próximos 7 dias nas redes | Peça, Início |
-| Avisos dentro do sistema (sino), busca rápida (Ctrl+K), histórico da agência e prévia do feed do Instagram | Menu, Histórico, Cliente → Redes |
+| Avisos dentro do sistema (sino), busca rápida (Ctrl+K), atividade da equipe e prévia do feed do Instagram | Menu, Atividade, Cliente → Redes |
+| Hospedagem na Hostinger sem VPS, com banco e arquivos no Supabase (`npm run hospedar` prepara tudo e copia os dados) | [docs/HOSTINGER.md](docs/HOSTINGER.md) |
 | Instalação num servidor (Hostinger) com HTTPS automático, backup diário e atualização em um comando | [servidor/LEIA-ME.md](servidor/LEIA-ME.md) |
 
 ## Rodar pelo GitHub (Codespaces)
@@ -90,7 +99,7 @@ npm run admin:create -- --org "Minha Agência" --name "Seu Nome" --email voce@ag
 npm run dev                                   # http://localhost:3000
 ```
 
-Sem `ANTHROPIC_API_KEY` nem `OPENAI_API_KEY`, defina `AI_PROVIDER=demo` para testar o fluxo completo: os textos são montados a partir do próprio briefing, **sem IA**, e tudo fica identificado como "Demonstração" na interface e no banco. O modo demonstração é bloqueado quando `NODE_ENV=production`.
+Sem nenhuma chave de IA, defina `AI_PROVIDER=demo` para testar o fluxo completo: os textos são montados a partir do próprio briefing, **sem IA**, e tudo fica identificado como "Demonstração" na interface e no banco. O modo demonstração é bloqueado quando `NODE_ENV=production`.
 
 ## Comandos
 
@@ -100,6 +109,7 @@ Sem `ANTHROPIC_API_KEY` nem `OPENAI_API_KEY`, defina `AI_PROVIDER=demo` para tes
 | `npm run dev:web` / `npm run worker` | Cada processo separadamente |
 | `npm run db:migrate` | Aplica migrations pendentes (usa `MIGRATION_DATABASE_URL`) |
 | `npm run admin:create -- --org … --name … --email …` | Cria organização e proprietário |
+| `npm run acessos` | Deixa só dois logins: a conta principal e a do sócio |
 | `npm run member:add -- --org … --email … --role …` | Operador: vincula uma conta existente a outra organização |
 | `npm run user:reset-password -- --email …` | Operador: define uma senha nova (quem esqueceu a sua) e libera o bloqueio de login |
 | `npm run build` / `npm start` | Build e execução de produção |
@@ -115,6 +125,11 @@ Os testes de integração e E2E usam os bancos `prisma_os_test` e `prisma_os_e2e
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — módulos, modelo de dados, fluxo de geração, motor de layout, skills
 - [docs/SECURITY.md](docs/SECURITY.md) — isolamento, autenticação, permissões, LGPD, injeção de prompt
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) — implantação, variáveis, backup e restauração, saúde, logs, atualização
+- [docs/IAS.md](docs/IAS.md) — Claude, ChatGPT, Gemini e Muse: chaves, escolha por tarefa, reserva e comparação
+- [docs/CAMPANHAS.md](docs/CAMPANHAS.md) — campanhas da Meta, do Google e do TikTok: como conectar, como o veredito funciona, limites
+- [docs/CRIATIVOS.md](docs/CRIATIVOS.md) — variações de anúncio, imagem e vídeo com IA: chaves, custos, falhas
+- [docs/AGENCIA.md](docs/AGENCIA.md) — financeiro da agência e concorrentes
+- [docs/CONSULTOR.md](docs/CONSULTOR.md) — o agente que avalia cada cliente, conversa e coordena os especialistas
 - [docs/STATUS.md](docs/STATUS.md) — relatório da etapa: o que foi entregue, testes executados, pendências e riscos
 - [docs/DECISIONS.md](docs/DECISIONS.md) — decisões técnicas e alternativas consideradas
 

@@ -3,12 +3,15 @@
 import { refresh } from "next/cache";
 import { requireAuth } from "@/server/auth/next";
 import { bool, runAction, str, type ActionState } from "@/server/actions";
-import { inviteMember, resetTemporaryPassword, updateMember } from "@/server/services/users";
+import { clearMemberTwoFactor, inviteMember, resetTemporaryPassword, updateMember } from "@/server/services/users";
 import type { Role } from "@/server/authz/permissions";
 
 type PasswordResult = { temporaryPassword: string; email: string };
 
-export async function inviteAction(_prev: ActionState<PasswordResult>, form: FormData): Promise<ActionState<PasswordResult>> {
+export async function inviteAction(
+  _prev: ActionState<PasswordResult>,
+  form: FormData,
+): Promise<ActionState<PasswordResult>> {
   const auth = await requireAuth();
   return runAction(async () => {
     const email = str(form, "email");
@@ -21,12 +24,18 @@ export async function inviteAction(_prev: ActionState<PasswordResult>, form: For
   });
 }
 
-export async function resetPasswordAction(_prev: ActionState<PasswordResult>, form: FormData): Promise<ActionState<PasswordResult>> {
+export async function resetPasswordAction(
+  _prev: ActionState<PasswordResult>,
+  form: FormData,
+): Promise<ActionState<PasswordResult>> {
   const auth = await requireAuth();
   return runAction(async () => {
     const r = await resetTemporaryPassword(auth, str(form, "userId"));
     refresh();
-    return { message: "Nova senha temporária gerada. As sessões da pessoa foram encerradas.", data: { temporaryPassword: r.temporaryPassword, email: str(form, "email") } };
+    return {
+      message: "Nova senha temporária gerada. As sessões da pessoa foram encerradas.",
+      data: { temporaryPassword: r.temporaryPassword, email: str(form, "email") },
+    };
   });
 }
 
@@ -40,5 +49,14 @@ export async function updateMemberAction(_prev: ActionState, form: FormData): Pr
     });
     refresh();
     return { message: "Permissões atualizadas." };
+  });
+}
+
+export async function clearTwoFactorAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    await clearMemberTwoFactor(auth, str(form, "userId"));
+    refresh();
+    return { message: "Duas etapas desligadas. A pessoa entra só com a senha e pode ligar de novo." };
   });
 }
