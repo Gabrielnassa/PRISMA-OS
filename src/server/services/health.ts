@@ -4,6 +4,7 @@ import { providerStatus } from "../ai/gateway";
 import { env } from "../env";
 import { lastPulse } from "../jobs/schedules";
 import { startupState } from "../ops/startup";
+import { copyHealth } from "./file-copies";
 import { svgToPng } from "../render/engine";
 
 export interface HealthCheck {
@@ -11,6 +12,8 @@ export interface HealthCheck {
   ok: boolean;
   detail: string;
 }
+
+const COPY_CHECK = "Cópia dos arquivos";
 
 let rendererOk: boolean | null = null;
 
@@ -89,8 +92,13 @@ export async function healthChecks(
   } catch (err) {
     checks.push({ name: "Armazenamento", ok: false, detail: (err as Error).message });
   }
+  try {
+    checks.push({ name: COPY_CHECK, ...(await copyHealth()) });
+  } catch (err) {
+    checks.push({ name: COPY_CHECK, ok: false, detail: (err as Error).message });
+  }
   checks.push(rendererCheck());
   const ai = await providerStatus(organizationId);
   checks.push({ name: "Provedor de IA", ok: ai.configured && !ai.isDemo, detail: ai.detail });
-  return { ok: checks.filter((c) => c.name !== "Provedor de IA").every((c) => c.ok), checks };
+  return { ok: checks.filter((c) => c.name !== "Provedor de IA" && c.name !== COPY_CHECK).every((c) => c.ok), checks };
 }

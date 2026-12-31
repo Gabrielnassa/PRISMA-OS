@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConsultantView } from "@/server/services/consultant";
 import type { Tone } from "@/lib/consultant/findings";
 import { Icon } from "../icons";
-import { buttonClass, cx } from "../ui";
+import { buttonClass } from "../ui";
 import { Conversation } from "./conversation";
 import { FindingList } from "./findings";
 import { Listen } from "./listen";
@@ -138,18 +138,16 @@ export const countsLabel = (c: Record<Tone, number>) =>
 export const speech = (v: Pick<ConsultantView, "opening" | "findings">) =>
   [v.opening, ...v.findings.slice(0, 6).map((f) => `${f.title}. ${f.detail} ${f.action}`)].join("\n");
 
-export function ConsultantButton({ className }: { className?: string }) {
+export function ConsultantButton() {
   return (
     <button
       type="button"
       onClick={openConsultant}
-      className={cx(
-        "flex h-9 w-full items-center gap-2.5 rounded-sm border border-line px-3 text-base text-muted hover:text-fg",
-        className,
-      )}
+      aria-label="O que melhorar?"
+      title="O que melhorar?"
+      className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-line text-muted hover:text-fg max-lg:size-11"
     >
       <Icon.consultant width={15} height={15} />
-      <span className="flex-1 text-left whitespace-nowrap">O que melhorar?</span>
     </button>
   );
 }

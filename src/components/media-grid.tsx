@@ -3,14 +3,18 @@ import { MEDIA_KIND_LABELS } from "@/server/services/media";
 import type { ActionState } from "@/server/actions";
 import { Badge, EmptyState, formatBytes, formatDateTime } from "./ui";
 import { InlineAction } from "./inline-action";
+import { PeopleForm } from "./people-shown";
 
 export function MediaGrid({
   items,
   showClient = false,
   deleteAction,
+  people,
 }: {
   items: MediaAsset[];
   showClient?: boolean;
+  /** Parcerias do cliente e quem já está marcado em cada arquivo. */
+  people?: { options: Array<{ id: string; name: string }>; byMedia: Record<string, string[]> };
   deleteAction?: (prev: ActionState, form: FormData) => Promise<ActionState>;
 }) {
   if (items.length === 0)
@@ -50,6 +54,21 @@ export function MediaGrid({
               <div className="truncate text-xs text-muted" title={m.licenseNote}>
                 Origem: {m.licenseNote}
               </div>
+            ) : null}
+            {people?.options.length && /^(image|video)\//.test(m.mimeType) && m.kind !== "logo" ? (
+              <details>
+                <summary className="cursor-pointer text-sm text-muted hover:text-fg">
+                  {people.byMedia[m.id]?.length ? `Quem aparece: ${people.byMedia[m.id]!.length}` : "Quem aparece"}
+                </summary>
+                <div className="mt-2">
+                  <PeopleForm
+                    key={(people.byMedia[m.id] ?? []).join()}
+                    target={{ mediaAssetId: m.id }}
+                    options={people.options}
+                    selected={people.byMedia[m.id] ?? []}
+                  />
+                </div>
+              </details>
             ) : null}
             {deleteAction ? (
               <InlineAction

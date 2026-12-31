@@ -27,6 +27,7 @@ export async function runMaintenance(): Promise<Record<string, number>> {
     );
     await run("sessions", "DELETE FROM sessions WHERE expires_at < now() - interval '7 days'");
     await run("loginAttempts", "DELETE FROM login_attempts WHERE created_at < now() - interval '30 days'");
+    await run("loginChallenges", "DELETE FROM login_challenges WHERE expires_at < now() - interval '1 day'");
     await run("mcpCodes", "DELETE FROM mcp_codes WHERE expires_at < now() - interval '1 day'");
     // Renovações já trocadas ficam alguns dias: é o que permite perceber o reuso de uma chave copiada.
     await run(

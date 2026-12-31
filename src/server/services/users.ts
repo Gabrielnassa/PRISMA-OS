@@ -1,11 +1,12 @@
 import crypto from "node:crypto";
 import { z } from "zod";
-import { many, maybeOne, one, systemCtx, userCtx, withTx } from "../db";
+import { many, maybeOne, one, systemCtx, userCtx, withTx, type Tx } from "../db";
 import { assertCan, ROLES, type Role } from "../authz/permissions";
 import type { AuthContext } from "../auth/types";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { hashPassword, validatePasswordStrength, verifyPassword } from "../auth/password";
 import { revokeAllSessions } from "../auth/service";
+import { clearTwoFactor } from "../auth/two-factor";
 import { audit, userActor } from "./audit";
 
 export interface Member {
@@ -17,14 +18,15 @@ export interface Member {
   /** Só a conta principal vê o último acesso das outras pessoas. */
   lastLoginAt: string | null;
   isPrincipal: boolean;
+  twoFactor: boolean;
   clientIds: string[];
 }
 
 export async function listMembers(auth: AuthContext): Promise<Member[]> {
   assertCan(auth.role, "users.manage");
-  return withTx(userCtx(auth.userId), async (tx) => {
+  const rows = await withTx(userCtx(auth.userId), (tx) =>
     // Situação e último acesso são os desta organização (não vazam dados de outros tenants).
-    const rows = await many<{
+    many<{
       user_id: string;
       name: string;
       email: string;
@@ -44,18 +46,27 @@ export async function listMembers(auth: AuthContext): Promise<Member[]> {
        GROUP BY m.user_id, u.name, u.email, m.role, m.deactivated_at, m.last_access_at, o.principal_user_id
        ORDER BY u.name`,
       [auth.organizationId],
-    );
-    return rows.map((r) => ({
-      userId: r.user_id,
-      name: r.name,
-      email: r.email,
-      role: r.role,
-      isActive: r.deactivated_at === null,
-      lastLoginAt: auth.isPrincipal || r.user_id === auth.userId ? (r.last_access_at?.toISOString() ?? null) : null,
-      isPrincipal: r.is_principal,
-      clientIds: r.client_ids ?? [],
-    }));
-  });
+    ),
+  );
+  const secured = await withTx(systemCtx("users.two_factor"), (tx) =>
+    many<{ user_id: string }>(
+      tx,
+      "SELECT user_id FROM user_two_factor WHERE enabled_at IS NOT NULL AND user_id = ANY($1::uuid[])",
+      [rows.map((r) => r.user_id)],
+    ),
+  );
+  const on = new Set(secured.map((r) => r.user_id));
+  return rows.map((r) => ({
+    userId: r.user_id,
+    name: r.name,
+    email: r.email,
+    role: r.role,
+    isActive: r.deactivated_at === null,
+    lastLoginAt: auth.isPrincipal || r.user_id === auth.userId ? (r.last_access_at?.toISOString() ?? null) : null,
+    isPrincipal: r.is_principal,
+    twoFactor: on.has(r.user_id),
+    clientIds: r.client_ids ?? [],
+  }));
 }
 
 export const InviteSchema = z.object({
@@ -113,6 +124,39 @@ export async function inviteMember(
   });
 }
 
+/** Quem pode recuperar o acesso de quem: ninguém mexe na conta principal nem na própria por aqui. */
+async function assertCanRecover(auth: AuthContext, userId: string): Promise<void> {
+  assertCan(auth.role, "users.manage");
+  if (userId === auth.userId) throw new ValidationError("Para alterar o próprio acesso, use Configurações.");
+  const target = await loadTarget(auth, userId);
+  if (!target) throw new NotFoundError("Usuário não encontrado.");
+  if (target.role === "owner" && auth.role !== "owner")
+    throw new ForbiddenError("Somente proprietários recuperam o acesso de proprietários.");
+  if (target.is_principal) throw new ForbiddenError("Só a própria pessoa altera o acesso da conta principal.");
+}
+
+/** Senha e duas etapas são da pessoa, não da agência: quem usa outra agência resolve por conta própria. */
+async function assertOnlyHere(tx: Tx, auth: AuthContext, userId: string): Promise<void> {
+  const others = await one<{ n: number }>(
+    tx,
+    "SELECT count(*)::int AS n FROM memberships WHERE user_id = $1 AND organization_id <> $2",
+    [userId, auth.organizationId],
+  );
+  if (others.n > 0)
+    throw new ForbiddenError(
+      "Esta pessoa também usa outra organização; o acesso deve ser recuperado por ela mesma ou pelo operador da plataforma.",
+    );
+}
+
+/** Desliga as duas etapas de quem perdeu o celular e os códigos de reserva. */
+export async function clearMemberTwoFactor(auth: AuthContext, userId: string): Promise<void> {
+  await assertCanRecover(auth, userId);
+  await withTx(systemCtx("users.clear_two_factor"), async (tx) => {
+    await assertOnlyHere(tx, auth, userId);
+    await clearTwoFactor(tx, auth, userId);
+  });
+}
+
 /**
  * Gera nova senha temporária. Permitido só para usuários que pertencem
  * exclusivamente a esta organização: a senha é global e não pode ser trocada
@@ -122,25 +166,11 @@ export async function resetTemporaryPassword(
   auth: AuthContext,
   userId: string,
 ): Promise<{ temporaryPassword: string }> {
-  assertCan(auth.role, "users.manage");
-  if (userId === auth.userId) throw new ValidationError("Para alterar a própria senha, use Configurações.");
-  const target = await loadTarget(auth, userId);
-  if (!target) throw new NotFoundError("Usuário não encontrado.");
-  if (target.role === "owner" && auth.role !== "owner")
-    throw new ForbiddenError("Somente proprietários redefinem a senha de proprietários.");
-  if (target.is_principal) throw new ForbiddenError("Só a própria pessoa troca a senha da conta principal.");
+  await assertCanRecover(auth, userId);
   const password = temporaryPassword();
   const passwordHash = await hashPassword(password);
   await withTx(systemCtx("users.reset_password"), async (tx) => {
-    const others = await one<{ n: number }>(
-      tx,
-      "SELECT count(*)::int AS n FROM memberships WHERE user_id = $1 AND organization_id <> $2",
-      [userId, auth.organizationId],
-    );
-    if (others.n > 0)
-      throw new ForbiddenError(
-        "Esta pessoa também usa outra organização; a redefinição de senha deve ser feita por ela mesma ou pelo operador da plataforma.",
-      );
+    await assertOnlyHere(tx, auth, userId);
     await tx.query(
       "UPDATE users SET password_hash = $2, must_change_password = true, password_set_at = now() WHERE id = $1",
       [userId, passwordHash],

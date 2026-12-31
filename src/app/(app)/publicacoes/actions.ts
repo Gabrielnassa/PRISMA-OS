@@ -32,6 +32,7 @@ export async function scheduleAction(_prev: ActionState, form: FormData): Promis
       allowComments: bool(form, "allowComments"),
       madeForKids: bool(form, "madeForKids"),
       tiktokConsent: bool(form, "tiktokConsent"),
+      rightsConfirmed: bool(form, "rightsConfirmed"),
     });
     refresh();
     const n = r.ids.length;

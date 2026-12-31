@@ -5,6 +5,7 @@ import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
 import { listMedia } from "@/server/services/media";
+import { partnerAppearances } from "@/server/services/appearances";
 import { getPartner, type PartnerAuthorization, type PartnerDetail } from "@/server/services/partners";
 import { InlineAction } from "@/components/inline-action";
 import { Card, CardHeader, Dot, PageHeader } from "@/components/ui";
@@ -117,6 +118,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
   });
   const manage = can(auth.role, "partners.manage");
   const media = manage ? (await listMedia(auth, { clientId: p.clientId, limit: 200 })).items : [];
+  const appearances = await partnerAppearances(auth, id);
   const documents = media
     .filter((m) => m.mimeType === "application/pdf" || (m.kind !== "logo" && m.mimeType.startsWith("image/")))
     .sort((a, b) => Number(b.kind === "document") - Number(a.kind === "document"))
@@ -199,6 +201,30 @@ export default async function PartnerPage({ params }: { params: Promise<{ id: st
               </details>
             ) : null}
           </Card>
+          {appearances.length ? (
+            <Card>
+              <CardHeader title="Onde aparece" description="Peças e arquivos marcados com esta pessoa" />
+              <ul className="divide-y divide-line">
+                {appearances.map((a) => (
+                  <li
+                    key={a.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 px-4 py-2.5 text-base"
+                  >
+                    {a.href.startsWith("/api/") ? (
+                      <a href={a.href} target="_blank" className="min-w-0 truncate text-fg hover:underline">
+                        {a.title}
+                      </a>
+                    ) : (
+                      <Link href={a.href} className="min-w-0 truncate text-fg hover:underline">
+                        {a.title}
+                      </Link>
+                    )}
+                    {a.live ? <span className="text-sm text-muted">no ar</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
           <Card>
             <CardHeader title={p.kind === "press" ? "Matérias publicadas" : "Entregas"} />
             {p.delivered.length ? (

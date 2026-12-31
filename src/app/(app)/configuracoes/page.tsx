@@ -3,13 +3,16 @@ import { requireAuth } from "@/server/auth/next";
 import { getOrganization } from "@/server/services/organizations";
 import { can } from "@/server/authz/permissions";
 import { Card, CardHeader, PageHeader } from "@/components/ui";
+import { formatDateTime } from "@/components/ui";
+import { twoFactorStatus } from "@/server/auth/two-factor";
+import { TwoFactorForm } from "./two-factor";
 import { EmailForm, OrgSettingsForm, PasswordForm } from "./forms";
 
 export const metadata: Metadata = { title: "Configurações" };
 
 export default async function SettingsPage() {
   const auth = await requireAuth();
-  const org = await getOrganization(auth);
+  const [org, twoFactor] = await Promise.all([getOrganization(auth), twoFactorStatus(auth)]);
   return (
     <>
       <PageHeader title="Configurações" />
@@ -27,6 +30,13 @@ export default async function SettingsPage() {
       <Card id="login" className="mb-6">
         <CardHeader title="Meu login" description={auth.email} />
         <EmailForm />
+      </Card>
+      <Card id="duas-etapas" className="mb-6">
+        <CardHeader
+          title="Login em duas etapas"
+          description={twoFactor.enabledAt ? `Ligado desde ${formatDateTime(twoFactor.enabledAt)}` : "Desligado"}
+        />
+        <TwoFactorForm enabled={twoFactor.enabledAt !== null} recoveryLeft={twoFactor.recoveryLeft} />
       </Card>
       <Card id="senha">
         <CardHeader title="Minha senha" />

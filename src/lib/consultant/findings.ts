@@ -108,6 +108,10 @@ export function median(values: number[]): number | null {
   return s.length % 2 ? s[mid]! : (s[mid - 1]! + s[mid]!) / 2;
 }
 
+/** Do que custa mais caro deixar para depois: direito de imagem, verba no ar, entrega. */
+const URGENCY: Area[] = ["parcerias", "trafego", "producao", "funil", "busca", "criativo", "estrategia", "marca"];
+export const byUrgency = (a: Finding, b: Finding) => URGENCY.indexOf(a.area) - URGENCY.indexOf(b.area);
+
 const ORDER: Record<Tone, number> = { ruim: 0, melhorar: 1, bom: 2 };
 
 export function assessClient(f: ClientFacts): Finding[] {

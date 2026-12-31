@@ -12,6 +12,7 @@ export async function reportLinkAction(
   return runAction(async () => ({
     data: await createReportLink(auth, str(form, "clientId"), str(form, "month"), {
       sales: str(form, "sales") === "1",
+      growth: str(form, "growth") === "1",
     }),
   }));
 }

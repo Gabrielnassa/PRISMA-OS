@@ -16,6 +16,7 @@ import { Card, CardHeader, EmptyState, PageHeader, Select, buttonClass } from "@
 import { FilterForm } from "@/components/filter-form";
 import { countUnscheduled, suggestTimes } from "@/server/services/best-time";
 import { PublicationList } from "@/components/publication-list";
+import { getPeopleShown, rightsText } from "@/server/services/appearances";
 import { PublishForm } from "@/components/publish-form";
 
 export const metadata: Metadata = { title: "Publicações" };
@@ -48,6 +49,7 @@ export default async function PublicationsPage({
   const mainAccount = accounts.find((a) => a.status === "active");
   const suggestions =
     mainAccount && clientId ? await suggestTimes(auth, { clientId, network: mainAccount.network }) : [];
+  const rights = video && clientId ? rightsText(await getPeopleShown(auth, clientId, { mediaAssetId: video.id })) : "";
   const waiting = clientId && canPublish ? await countUnscheduled(auth, clientId) : 0;
 
   return (
@@ -122,6 +124,7 @@ export default async function PublicationsPage({
                 defaultTitle={video.filename.replace(/\.[a-z0-9]+$/i, "")}
                 isVideo
                 suggestions={suggestions}
+                rights={rights}
                 accounts={accounts.map((a) => ({
                   id: a.id,
                   network: a.network,

@@ -18,8 +18,8 @@ export async function setupAction(_prev: ActionState, form: FormData): Promise<A
       password,
       passwordAgain: str(form, "passwordAgain"),
     });
-    const { token, expiresAt } = await login({ email, password, ip: meta.ip, userAgent: meta.userAgent });
-    await setSessionCookie(token, expiresAt);
+    const session = await login({ email, password, ip: meta.ip, userAgent: meta.userAgent });
+    if ("token" in session) await setSessionCookie(session.token, session.expiresAt);
   });
   if (result.status === "ok") redirect("/");
   return result;

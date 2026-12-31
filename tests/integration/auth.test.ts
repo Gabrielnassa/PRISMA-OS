@@ -3,12 +3,12 @@ import { login, operatorResetPassword, resolveSession, revokeSession } from "../
 import { many, systemCtx, withTx } from "../../src/server/db";
 import { ConflictError, RateLimitError, UnauthenticatedError, ValidationError } from "../../src/server/errors";
 import { changeOwnPassword, inviteMember, updateMember } from "../../src/server/services/users";
-import { PASSWORD, authFor, newOrg, uniqueEmail } from "./helpers";
+import { PASSWORD, authFor, newOrg, signIn, uniqueEmail } from "./helpers";
 
 describe("autenticação", () => {
   it("autentica, resolve e revoga a sessão", async () => {
     const { email } = await newOrg();
-    const { token } = await login({ email, password: PASSWORD });
+    const { token } = await signIn(email, PASSWORD);
     const auth = await resolveSession(token);
     expect(auth?.email).toBe(email);
     expect(auth?.role).toBe("owner");
@@ -39,7 +39,7 @@ describe("autenticação", () => {
   it("troca de senha revoga as demais sessões", async () => {
     const { email } = await newOrg();
     const a1 = await authFor(email, PASSWORD);
-    const other = await login({ email, password: PASSWORD });
+    const other = await signIn(email, PASSWORD);
     await changeOwnPassword(a1, { current: PASSWORD, next: "nova-senha-456" });
     expect(await resolveSession(other.token)).toBeNull();
     await expect(login({ email, password: "nova-senha-456" })).resolves.toHaveProperty("token");
@@ -104,7 +104,7 @@ describe("autenticação", () => {
 
     await updateMember(a.owner, userId, { role: "editor", isActive: false, clientIds: [] });
     // A sessão na organização A deixa de valer; a conta continua entrando na B.
-    const { token } = await login({ email, password: temporaryPassword });
+    const { token } = await signIn(email, temporaryPassword);
     const inB = await resolveSession(token);
     expect(inB?.organizationId).toBe(b.owner.organizationId);
     expect(inB?.role).toBe("viewer");
@@ -116,7 +116,7 @@ describe("autenticação", () => {
 
   it("redefinição pelo terminal libera o bloqueio, troca a senha e encerra sessões", async () => {
     const { email } = await newOrg();
-    const { token } = await login({ email, password: PASSWORD });
+    const { token } = await signIn(email, PASSWORD);
     for (let i = 0; i < 5; i++)
       await expect(login({ email, password: `errada-${i}-xxxx` })).rejects.toBeInstanceOf(UnauthenticatedError);
     await expect(login({ email, password: PASSWORD })).rejects.toBeInstanceOf(RateLimitError);
@@ -127,7 +127,7 @@ describe("autenticação", () => {
 
     expect(await resolveSession(token)).toBeNull();
     await expect(login({ email, password: PASSWORD })).rejects.toBeInstanceOf(UnauthenticatedError);
-    const fresh = await login({ email, password: "NovaSenha2026" });
+    const fresh = await signIn(email, "NovaSenha2026");
     expect((await resolveSession(fresh.token))?.mustChangePassword).toBe(false);
   });
 });

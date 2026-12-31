@@ -8,6 +8,7 @@ import { can } from "@/server/authz/permissions";
 import { Card, CardHeader, Input, PageHeader, Select } from "@/components/ui";
 import { FilterForm } from "@/components/filter-form";
 import { plural } from "@/lib/text";
+import { peopleOptions } from "@/server/services/appearances";
 import { MediaGrid } from "@/components/media-grid";
 import { MediaUploader } from "@/components/media-uploader";
 import { deleteMediaAction } from "./actions";
@@ -33,6 +34,14 @@ export default async function MediaPage({
     limit: PAGE,
     offset: (page - 1) * PAGE,
   });
+  const people =
+    clientId && can(auth.role, "partners.manage")
+      ? await peopleOptions(
+          auth,
+          clientId,
+          items.map((m) => m.id),
+        )
+      : undefined;
   // A paginação mantém os filtros e a busca.
   const pageHref = (p: number) =>
     `/midia?${new URLSearchParams({ ...(clientId ? { cliente: clientId } : {}), ...(kind ? { tipo: kind } : {}), ...(sp.q ? { q: sp.q } : {}), pagina: String(p) })}`;
@@ -80,6 +89,7 @@ export default async function MediaPage({
       <MediaGrid
         items={items}
         showClient={!clientId}
+        people={people}
         deleteAction={can(auth.role, "media.delete") ? deleteMediaAction : undefined}
       />
       <div className="mt-4 flex justify-between text-base text-muted">

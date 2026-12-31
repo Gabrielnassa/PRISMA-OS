@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Field, Input } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
-import { loginAction } from "./actions";
+import { loginAction, loginCodeAction } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action] = useActionState(loginAction, { status: "idle" });
@@ -19,6 +19,32 @@ export function LoginForm({ next }: { next: string }) {
       <FormMessage state={state} />
       <SubmitButton variant="light" pendingText="Entrando..." className="mt-1 h-10 w-full">
         Entrar
+      </SubmitButton>
+    </ActionForm>
+  );
+}
+
+export function LoginCodeForm({ next }: { next: string }) {
+  const [state, action] = useActionState(loginCodeAction, { status: "idle" });
+  return (
+    <ActionForm action={action} state={state} className="flex flex-col gap-5">
+      <input type="hidden" name="next" value={next} />
+      <Field label="Código" htmlFor="code">
+        <Input
+          id="code"
+          name="code"
+          autoComplete="one-time-code"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={20}
+          required
+          autoFocus
+          className="font-mono tracking-[0.1em]"
+        />
+      </Field>
+      <FormMessage state={state} />
+      <SubmitButton variant="light" pendingText="Conferindo..." className="mt-1 h-10 w-full">
+        Confirmar
       </SubmitButton>
     </ActionForm>
   );

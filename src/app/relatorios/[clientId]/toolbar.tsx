@@ -15,6 +15,7 @@ export function ReportToolbar({
   backHref,
   canShare,
   hasSales,
+  hasGrowth,
 }: {
   clientId: string;
   clientName: string;
@@ -25,6 +26,7 @@ export function ReportToolbar({
   canShare: boolean;
   /** Há anúncios ou leads no mês para oferecer no link. */
   hasSales: boolean;
+  hasGrowth: boolean;
 }) {
   const [link, create, creating] = useActionState(reportLinkAction, { status: "idle" });
   const url = link.status === "ok" ? link.data?.url : undefined;
@@ -65,6 +67,12 @@ export function ReportToolbar({
                 <label className="flex items-center gap-1.5 text-base text-muted">
                   <input type="checkbox" name="sales" value="1" />
                   Mostrar anúncios e leads no link
+                </label>
+              ) : null}
+              {hasGrowth ? (
+                <label className="flex items-center gap-1.5 text-base text-muted">
+                  <input type="checkbox" name="growth" value="1" />
+                  Mostrar busca e parcerias
                 </label>
               ) : null}
               <Button type="submit" size="sm" disabled={creating}>

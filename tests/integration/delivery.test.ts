@@ -399,6 +399,46 @@ describe("relatório do mês", () => {
     expect(shared!.leads).toEqual({ received: 1, customers: 0 });
     expect(JSON.stringify(shared)).not.toContain("Joana");
 
+    // Busca e parcerias: a mesma regra. O valor combinado com a pessoa nunca aparece.
+    await tx(sys("teste"), async (t) => {
+      const [site] = await q<{ id: string }>(
+        t,
+        `INSERT INTO seo_sites (organization_id, client_id, site_url, data_until)
+         VALUES ($1, $2, 'https://coli.exemplo.com/' || gen_random_uuid(), ($3::date + interval '1 month - 1 day')::date) RETURNING id`,
+        [owner.organizationId, clientId, `${month}-01`],
+      );
+      await t.query(
+        `INSERT INTO seo_daily (site_id, date, scope, organization_id, client_id, clicks, impressions, position)
+         VALUES ($1, $4::date, 'all', $2, $3, 30, 300, 4), ($1, $4::date + 1, 'all', $2, $3, 30, 100, 8), ($1, $4::date, 'ai', $2, $3, 5, 50, NULL),
+                ($1, ($4::date - interval '1 month')::date, 'all', $2, $3, 48, 200, 6)`,
+        [site!.id, owner.organizationId, clientId, `${month}-01`],
+      );
+      const [partner] = await q<{ id: string }>(
+        t,
+        "INSERT INTO partners (organization_id, client_id, kind, name, fee) VALUES ($1, $2, 'press', 'Redação', 7531) RETURNING id",
+        [owner.organizationId, clientId],
+      );
+      await t.query(
+        "INSERT INTO partner_deliveries (organization_id, client_id, partner_id, title, url, delivered_on) VALUES ($1, $2, $3, 'Matéria no jornal', 'https://jornal.exemplo.com/a', $4::date)",
+        [owner.organizationId, clientId, partner!.id, `${month}-01`],
+      );
+    });
+    const full = await monthlyReport(owner, clientId, month);
+    expect(full.seo).toEqual({
+      clicks: 60,
+      impressions: 400,
+      position: 5,
+      until: null,
+      before: { clicks: 48, impressions: 200 },
+    });
+    expect(full.partners).toMatchObject([{ name: "Redação", title: "Matéria no jornal" }]);
+    expect(await publicReport(token)).toMatchObject({ seo: null, partners: null });
+    const growth = await publicReport(
+      (await createReportLink(owner, clientId, month, { growth: true })).url.split("/").pop()!,
+    );
+    expect(growth).toMatchObject({ seo: { clicks: 60 }, partners: [{ title: "Matéria no jornal" }], leads: null });
+    expect(JSON.stringify(growth)).not.toContain("7531");
+
     const other = await newOrg("Outra");
     await expect(monthlyReport(other.owner, clientId, month)).rejects.toThrow();
     await expect(createReportLink(other.owner, clientId, month)).rejects.toThrow();

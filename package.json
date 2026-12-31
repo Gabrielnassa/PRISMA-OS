@@ -14,6 +14,7 @@
     "start": "next start",
     "worker": "tsx --conditions=react-server scripts/worker.ts",
     "hospedar": "tsx --conditions=react-server scripts/hospedar.ts",
+    "arquivos": "tsx --conditions=react-server scripts/arquivos.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "admin:create": "tsx --conditions=react-server scripts/create-admin.ts",
     "typecheck": "tsc --noEmit",
@@ -70,6 +71,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "uqr": "^0.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

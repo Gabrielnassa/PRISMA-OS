@@ -34,6 +34,8 @@ import { AiReviewPanel, ApprovalPanel, CommentsPanel, RetryPanel } from "./revie
 import { captionOf, suggestTimes } from "@/server/services/best-time";
 import { PublishForm } from "@/components/publish-form";
 import { AssignmentForm } from "./assignment";
+import { PeopleForm } from "@/components/people-shown";
+import { getPeopleShown, peopleOptions, rightsText } from "@/server/services/appearances";
 import { assignableMembers } from "@/server/services/tasks";
 import { PublicationList } from "@/components/publication-list";
 import {
@@ -93,9 +95,14 @@ export default async function ContentPage({
   const approvedVersion =
     detail.status === "approved" ? detail.versions.find((v) => v.id === detail.approvedVersionId) : undefined;
   const members = await assignableMembers(auth, detail.clientId);
-  const [publications, accounts, approvedDoc] = await Promise.all([
+  const [publications, accounts, people, partners, approvedDoc] = await Promise.all([
     listPublications(auth, { contentId: id }),
     approvedVersion && can(auth.role, "social.publish") ? listAccounts(auth, detail.clientId) : Promise.resolve([]),
+    getPeopleShown(auth, detail.clientId, {
+      contentId: id,
+      versionId: detail.approvedVersionId ?? detail.versions[0]?.id ?? null,
+    }),
+    peopleOptions(auth, detail.clientId),
     approvedVersion && can(auth.role, "social.publish")
       ? getVersionDocument(auth, id, approvedVersion.id)
       : Promise.resolve(null),
@@ -313,6 +320,42 @@ export default async function ContentPage({
               canEdit={can(auth.role, "content.edit")}
             />
           </Card>
+          {partners.options.length ? (
+            <Card>
+              <CardHeader title="Quem aparece" description="Para conferir a autorização de uso antes de publicar" />
+              {people.length ? (
+                <ul className="divide-y divide-line">
+                  {people.map((p) => (
+                    <li
+                      key={p.partnerId}
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-5 py-2.5 text-base"
+                    >
+                      <Link href={`/parcerias/${p.partnerId}`} className="font-medium text-fg hover:underline">
+                        {p.name}
+                      </Link>
+                      <Dot tone={p.problem ? "danger" : "success"}>
+                        {p.problem ? p.problem.charAt(0).toUpperCase() + p.problem.slice(1) : "Autorização em vigor"}
+                      </Dot>
+                      {p.viaMedia ? <span className="text-sm text-muted">na foto ou no vídeo usado</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {can(auth.role, "partners.manage") ? (
+                <details className="border-t border-line px-5 py-3">
+                  <summary className="cursor-pointer text-base text-accent hover:underline">Marcar pessoas</summary>
+                  <div className="mt-3">
+                    <PeopleForm
+                      key={people.map((p) => p.partnerId).join()}
+                      target={{ contentId: id }}
+                      options={partners.options}
+                      selected={people.filter((p) => !p.viaMedia).map((p) => p.partnerId)}
+                    />
+                  </div>
+                </details>
+              ) : null}
+            </Card>
+          ) : null}
           {current ? (
             <ApprovalPanel
               contentId={id}
@@ -337,6 +380,7 @@ export default async function ContentPage({
                   defaultTitle={detail.title}
                   isVideo={false}
                   suggestions={suggestions}
+                  rights={rightsText(people)}
                 />
               </div>
             </Card>

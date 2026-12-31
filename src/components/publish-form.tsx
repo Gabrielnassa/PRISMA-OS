@@ -38,6 +38,7 @@ export function PublishForm({
   defaultTitle,
   isVideo,
   suggestions = [],
+  rights = "",
 }: {
   target: { contentId?: string; mediaAssetId?: string };
   accounts: PublishAccount[];
@@ -46,6 +47,8 @@ export function PublishForm({
   isVideo: boolean;
   /** Melhores horários para este perfil, do mais indicado para o menos. */
   suggestions?: Array<{ at: string; reason: string }>;
+  /** Quem aparece sem autorização hoje. A data escolhida é conferida de novo no envio. */
+  rights?: string;
 }) {
   const [state, action] = useToastAction(scheduleAction);
   const [selected, setSelected] = useState<string[]>(accounts.filter((a) => !a.blocked).map((a) => a.id));
@@ -53,6 +56,7 @@ export function PublishForm({
   const [scheduledAt, setScheduledAt] = useState(suggestions[0] ? toLocalInput(suggestions[0].at) : nowLocal(60));
   const [caption, setCaption] = useState(defaultCaption);
   const [tiktok, loadTikTok, loadingTikTok] = useActionState(tiktokOptionsAction, { status: "idle" });
+  const missingRights = (state.status === "error" && state.fieldErrors?.rights) || rights;
   const chosen = accounts.filter((a) => selected.includes(a.id));
   const tiktokAccount = chosen.find((a) => a.network === "tiktok");
   const hasYouTube = chosen.some((a) => a.network === "youtube");
@@ -245,6 +249,17 @@ export function PublishForm({
       </label>
 
       <FormMessage state={state.status === "error" ? state : { status: "idle" }} />
+      {missingRights ? (
+        <label className="flex items-start gap-2 rounded-md border border-danger/40 p-3 text-base text-fg">
+          <input type="checkbox" name="rightsConfirmed" className="mt-0.5" />
+          <span>
+            Publicar mesmo sem autorização
+            <span className="block text-sm text-muted">
+              {missingRights} A confirmação fica registrada com o seu nome.
+            </span>
+          </span>
+        </label>
+      ) : null}
       <div>
         <SubmitButton disabled={chosen.length === 0} pendingText={when === "now" ? "Publicando..." : "Agendando..."}>
           {when === "now" ? "Publicar agora" : "Agendar"}

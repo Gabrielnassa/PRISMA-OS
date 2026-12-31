@@ -37,6 +37,7 @@ const PAGES: Hit[] = [
   ["Equipe", "/usuarios"],
   ["Atividade", "/historico"],
   ["Configurações", "/configuracoes"],
+  ["Login em duas etapas", "/configuracoes#duas-etapas"],
 ].map(([title, href]) => ({ kind: "page" as const, id: href!, title: title!, detail: "Página", href: href! }));
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -173,14 +174,14 @@ export function SearchButton({ className }: { className?: string }) {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event("prisma:busca"))}
+      title="Buscar (Ctrl K)"
       className={cx(
-        "flex h-9 w-full items-center gap-2.5 rounded-sm border border-line px-3 text-base text-muted hover:border-line hover:text-fg",
+        "flex h-9 items-center gap-2 rounded-sm border border-line px-3 text-base text-muted hover:border-line hover:text-fg max-lg:h-11",
         className,
       )}
     >
       <Icon.search width={15} height={15} />
       <span className="flex-1 text-left">Buscar</span>
-      <kbd className="text-xs text-muted">Ctrl K</kbd>
     </button>
   );
 }

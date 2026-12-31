@@ -41,6 +41,7 @@ import { ContentTable } from "@/components/content-table";
 import { toContentRows } from "@/components/content-rows";
 import { MediaUploader } from "@/components/media-uploader";
 import { MediaGrid } from "@/components/media-grid";
+import { peopleOptions } from "@/server/services/appearances";
 import { deleteMediaAction } from "../../midia/actions";
 import { memoryStatusAction } from "../actions";
 import { assignableMembers } from "@/server/services/tasks";
@@ -417,6 +418,13 @@ async function MemoryTab({ auth, clientId }: { auth: Auth; clientId: string }) {
 
 async function FilesTab({ auth, clientId }: { auth: Auth; clientId: string }) {
   const [media, drive] = await Promise.all([listMedia(auth, { clientId, limit: 200 }), getDriveLink(auth, clientId)]);
+  const people = can(auth.role, "partners.manage")
+    ? await peopleOptions(
+        auth,
+        clientId,
+        media.items.map((m) => m.id),
+      )
+    : undefined;
   const ds = driveStatus();
   return (
     <div className="flex flex-col gap-6">
@@ -448,7 +456,11 @@ async function FilesTab({ auth, clientId }: { auth: Auth; clientId: string }) {
           <MediaUploader clientId={clientId} />
         </Card>
       ) : null}
-      <MediaGrid items={media.items} deleteAction={can(auth.role, "media.delete") ? deleteMediaAction : undefined} />
+      <MediaGrid
+        items={media.items}
+        deleteAction={can(auth.role, "media.delete") ? deleteMediaAction : undefined}
+        people={people}
+      />
     </div>
   );
 }

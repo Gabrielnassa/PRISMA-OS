@@ -8,6 +8,7 @@ import { env } from "../env";
 import { storage } from "../storage";
 import { sign, verifySignature } from "../crypto/secrets";
 import { enqueueJob, type Job } from "../jobs/queue";
+import { peopleShown, rightsText } from "./appearances";
 import { audit, userActor } from "./audit";
 import { getVersionDocument } from "./content";
 import { renderStoredDocument } from "./render-access";
@@ -148,6 +149,8 @@ const ScheduleSchema = z.object({
   allowComments: z.boolean().default(true),
   madeForKids: z.boolean().default(false),
   tiktokConsent: z.boolean().default(false),
+  /** A pessoa leu que falta autorização de quem aparece e decidiu publicar assim mesmo. */
+  rightsConfirmed: z.boolean().default(false),
 });
 export type ScheduleInput = z.input<typeof ScheduleSchema>;
 
@@ -251,9 +254,25 @@ export async function schedulePublications(
     }
     if (problems.length) throw new ValidationError([...new Set(problems)].join(" "));
 
+    const rights = rightsText(
+      await peopleShown(
+        tx,
+        clientId,
+        input.contentId ? { contentId: input.contentId, versionId } : { mediaAssetId: input.mediaAssetId! },
+        "organico",
+        when,
+      ),
+    );
+    if (rights && !input.rightsConfirmed)
+      throw new ValidationError(
+        `Falta autorização de uso na data da publicação. ${rights} Registre a autorização em Parcerias ou, na tela da peça ou do vídeo, confirme que quer publicar assim mesmo.`,
+        { rights },
+      );
+
     const ids: string[] = [];
     for (const a of accounts) {
       const options: Record<string, unknown> = { allowComments: input.allowComments };
+      if (rights) options.rightsConfirmed = true;
       if (a.network === "tiktok") options.privacy = input.tiktokPrivacy;
       if (a.network === "youtube")
         Object.assign(options, { privacy: input.youtubePrivacy, madeForKids: input.madeForKids });
@@ -300,6 +319,7 @@ export async function schedulePublications(
           mediaAssetId: input.mediaAssetId ?? null,
           versionId,
           scheduledAt: when.toISOString(),
+          ...(rights ? { withoutAuthorization: rights } : {}),
         },
       });
       ids.push(pub.id);
@@ -474,7 +494,7 @@ type PubRow = {
   kind: PublicationKind;
   title: string;
   caption: string;
-  options: { privacy?: string; allowComments?: boolean; madeForKids?: boolean };
+  options: { privacy?: string; allowComments?: boolean; madeForKids?: boolean; rightsConfirmed?: boolean };
   status: PublicationStatus;
   provider_state: Record<string, unknown>;
   account_username: string | null;
@@ -542,6 +562,23 @@ export async function handlePublish(job: Job, auth: AuthContext): Promise<Record
       throw new IntegrationError("A conta foi desconectada. Conecte de novo e reagende.", false, {
         providerCode: "account_missing",
       });
+    // A autorização pode ter sido revogada ou vencido entre o agendamento e a hora de sair.
+    if (!pub.options.rightsConfirmed) {
+      const target = pub.content_item_id
+        ? { contentId: pub.content_item_id, versionId: pub.content_version_id }
+        : { mediaAssetId: pub.media_asset_id! };
+      const rights = rightsText(
+        await withTx(systemCtx("publication.rights"), (tx) =>
+          peopleShown(tx, pub.client_id, target, "organico", new Date()),
+        ),
+      );
+      if (rights)
+        throw new IntegrationError(
+          `Não publicado por falta de autorização de uso. ${rights} Registre a autorização e tente de novo, ou agende de novo confirmando.`,
+          false,
+          { providerCode: "rights_missing" },
+        );
+    }
     const access = await withTx(systemCtx("publication.token"), (tx) => accountAccess(tx, pub.social_account_id!));
     const version = env().META_GRAPH_VERSION;
     const images = pub.kind === "video" ? [] : await prepareImages(auth, pub);

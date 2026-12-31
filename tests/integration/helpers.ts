@@ -26,12 +26,19 @@ export async function newOrg(name = "Agência Teste"): Promise<{ owner: AuthCont
   return { owner: await authFor(email, PASSWORD), email };
 }
 
+/** Entra só com a senha (conta sem duas etapas). */
+export async function signIn(email: string, password: string, ip?: string) {
+  const r = await login({ email, password, ip });
+  if (!("token" in r)) throw new Error("esta conta pede código");
+  return r;
+}
+
 export async function authFor(email: string, password: string): Promise<AuthContext> {
-  const { token } = await login({
+  const { token } = await signIn(
     email,
     password,
-    ip: `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
-  });
+    `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`,
+  );
   const auth = await resolveSession(token);
   if (!auth) throw new Error("sessão não resolvida");
   return auth;

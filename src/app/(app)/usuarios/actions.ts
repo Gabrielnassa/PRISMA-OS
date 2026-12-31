@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { requireAuth } from "@/server/auth/next";
 import { bool, runAction, str, type ActionState } from "@/server/actions";
-import { inviteMember, resetTemporaryPassword, updateMember } from "@/server/services/users";
+import { clearMemberTwoFactor, inviteMember, resetTemporaryPassword, updateMember } from "@/server/services/users";
 import type { Role } from "@/server/authz/permissions";
 
 type PasswordResult = { temporaryPassword: string; email: string };
@@ -49,5 +49,14 @@ export async function updateMemberAction(_prev: ActionState, form: FormData): Pr
     });
     refresh();
     return { message: "Permissões atualizadas." };
+  });
+}
+
+export async function clearTwoFactorAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    await clearMemberTwoFactor(auth, str(form, "userId"));
+    refresh();
+    return { message: "Duas etapas desligadas. A pessoa entra só com a senha e pode ligar de novo." };
   });
 }

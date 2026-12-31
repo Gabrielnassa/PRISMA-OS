@@ -8,8 +8,8 @@ import { listClients } from "../../src/server/services/clients";
 import { createClientApprovalLink } from "../../src/server/services/approval-links";
 import { createReportLink } from "../../src/server/services/reports";
 
-const { token } = await login({ email: "demo@prisma.local", password: "demonstracao-123", ip: "127.0.0.1" });
-const auth = await resolveSession(token);
+const session = await login({ email: "demo@prisma.local", password: "demonstracao-123", ip: "127.0.0.1" });
+const auth = "token" in session ? await resolveSession(session.token) : null;
 if (!auth) throw new Error("Sessão de demonstração não resolvida.");
 
 const clients = (await listClients(auth, {})).sort((a, b) => (a.name < b.name ? -1 : 1));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "../icons";
 import { cx } from "../ui";
 import { PrismaWordmark } from "../brand/logo";
@@ -13,28 +13,49 @@ import { ConsultantButton, ConsultantDrawer, openConsultant } from "../consultan
 /** `admin`: só aparece para proprietários e administradores (as páginas também recusam os demais). `principal`: só para a conta principal. */
 type Item = { href: string; label: string; icon: keyof typeof Icon; admin?: boolean; principal?: boolean };
 
-const SECTIONS: Array<{ title: string; items: Item[] }> = [
+/** Sem título: sempre à vista. `closed`: começa recolhida; abre com um clique ou ao entrar numa página dela. */
+const SECTIONS: Array<{ id: string; title?: string; closed?: boolean; items: Item[] }> = [
   {
-    title: "Operação",
+    id: "inicio",
     items: [
       { href: "/", label: "Início", icon: "dashboard" },
       { href: "/consultor", label: "Consultor", icon: "consultant" },
       { href: "/clientes", label: "Clientes", icon: "clients" },
+    ],
+  },
+  {
+    id: "conteudo",
+    title: "Conteúdo",
+    items: [
       { href: "/criar", label: "Criar", icon: "create" },
       { href: "/calendario", label: "Calendário", icon: "calendar" },
       { href: "/conteudos", label: "Conteúdos", icon: "contents" },
       { href: "/aprovacoes", label: "Aprovações", icon: "approvals" },
       { href: "/publicacoes", label: "Publicações", icon: "send" },
+    ],
+  },
+  {
+    id: "divulgacao",
+    title: "Divulgação",
+    items: [
       { href: "/campanhas", label: "Campanhas", icon: "campaigns" },
       { href: "/criativos", label: "Criativos", icon: "creatives" },
       { href: "/seo", label: "SEO", icon: "seo" },
       { href: "/parcerias", label: "Parcerias", icon: "partners" },
+    ],
+  },
+  {
+    id: "vendas",
+    title: "Vendas",
+    items: [
       { href: "/leads", label: "Leads", icon: "leads" },
       { href: "/resultados", label: "Resultados", icon: "results" },
     ],
   },
   {
+    id: "acervo",
     title: "Acervo",
+    closed: true,
     items: [
       { href: "/midia", label: "Mídia", icon: "media" },
       { href: "/templates", label: "Layouts", icon: "templates" },
@@ -43,7 +64,9 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
     ],
   },
   {
-    title: "Gestão",
+    id: "agencia",
+    title: "Agência",
+    closed: true,
     items: [
       { href: "/integracoes", label: "Integrações", icon: "integrations" },
       { href: "/custos", label: "Custos", icon: "costs", admin: true },
@@ -53,6 +76,25 @@ const SECTIONS: Array<{ title: string; items: Item[] }> = [
     ],
   },
 ];
+
+/** Seções que a pessoa abriu ou recolheu, guardadas neste navegador: "acervo:1,vendas:0". */
+const MENU_KEY = "prisma:menu";
+const MENU_EVENT = "prisma:menu-mudou";
+const readMenu = () => {
+  try {
+    return localStorage.getItem(MENU_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+function subscribeMenu(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(MENU_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(MENU_EVENT, onChange);
+  };
+}
 
 export interface ShellInfo {
   organizationName: string;
@@ -75,6 +117,42 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
 }
 
+function NavItem({
+  item,
+  active,
+  count,
+  onNavigate,
+}: {
+  item: Item;
+  active: boolean;
+  count?: { n: number; label: string };
+  onNavigate?: () => void;
+}) {
+  const IconCmp = Icon[item.icon];
+  return (
+    <li>
+      <Link
+        href={item.href}
+        onClick={onNavigate}
+        aria-current={active ? "page" : undefined}
+        className={cx(
+          "relative flex h-7 items-center gap-2 rounded-sm px-2 text-base transition-colors max-lg:h-11",
+          active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
+        )}
+      >
+        <IconCmp width={15} height={15} className={active ? "text-fg" : "text-faint"} />
+        <span className="flex-1">{item.label}</span>
+        {count?.n ? (
+          <span className="tabular font-mono text-sm text-muted" title={count.label}>
+            {count.n > 99 ? "99+" : count.n}
+            <span className="sr-only"> {count.label}</span>
+          </span>
+        ) : null}
+      </Link>
+    </li>
+  );
+}
+
 function Nav({
   pathname,
   onNavigate,
@@ -88,44 +166,65 @@ function Nav({
   isAdmin: boolean;
   isPrincipal: boolean;
 }) {
+  const saved = useSyncExternalStore(subscribeMenu, readMenu, () => "");
+  const choices = new Map(saved.split(",").map((s) => s.split(":") as [string, string]));
+  const toggle = (id: string, open: boolean) => {
+    const next = new Map(choices).set(id, open ? "1" : "0");
+    next.delete("");
+    try {
+      localStorage.setItem(MENU_KEY, [...next].map((e) => e.join(":")).join(","));
+    } catch {
+      // Navegador sem armazenamento: o menu segue no padrão.
+    }
+    window.dispatchEvent(new Event(MENU_EVENT));
+  };
   return (
-    <nav aria-label="Navegação principal" className="flex flex-col gap-5">
-      {SECTIONS.map((section) => (
-        <div key={section.title}>
-          <div className="mb-1 px-2 text-xs font-medium tracking-[0.05em] text-muted uppercase">{section.title}</div>
-          <ul className="flex flex-col gap-px">
-            {section.items
-              .filter((item) => (isAdmin || !item.admin) && (isPrincipal || !item.principal))
-              .map((item) => {
-                const IconCmp = Icon[item.icon];
-                const active = isActive(pathname, item.href);
-                const count = counts[item.href];
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={onNavigate}
-                      aria-current={active ? "page" : undefined}
-                      className={cx(
-                        "relative flex h-7 items-center gap-2 rounded-sm px-2 text-base transition-colors max-lg:h-11",
-                        active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
-                      )}
-                    >
-                      <IconCmp width={15} height={15} className={active ? "text-fg" : "text-faint"} />
-                      <span className="flex-1">{item.label}</span>
-                      {count?.n ? (
-                        <span className="tabular font-mono text-sm text-muted" title={count.label}>
-                          {count.n > 99 ? "99+" : count.n}
-                          <span className="sr-only"> {count.label}</span>
-                        </span>
-                      ) : null}
-                    </Link>
-                  </li>
-                );
-              })}
+    <nav aria-label="Navegação principal" className="flex flex-col gap-3">
+      {SECTIONS.map((section) => {
+        const items = section.items.filter((i) => (isAdmin || !i.admin) && (isPrincipal || !i.principal));
+        const here = items.some((i) => isActive(pathname, i.href));
+        const choice = choices.get(section.id);
+        const open = !section.title || here || (choice ? choice === "1" : !section.closed);
+        const pending = open ? 0 : items.reduce((n, i) => n + (counts[i.href]?.n ?? 0), 0);
+        const list = (
+          <ul id={`menu-${section.id}`} hidden={!open} className="flex flex-col gap-px">
+            {items.map((i) => (
+              <NavItem
+                key={i.href}
+                item={i}
+                active={isActive(pathname, i.href)}
+                count={counts[i.href]}
+                onNavigate={onNavigate}
+              />
+            ))}
           </ul>
-        </div>
-      ))}
+        );
+        if (!section.title) return <div key={section.id}>{list}</div>;
+        return (
+          <div key={section.id}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`menu-${section.id}`}
+              // A seção da página aberta fica sempre à vista.
+              disabled={here}
+              onClick={() => toggle(section.id, !open)}
+              className="group flex h-6 w-full items-center gap-2 rounded-sm px-2 text-sm font-medium text-muted enabled:hover:text-fg max-lg:h-11"
+            >
+              <span className="flex-1 text-left">{section.title}</span>
+              {pending ? <span className="tabular font-mono text-sm">{pending > 99 ? "99+" : pending}</span> : null}
+              {here ? null : (
+                <Icon.chevron
+                  width={12}
+                  height={12}
+                  className={cx("text-faint transition-transform", open ? "" : "-rotate-90")}
+                />
+              )}
+            </button>
+            {list}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -186,8 +285,10 @@ function Workspace({ name }: { name: string }) {
       <div className="truncate text-base font-medium text-fg" title={name}>
         {name}
       </div>
-      <SearchButton className="mt-2" />
-      <ConsultantButton className="mt-2 mb-1" />
+      <div className="mt-2 flex gap-2">
+        <SearchButton className="min-w-0 flex-1" />
+        <ConsultantButton />
+      </div>
     </div>
   );
 }

@@ -28,6 +28,17 @@ const EnvSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9_-]{1,62}$/)
     .default("prisma"),
   STORAGE_LOCAL_DIR: z.string().default("./storage"),
+  // Cópia de segurança dos arquivos num segundo lugar: serviço compatível com S3 ou pasta de outro disco.
+  BACKUP_S3_ENDPOINT: z.string().trim().url().startsWith("https://").optional(),
+  BACKUP_S3_REGION: z.string().trim().min(1).default("auto"),
+  BACKUP_S3_BUCKET: z
+    .string()
+    .trim()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,62}$/)
+    .optional(),
+  BACKUP_S3_KEY_ID: z.string().trim().min(1).optional(),
+  BACKUP_S3_SECRET: z.string().trim().min(1).optional(),
+  BACKUP_DIR: z.string().trim().min(1).optional(),
   MAX_UPLOAD_MB: z.coerce.number().min(1).max(200).default(15),
   AI_PROVIDER: z.enum(["anthropic", "openai", "gemini", "muse", "demo", "none"]).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),

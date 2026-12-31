@@ -198,6 +198,11 @@ export const Icon = {
       <path d="M21 3l-7 18-4-7-7-4z" />
     </svg>
   ),
+  chevron: (p: SVGProps<SVGSVGElement>) => (
+    <svg {...base(p)}>
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  ),
   download: (p: SVGProps<SVGSVGElement>) => (
     <svg {...base(p)}>
       <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />

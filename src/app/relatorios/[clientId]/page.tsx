@@ -36,6 +36,7 @@ export default async function ReportPage({
         backHref={`/clientes/${clientId}`}
         canShare={can(auth.role, "approval.share")}
         hasSales={Boolean(r.ads || r.leads)}
+        hasGrowth={Boolean(r.seo || r.partners)}
       />
       <ReportView r={r} coverSrc={(p) => `/api/contents/${p.contentId}/versions/${p.versionId}/slides/0`} />
     </div>

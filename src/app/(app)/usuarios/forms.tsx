@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
-import { inviteAction, resetPasswordAction, updateMemberAction } from "./actions";
+import { clearTwoFactorAction, inviteAction, resetPasswordAction, updateMemberAction } from "./actions";
 
 type RoleOption = { id: string; label: string; description: string };
 
@@ -151,6 +151,29 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
           </p>
         </div>
       ) : null}
+    </ActionForm>
+  );
+}
+
+/** Para quem perdeu o celular e os códigos de reserva. */
+export function ClearTwoFactorForm({ userId, email }: { userId: string; email: string }) {
+  const [state, action] = useActionState(clearTwoFactorAction, { status: "idle" });
+  return (
+    <ActionForm
+      action={action}
+      state={state}
+      confirmMessage={`Desligar as duas etapas de ${email}? O login volta a pedir só a senha. Confirme antes, por outro meio, que o pedido é mesmo da pessoa.`}
+      confirmLabel="Desligar"
+      danger
+      className="mt-1 flex flex-col gap-2"
+    >
+      <input type="hidden" name="userId" value={userId} />
+      <div>
+        <SubmitButton variant="ghost" size="sm" pendingText="Desligando...">
+          Desligar duas etapas
+        </SubmitButton>
+      </div>
+      <FormMessage state={state} />
     </ActionForm>
   );
 }

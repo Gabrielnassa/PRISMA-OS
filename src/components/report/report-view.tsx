@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { RESULT_LABELS } from "@/lib/ads/results";
 import type { MonthlyReport } from "@/server/services/reports";
 import { NETWORK_LABELS } from "@/server/services/social-accounts";
+import { KIND_LABELS } from "@/lib/partners";
 import { monthLabel } from "@/lib/content/editorial";
 
 const fmt = (n: number) => n.toLocaleString("pt-BR");
@@ -27,6 +28,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 const money = (v: number, currency: string) => v.toLocaleString("pt-BR", { style: "currency", currency });
+
+/** "1.240 (12% a mais que no mês anterior)". */
+function versus(now: number, before: number | undefined): string {
+  if (!before) return fmt(now);
+  const change = Math.round((now / before - 1) * 100);
+  if (change === 0) return `${fmt(now)} (igual ao mês anterior)`;
+  return `${fmt(now)} (${fmt(Math.abs(change))}% a ${change > 0 ? "mais" : "menos"} que no mês anterior)`;
+}
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -206,6 +215,54 @@ export function ReportView({
         </section>
       ) : null}
 
+      {r.seo ? (
+        <section className="mt-10 break-inside-avoid">
+          <h2 className="text-md font-semibold text-fg">Busca no Google</h2>
+          <dl className="mt-3 border-t border-line text-base">
+            <Row label="Visitas ao site pela busca" value={versus(r.seo.clicks, r.seo.before?.clicks)} />
+            <Row label="Vezes em que o site apareceu" value={versus(r.seo.impressions, r.seo.before?.impressions)} />
+            {r.seo.position === null ? null : (
+              <Row label="Posição média" value={r.seo.position.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} />
+            )}
+          </dl>
+          {r.seo.until ? (
+            <p className="mt-2 text-sm text-muted">Números do Google até {date(`${r.seo.until}T12:00:00Z`)}.</p>
+          ) : null}
+        </section>
+      ) : null}
+
+      {r.partners ? (
+        <section className="mt-10 break-inside-avoid">
+          <h2 className="text-md font-semibold text-fg">Parcerias e imprensa</h2>
+          <ul className="mt-3 border-t border-line text-base">
+            {r.partners.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-line py-2"
+              >
+                <span className="min-w-0 break-words">
+                  {p.url ? (
+                    <a
+                      href={p.url}
+                      className="text-fg underline decoration-line underline-offset-2"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {p.title}
+                    </a>
+                  ) : (
+                    p.title
+                  )}
+                </span>
+                <span className="text-sm text-muted">
+                  {p.name}, {KIND_LABELS[p.kind].toLowerCase()} · {date(`${p.deliveredOn}T12:00:00Z`)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {r.editorial.planned ? (
         <p className="mt-6 text-base text-muted">
           Linha editorial {r.editorial.approved ? "aprovada" : "em rascunho"}: {r.editorial.done} de{" "}
@@ -217,6 +274,7 @@ export function ReportView({
         Gerado em{" "}
         {new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date())}.
         Métricas das publicações feitas pelo sistema, lidas nas APIs oficiais de cada rede.
+        {r.seo ? " Busca: Google Search Console." : ""}
       </footer>
     </article>
   );

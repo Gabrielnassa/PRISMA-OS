@@ -86,8 +86,8 @@ async function drain() {
 }
 
 async function authFor(email: string, password: string) {
-  const { token } = await login({ email, password, ip: "127.0.0.1" });
-  const auth = await resolveSession(token);
+  const session = await login({ email, password, ip: "127.0.0.1" });
+  const auth = "token" in session ? await resolveSession(session.token) : null;
   if (!auth) throw new Error(`Sessão não resolvida para ${email}`);
   return auth;
 }

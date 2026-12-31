@@ -4,7 +4,7 @@ import { listMembers } from "@/server/services/users";
 import { listClients } from "@/server/services/clients";
 import { can, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES } from "@/server/authz/permissions";
 import { Badge, Card, CardHeader, EmptyState, PageHeader, formatDateTime } from "@/components/ui";
-import { InviteForm, MemberForm, ResetPasswordForm } from "./forms";
+import { ClearTwoFactorForm, InviteForm, MemberForm, ResetPasswordForm } from "./forms";
 
 export const metadata: Metadata = { title: "Equipe" };
 
@@ -38,13 +38,17 @@ export default async function UsersPage() {
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge>{ROLE_LABELS[m.role]}</Badge>
                   {m.isPrincipal ? <Badge>Conta principal</Badge> : null}
+                  <Badge tone={m.twoFactor ? "success" : "neutral"}>{m.twoFactor ? "Duas etapas" : "Só senha"}</Badge>
                   {!m.isActive ? <Badge tone="danger">Inativo</Badge> : null}
                 </div>
                 {auth.isPrincipal || m.userId === auth.userId ? (
                   <div className="mt-1 text-xs text-muted">Último acesso: {formatDateTime(m.lastLoginAt)}</div>
                 ) : null}
                 {m.userId !== auth.userId && !m.isPrincipal && (m.role !== "owner" || auth.role === "owner") ? (
-                  <ResetPasswordForm userId={m.userId} email={m.email} />
+                  <>
+                    <ResetPasswordForm userId={m.userId} email={m.email} />
+                    {m.twoFactor ? <ClearTwoFactorForm userId={m.userId} email={m.email} /> : null}
+                  </>
                 ) : null}
               </div>
               {m.isPrincipal && m.userId !== auth.userId ? (

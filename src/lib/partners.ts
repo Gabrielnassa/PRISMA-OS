@@ -80,3 +80,29 @@ export function expiryText(endsOn: string, today: string): string {
   const days = n === 1 ? "1 dia" : `${n} dias`;
   return d > 0 ? `vence em ${days}` : `venceu há ${days}`;
 }
+
+interface AuthorizationTerm {
+  startsOn: string;
+  endsOn: string | null;
+  channels: readonly string[];
+  closedReason: "retirado" | "revogada" | null;
+}
+
+/**
+ * Por que a pessoa não pode aparecer neste canal nesta data; nulo quando uma
+ * autorização em vigor cobre o uso. Com várias, diz o motivo da mais próxima de valer.
+ */
+export function usageProblem(list: readonly AuthorizationTerm[], channel: Channel, on: string): string | null {
+  const br = (d: string) => d.split("-").reverse().join("/");
+  const open = list.filter((a) => !a.closedReason);
+  const here = open.filter((a) => a.channels.includes(channel));
+  if (here.some((a) => a.startsOn <= on && (!a.endsOn || a.endsOn >= on))) return null;
+  const next = here.filter((a) => a.startsOn > on).sort((a, b) => a.startsOn.localeCompare(b.startsOn))[0];
+  if (next) return `a autorização só começa em ${br(next.startsOn)}`;
+  const last = here.sort((a, b) => b.endsOn!.localeCompare(a.endsOn!))[0];
+  if (last) return `a autorização vale até ${br(last.endsOn!)}`;
+  if (open.length) return `a autorização não inclui ${CHANNEL_LABELS[channel].toLowerCase()}`;
+  return list.some((a) => a.closedReason === "revogada")
+    ? "a pessoa revogou a autorização"
+    : "não há autorização registrada";
+}

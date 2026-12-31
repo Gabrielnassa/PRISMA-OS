@@ -7,6 +7,7 @@ import { runAction, str, type ActionState } from "@/server/actions";
 import { ValidationError } from "@/server/errors";
 import { parseDecimal } from "@/lib/decimal";
 import { PARTNER_STAGE_LABELS, type Channel, type PartnerKind, type PartnerStage } from "@/lib/partners";
+import { setPeopleShown } from "@/server/services/appearances";
 import {
   addAuthorization,
   addDelivery,
@@ -121,5 +122,19 @@ export async function removeDeliveryAction(_prev: ActionState, form: FormData): 
     await removeDelivery(auth, str(form, "deliveryId"));
     refresh();
     return { message: "Entrega removida." };
+  });
+}
+
+export async function setPeopleAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const contentId = str(form, "contentId");
+    await setPeopleShown(
+      auth,
+      contentId ? { contentId } : { mediaAssetId: str(form, "mediaAssetId") },
+      form.getAll("partnerIds").map(String),
+    );
+    refresh();
+    return { message: "Quem aparece foi atualizado." };
   });
 }
