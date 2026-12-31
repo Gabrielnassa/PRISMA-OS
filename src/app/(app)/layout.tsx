@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     unread,
     counts: {
       "/aprovacoes": { n: counts.approvals, label: "aguardando aprovação" },
-      "/campanhas": { n: adActions, label: "mudanças para decidir" },
+      "/campanhas": { n: adActions, label: adActions === 1 ? "mudança para decidir" : "mudanças para decidir" },
       "/publicacoes": { n: counts.failedPublications, label: "com falha" },
     },
     ai: provider.configured

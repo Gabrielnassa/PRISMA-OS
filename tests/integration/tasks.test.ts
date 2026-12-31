@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createClient } from "../../src/server/services/clients";
-import { createContent, getContent, submitForApproval } from "../../src/server/services/content";
-import { assignableMembers, myTasks, setAssignment } from "../../src/server/services/tasks";
+import { createContent, getContent, listContents, submitForApproval } from "../../src/server/services/content";
+import { assignableMembers, assignMany, myTasks, setAssignment } from "../../src/server/services/tasks";
 import { listInbox, markInboxRead, openInboxItem, unreadCount } from "../../src/server/services/inbox";
 import { updateMember } from "../../src/server/services/users";
 import { processNextJob } from "../../src/server/jobs/worker";
@@ -77,6 +77,46 @@ describe("responsável, prazo e avisos", () => {
     expect((await listInbox(reviewer)).items[0]).toMatchObject({ kind: "approval.requested" });
     await markInboxRead(reviewer);
     expect(await unreadCount(reviewer)).toBe(0);
+  });
+
+  it("muda responsável ou prazo de várias peças sem mexer no outro campo", async () => {
+    const { owner } = await newOrg();
+    const editor = await addMember(owner, "editor");
+    const { id: mine } = await createClient(owner, { name: "Cliente do editor" });
+    const { id: other } = await createClient(owner, { name: "Outro" });
+    await updateMember(owner, editor.userId, { role: "editor", isActive: true, clientIds: [mine] });
+    const make = async (clientId: string, title: string) =>
+      (
+        await createContent(owner, {
+          clientId,
+          title,
+          channel: "instagram",
+          format: "post",
+          objective: "conversion",
+          briefing: { text: "Bolão de Natal na loja, cotas a partir de dez reais." },
+          slideCount: 1,
+          mode: "ai",
+          requestId: crypto.randomUUID(),
+        })
+      ).contentId;
+    const [a, b, c] = [await make(mine, "Peça B"), await make(mine, "peça a"), await make(other, "Peça C")];
+    await setAssignment(owner, a, { assigneeId: null, dueDate: "2027-02-01" });
+
+    expect(await assignMany(owner, [a, b, c], { assigneeId: editor.userId })).toEqual({ changed: 2, skipped: 1 });
+    expect(await getContent(owner, a)).toMatchObject({ assignee: { id: editor.userId }, dueDate: "2027-02-01" });
+    // Um aviso só, com o total.
+    expect((await listInbox(editor)).items.map((n) => n.title)).toEqual(["2 peças novas para você"]);
+
+    expect(await assignMany(owner, [b], { dueDate: "2027-01-15" })).toEqual({ changed: 1, skipped: 0 });
+    expect(await getContent(owner, b)).toMatchObject({ assignee: { id: editor.userId }, dueDate: "2027-01-15" });
+    await expect(assignMany(owner, [b], { dueDate: "amanhã" })).rejects.toBeInstanceOf(ValidationError);
+
+    const titles = async (key: "titulo" | "prazo") =>
+      (await listContents(owner, { sort: { key, dir: "asc" } })).items.map((i) => i.title);
+    expect(await titles("titulo")).toEqual(["peça a", "Peça B", "Peça C"]);
+    expect(await titles("prazo")).toEqual(["peça a", "Peça B", "Peça C"]);
+    // O editor só alcança as peças do cliente dele.
+    expect(await assignMany(editor, [a, c], { assigneeId: null })).toEqual({ changed: 1, skipped: 0 });
   });
 });
 

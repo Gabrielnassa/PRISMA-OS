@@ -2,19 +2,33 @@
 
 import type { ActionState } from "@/server/actions";
 import { ActionForm, useFormPending } from "./form";
-import { cx } from "./ui";
+import { Button, cx } from "./ui";
 import { useToastAction } from "./toast";
 
 function InlineButton({
   label,
   pendingText,
   tone,
+  asButton,
 }: {
   label: string;
   pendingText: string;
   tone: "neutral" | "danger";
+  asButton: boolean;
 }) {
   const pending = useFormPending();
+  if (asButton)
+    return (
+      <Button
+        type="submit"
+        size="sm"
+        variant={tone === "danger" ? "danger" : "secondary"}
+        disabled={pending}
+        aria-busy={pending}
+      >
+        {pending ? pendingText : label}
+      </Button>
+    );
   return (
     <button
       type="submit"
@@ -42,6 +56,7 @@ export function InlineAction({
   pendingText,
   confirmMessage,
   tone = "neutral",
+  asButton = false,
   className,
 }: {
   action: (prev: ActionState, form: FormData) => Promise<ActionState>;
@@ -50,6 +65,8 @@ export function InlineAction({
   pendingText?: string;
   confirmMessage?: string;
   tone?: "neutral" | "danger";
+  /** Botão com moldura, para a decisão principal da linha (padrão: link discreto). */
+  asButton?: boolean;
   className?: string;
 }) {
   const [state, dispatch] = useToastAction(action);
@@ -65,7 +82,7 @@ export function InlineAction({
       {Object.entries(fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <InlineButton label={label} pendingText={pendingText ?? "Aguarde..."} tone={tone} />
+      <InlineButton label={label} pendingText={pendingText ?? "Aguarde..."} tone={tone} asButton={asButton} />
       {state.status === "error" ? (
         <p role="alert" className="mt-1 text-sm text-danger">
           {state.message}

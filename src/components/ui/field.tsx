@@ -5,6 +5,13 @@ import { cx } from "./cx";
 export const inputClass =
   "w-full rounded-sm border border-control bg-transparent px-2.5 text-base text-fg placeholder:text-faint transition-colors hover:border-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:opacity-60";
 
+/**
+ * Classes de um campo com largura própria (w-48): ela substitui a largura
+ * total, porque as duas classes juntas deixariam a total valendo.
+ */
+export const fieldClass = (className: string) =>
+  cx(/(^|\s)w-/.test(className) ? inputClass.replace("w-full", "") : inputClass, className);
+
 export function Field({
   label,
   htmlFor,
@@ -38,7 +45,7 @@ export function Field({
 }
 
 export function Input(props: ComponentProps<"input">) {
-  return <input {...props} className={cx(inputClass, "h-8 max-md:h-11", props.className)} />;
+  return <input {...props} className={fieldClass(cx("h-8 max-md:h-11", props.className))} />;
 }
 
 export function Textarea(props: ComponentProps<"textarea">) {
@@ -46,7 +53,5 @@ export function Textarea(props: ComponentProps<"textarea">) {
 }
 
 export function Select(props: ComponentProps<"select">) {
-  // Uma largura própria (w-48) substitui a largura total: as duas classes juntas deixariam a total valendo.
-  const base = /(^|\s)w-/.test(props.className ?? "") ? inputClass.replace(/(^|\s)w-full(?=\s|$)/, "") : inputClass;
-  return <select {...props} className={cx(base, "seta h-8 pr-8 max-md:h-11", props.className)} />;
+  return <select {...props} className={fieldClass(cx("seta h-8 pr-8 max-md:h-11", props.className))} />;
 }

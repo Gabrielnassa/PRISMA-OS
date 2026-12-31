@@ -43,7 +43,8 @@ import { MediaUploader } from "@/components/media-uploader";
 import { MediaGrid } from "@/components/media-grid";
 import { deleteMediaAction } from "../../midia/actions";
 import { memoryStatusAction } from "../actions";
-import { deleteContentsAction } from "../../conteudos/actions";
+import { assignableMembers } from "@/server/services/tasks";
+import { bulkContentsAction, deleteContentsAction } from "../../conteudos/actions";
 import { DeleteClientCard } from "./delete-client";
 import { ApproveForm, EditorialItems, PackageForm, ProposeForm } from "./editorial-panel";
 import { DrivePanel } from "./drive-panel";
@@ -453,7 +454,11 @@ async function FilesTab({ auth, clientId }: { auth: Auth; clientId: string }) {
 }
 
 async function ContentsTab({ auth, clientId }: { auth: Auth; clientId: string }) {
-  const { items } = await listContents(auth, { clientId, limit: 50 });
+  const edit = can(auth.role, "content.edit");
+  const [{ items }, members] = await Promise.all([
+    listContents(auth, { clientId, limit: 50 }),
+    edit ? assignableMembers(auth, clientId) : [],
+  ]);
   if (items.length === 0)
     return (
       <EmptyState
@@ -470,7 +475,11 @@ async function ContentsTab({ auth, clientId }: { auth: Auth; clientId: string })
       <ContentTable
         items={toContentRows(items)}
         showClient={false}
-        onDelete={can(auth.role, "content.delete") ? deleteContentsAction : undefined}
+        bulk={{
+          members,
+          onApply: edit ? bulkContentsAction : undefined,
+          onDelete: can(auth.role, "content.delete") ? deleteContentsAction : undefined,
+        }}
       />
     </Card>
   );

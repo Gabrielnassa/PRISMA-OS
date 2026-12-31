@@ -7,6 +7,7 @@ import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { formatPhone, maskEmail, maskPhone, normalizeEmail, normalizePhone } from "@/lib/leads/contact";
 import { LEAD_SOURCES, PAID_SOURCES, type LeadSource } from "@/lib/leads/sources";
 import { LEAD_STAGES, stageTimes, type LeadStage } from "@/lib/leads/stages";
+import type { Sort } from "@/lib/sort";
 import { computeMetric, type MetricResult } from "@/lib/metrics";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -155,20 +156,46 @@ function where(auth: AuthContext, raw: LeadFilters): { sql: string; params: unkn
 
 export const LEADS_PAGE = 50;
 
-/** Leads que a pessoa acessa, do mais recente para o mais antigo. */
+/** Colunas que ordenam a lista, com o sentido do primeiro clique. */
+export const LEAD_SORTS = {
+  nome: "asc",
+  cliente: "asc",
+  etapa: "asc",
+  origem: "asc",
+  responsavel: "asc",
+  tempo: "desc",
+  valor: "desc",
+  recebido: "desc",
+} as const satisfies Record<string, Sort["dir"]>;
+export type LeadSortKey = keyof typeof LEAD_SORTS;
+
+const ORDER: Record<LeadSortKey, string> = {
+  nome: "lower(l.name)",
+  cliente: "lower(c.name)",
+  etapa: `array_position(ARRAY[${LEAD_STAGES.map((s) => `'${s}'`).join(",")}]::text[], l.stage)`,
+  origem: "l.source",
+  responsavel: "lower(u.name)",
+  // Mais tempo na etapa = mudança mais antiga.
+  tempo: "(now() - l.stage_changed_at)",
+  valor: "l.value",
+  recebido: "l.received_at",
+};
+
+/** Leads que a pessoa acessa; sem ordem escolhida, do mais recente para o mais antigo. */
 export async function listLeads(
   auth: AuthContext,
-  filters: LeadFilters & { page?: number } = {},
+  filters: LeadFilters & { page?: number; sort?: Sort<LeadSortKey> } = {},
 ): Promise<{ items: LeadListItem[]; total: number; pageSize: number }> {
   assertCan(auth.role, "leads.view");
-  const { page = 1, ...f } = filters;
+  const { page = 1, sort, ...f } = filters;
   const w = where(auth, f);
+  const order = sort ? `${ORDER[sort.key]} ${sort.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ` : "";
   const masked = !can(auth.role, "leads.contact");
   return withTx(userCtx(auth.userId), async (tx) => {
     const { n } = await one<{ n: number }>(tx, `SELECT count(*)::int AS n ${LIST_FROM} WHERE ${w.sql}`, w.params);
     const rows = await many<LeadRow>(
       tx,
-      `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE ${w.sql} ORDER BY l.received_at DESC, l.id LIMIT ${LEADS_PAGE} OFFSET $${w.params.length + 1}`,
+      `SELECT ${LIST_COLUMNS} ${LIST_FROM} WHERE ${w.sql} ORDER BY ${order}l.received_at DESC, l.id LIMIT ${LEADS_PAGE} OFFSET $${w.params.length + 1}`,
       [...w.params, (Math.max(1, Math.floor(page)) - 1) * LEADS_PAGE],
     );
     return { items: rows.map((r) => mapLead(r, masked)), total: n, pageSize: LEADS_PAGE };
@@ -588,38 +615,153 @@ export async function changeLeadStage(
     const l = await lockLead(tx, auth, leadId);
     assertEditable(l);
     if (l.stage === stage) return null;
-    const now = new Date();
-    const t = stageTimes(
-      { mqlAt: l.mql_at, sqlAt: l.sql_at, customerAt: l.customer_at, lostAt: l.lost_at },
-      stage,
-      now,
-    );
-    await tx.query(
-      `UPDATE leads SET stage = $2, lost_reason = $3, mql_at = $4, sql_at = $5, customer_at = $6, lost_at = $7, stage_changed_at = $8 WHERE id = $1`,
-      [leadId, stage, stage === "perdido" ? lostReason : "", t.mqlAt, t.sqlAt, t.customerAt, t.lostAt, now],
-    );
-    await addLeadEvent(tx, {
-      organizationId: auth.organizationId,
-      clientId: l.client_id,
-      leadId,
-      kind: "stage",
-      from: l.stage,
-      to: stage,
-      actorId: auth.userId,
-    });
-    await audit(tx, userActor(auth), {
-      organizationId: auth.organizationId,
-      clientId: l.client_id,
-      action: "lead.stage_changed",
-      entityType: "lead",
-      entityId: leadId,
-      metadata: { from: l.stage, to: stage },
-    });
-    return { clientId: l.client_id, landingPageId: l.landing_page_id };
+    return moveStage(tx, auth, leadId, l, stage, lostReason);
   });
   if (!r) return { changed: false };
   await emitEvent(auth.organizationId, "lead.stage_changed", { leadId, ...r });
   return { changed: true };
+}
+
+async function moveStage(
+  tx: Tx,
+  auth: AuthContext,
+  leadId: string,
+  l: Current,
+  stage: LeadStage,
+  lostReason: string,
+): Promise<{ clientId: string; landingPageId: string | null }> {
+  const now = new Date();
+  const t = stageTimes({ mqlAt: l.mql_at, sqlAt: l.sql_at, customerAt: l.customer_at, lostAt: l.lost_at }, stage, now);
+  await tx.query(
+    `UPDATE leads SET stage = $2, lost_reason = $3, mql_at = $4, sql_at = $5, customer_at = $6, lost_at = $7, stage_changed_at = $8 WHERE id = $1`,
+    [leadId, stage, stage === "perdido" ? lostReason : "", t.mqlAt, t.sqlAt, t.customerAt, t.lostAt, now],
+  );
+  await addLeadEvent(tx, {
+    organizationId: auth.organizationId,
+    clientId: l.client_id,
+    leadId,
+    kind: "stage",
+    from: l.stage,
+    to: stage,
+    actorId: auth.userId,
+  });
+  await audit(tx, userActor(auth), {
+    organizationId: auth.organizationId,
+    clientId: l.client_id,
+    action: "lead.stage_changed",
+    entityType: "lead",
+    entityId: leadId,
+    metadata: { from: l.stage, to: stage },
+  });
+  return { clientId: l.client_id, landingPageId: l.landing_page_id };
+}
+
+const BulkIds = z
+  .array(z.string().uuid("Seleção inválida."))
+  .min(1, "Selecione pelo menos um lead.")
+  .max(200, "No máximo 200 leads por vez.");
+
+/** Leads escolhidos que a pessoa acessa, travados em ordem fixa (evita impasse entre dois lotes). */
+async function lockMany(tx: Tx, auth: AuthContext, ids: string[]): Promise<Array<{ id: string; l: Current }>> {
+  const rows = await many<{ id: string }>(
+    tx,
+    "SELECT id FROM leads WHERE id = ANY($1::uuid[]) AND organization_id = $2 ORDER BY id",
+    [parse(BulkIds, [...new Set(ids)]), auth.organizationId],
+  );
+  const out = [];
+  for (const { id } of rows) out.push({ id, l: await lockLead(tx, auth, id) });
+  return out;
+}
+
+export interface BulkResult {
+  changed: number;
+  /** Ficaram de fora: anonimizados ou de um cliente que a pessoa responsável não acessa. */
+  skipped: number;
+}
+
+/** Move vários leads para a mesma etapa, com o mesmo registro de um por um. */
+export async function bulkMoveLeads(
+  auth: AuthContext,
+  ids: string[],
+  raw: z.input<typeof StageSchema>,
+): Promise<BulkResult> {
+  assertCan(auth.role, "leads.manage");
+  const { stage, lostReason } = parse(StageSchema, raw);
+  if (stage === "perdido" && lostReason.length < 2) throw new ValidationError("Diga o motivo da perda.");
+  const { moved, skipped } = await withTx(userCtx(auth.userId), async (tx) => {
+    const moved: Array<{ leadId: string; clientId: string; landingPageId: string | null }> = [];
+    let skipped = 0;
+    for (const { id, l } of await lockMany(tx, auth, ids)) {
+      if (l.anonymized_at) skipped++;
+      else if (l.stage !== stage) moved.push({ leadId: id, ...(await moveStage(tx, auth, id, l, stage, lostReason)) });
+    }
+    return { moved, skipped };
+  });
+  for (const m of moved) await emitEvent(auth.organizationId, "lead.stage_changed", m);
+  return { changed: moved.length, skipped };
+}
+
+/** Passa vários leads para uma pessoa (ou tira o responsável). */
+export async function bulkAssignLeads(auth: AuthContext, ids: string[], ownerId: string | null): Promise<BulkResult> {
+  assertCan(auth.role, "leads.manage");
+  if (ownerId !== null && !z.string().uuid().safeParse(ownerId).success) throw new ValidationError("Pessoa inválida.");
+  return withTx(userCtx(auth.userId), async (tx) => {
+    let changed = 0;
+    let skipped = 0;
+    const allowed = new Map<string, boolean>();
+    for (const { id, l } of await lockMany(tx, auth, ids)) {
+      if (l.anonymized_at) {
+        skipped++;
+        continue;
+      }
+      if (l.owner_id === ownerId) continue;
+      if (ownerId && !allowed.has(l.client_id))
+        allowed.set(
+          l.client_id,
+          await assertOwner(tx, auth, l.client_id, ownerId).then(
+            () => true,
+            (err) => {
+              if (err instanceof ValidationError) return false;
+              throw err;
+            },
+          ),
+        );
+      if (ownerId && !allowed.get(l.client_id)) {
+        skipped++;
+        continue;
+      }
+      await tx.query("UPDATE leads SET owner_id = $2 WHERE id = $1", [id, ownerId]);
+      const entry = { organizationId: auth.organizationId, clientId: l.client_id };
+      await addLeadEvent(tx, { ...entry, leadId: id, kind: "updated", fields: ["owner"], actorId: auth.userId });
+      await audit(tx, userActor(auth), {
+        ...entry,
+        action: "lead.updated",
+        entityType: "lead",
+        entityId: id,
+        metadata: { fields: ["owner"] },
+      });
+      changed++;
+    }
+    return { changed, skipped };
+  });
+}
+
+/** Apaga vários leads e o histórico deles. Na auditoria ficam só os ids. */
+export async function bulkDeleteLeads(auth: AuthContext, ids: string[]): Promise<number> {
+  assertCan(auth.role, "leads.delete");
+  return withTx(userCtx(auth.userId), async (tx) => {
+    const rows = await lockMany(tx, auth, ids);
+    await tx.query("DELETE FROM leads WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
+    for (const { id, l } of rows)
+      await audit(tx, userActor(auth), {
+        organizationId: auth.organizationId,
+        clientId: l.client_id,
+        action: "lead.deleted",
+        entityType: "lead",
+        entityId: id,
+      });
+    return rows.length;
+  });
 }
 
 // ---------------------------------------------------------------------------

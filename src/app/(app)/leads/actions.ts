@@ -8,7 +8,17 @@ import { ValidationError } from "@/server/errors";
 import { parseDecimal } from "@/lib/decimal";
 import { isLeadStage, STAGE_LABELS, type LeadStage } from "@/lib/leads/stages";
 import type { LeadSource } from "@/lib/leads/sources";
-import { anonymizeLead, changeLeadStage, createLead, deleteLead, updateLead } from "@/server/services/leads";
+import {
+  anonymizeLead,
+  bulkAssignLeads,
+  bulkDeleteLeads,
+  bulkMoveLeads,
+  changeLeadStage,
+  createLead,
+  deleteLead,
+  updateLead,
+} from "@/server/services/leads";
+import { plural } from "@/lib/text";
 import { importLeads, previewLeadImport, type ImportPreview } from "@/server/services/lead-csv";
 import {
   createLandingPage,
@@ -86,6 +96,36 @@ export async function deleteLeadAction(_prev: ActionState, form: FormData): Prom
   return runAction(async () => {
     await deleteLead(auth, str(form, "leadId"));
     redirect("/leads?excluido=1");
+  });
+}
+
+const idList = (ids: unknown) => (Array.isArray(ids) ? ids.map(String) : []);
+
+/** Ação em lote da lista: `etapa:<etapa>` ou `resp:<id da pessoa | none>`. */
+export async function bulkLeadsAction(ids: string[], op: string, extra: string): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const [kind, value = ""] = String(op).split(":");
+    let done: string;
+    let r;
+    if (kind === "etapa" && isLeadStage(value)) {
+      r = await bulkMoveLeads(auth, idList(ids), { stage: value, lostReason: String(extra ?? "") });
+      done = `${plural(r.changed, "lead movido", "leads movidos")} para ${STAGE_LABELS[value]}.`;
+    } else if (kind === "resp" && value) {
+      r = await bulkAssignLeads(auth, idList(ids), value === "none" ? null : value);
+      done = `Responsável trocado em ${plural(r.changed, "lead", "leads")}.`;
+    } else throw new ValidationError("Escolha uma ação.");
+    refresh();
+    return { message: r.skipped ? `${done} ${plural(r.skipped, "ficou", "ficaram")} de fora.` : done };
+  });
+}
+
+export async function bulkDeleteLeadsAction(ids: string[]): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    const n = await bulkDeleteLeads(auth, idList(ids));
+    refresh();
+    return { message: `${plural(n, "lead excluído", "leads excluídos")}.` };
   });
 }
 

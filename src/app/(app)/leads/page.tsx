@@ -3,7 +3,14 @@ import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { listClients } from "@/server/services/clients";
-import { funnelSummary, listLeads, type FunnelSummary } from "@/server/services/leads";
+import {
+  funnelSummary,
+  LEAD_SORTS,
+  listLeads,
+  type FunnelSummary,
+  type LeadListItem,
+  type LeadSortKey,
+} from "@/server/services/leads";
 import { listLandingPages } from "@/server/services/landing-pages";
 import { assignableMembers } from "@/server/services/tasks";
 import { Termo } from "@/components/termo";
@@ -16,6 +23,7 @@ import {
   LinkButton,
   PageHeader,
   Select,
+  SortTh,
   Stat,
   StatGroup,
   Table,
@@ -32,6 +40,9 @@ import { plural } from "@/lib/text";
 import { isLeadSource, LEAD_SOURCES, SOURCE_LABELS } from "@/lib/leads/sources";
 import { isLeadStage, LEAD_STAGES, STAGE_LABELS } from "@/lib/leads/stages";
 import { daysSince, formatDays, formatMoney, STAGE_TONES, STALE_DAYS } from "./format";
+import { BulkBar, SelectableItem, SelectableRow, SelectAll, SelectBox, Selection } from "@/components/selection";
+import { nextDir, parseSort, type Sort } from "@/lib/sort";
+import { bulkDeleteLeadsAction, bulkLeadsAction } from "./actions";
 import { StageSelect } from "./stage-select";
 import { LeadTabs } from "./tabs";
 
@@ -53,6 +64,8 @@ type Search = {
   periodo?: string;
   q?: string;
   pagina?: string;
+  ordem?: string;
+  dir?: string;
   excluido?: string;
   importados?: string;
 };
@@ -77,6 +90,10 @@ function Funnel({ f }: { f: FunnelSummary }) {
   );
 }
 
+/** Lead ainda em aberto e parado na mesma etapa. */
+const isStale = (l: LeadListItem) =>
+  (l.stage === "lead" || l.stage === "mql" || l.stage === "sql") && daysSince(l.stageChangedAt) >= STALE_DAYS;
+
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const auth = await requireAuth();
   const sp = await searchParams;
@@ -97,15 +114,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const stage = isLeadStage(sp.etapa) ? sp.etapa : undefined;
   const search = sp.q?.slice(0, 100) ?? "";
   const page = pageParam(sp.pagina);
+  const sort: Sort<LeadSortKey> = parseSort(LEAD_SORTS, sp) ?? { key: "recebido", dir: "desc" };
   const [{ items, total, pageSize }, funnel] = await Promise.all([
-    listLeads(auth, { ...filters, stage, search, page }),
+    listLeads(auth, { ...filters, stage, search, page, sort }),
     funnelSummary(auth, filters),
   ]);
   const manage = can(auth.role, "leads.manage");
   const filtered = Boolean(stage || search || Object.values(filters).some(Boolean));
   const pagesTotal = Math.max(1, Math.ceil(total / pageSize));
   const imported = /^\d{1,5}$/.test(sp.importados ?? "") ? Number(sp.importados) : 0;
-  const qs = (p: number) => {
+  const qs = (p: number, s: Sort<LeadSortKey> = sort) => {
     const u = new URLSearchParams();
     for (const [k, v] of Object.entries({
       cliente: clientId,
@@ -115,11 +133,16 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       pagina_destino: filters.landingPageId,
       periodo: days ? String(days) : undefined,
       q: search,
-      pagina: String(p),
+      ordem: s.key === "recebido" && s.dir === "desc" ? undefined : s.key,
+      dir: s.key === "recebido" && s.dir === "desc" ? undefined : s.dir,
+      pagina: p > 1 ? String(p) : undefined,
     }))
       if (v) u.set(k, v);
-    return `/leads?${u.toString()}`;
+    const query = u.toString();
+    return query ? `/leads?${query}` : "/leads";
   };
+  const sortHref = (k: LeadSortKey) => qs(1, { key: k, dir: nextDir(LEAD_SORTS, sort, k) });
+  const canDelete = can(auth.role, "leads.delete");
 
   return (
     <>
@@ -157,7 +180,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           <Alert tone="success" title={plural(imported, "lead importado", "leads importados")} />
         </div>
       ) : null}
-      <FilterForm className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4" action="/leads" role="search">
+      <FilterForm className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" action="/leads" role="search">
         <Input
           name="q"
           defaultValue={search}
@@ -214,6 +237,12 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </Select>
+        {sp.ordem ? (
+          <>
+            <input type="hidden" name="ordem" value={sort.key} />
+            <input type="hidden" name="dir" value={sort.dir} />
+          </>
+        ) : null}
         <div className="flex items-center gap-3">
           <Button type="submit" variant="secondary">
             Buscar
@@ -247,74 +276,156 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           />
         )
       ) : (
-        <>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Nome</Th>
-                <Th className="max-sm:hidden">Contato</Th>
-                {clientId ? null : <Th>Cliente</Th>}
-                <Th>Etapa</Th>
-                <Th>Origem</Th>
-                <Th>Responsável</Th>
-                <Th className="text-right">Na etapa</Th>
-                <Th className="text-right">Valor</Th>
-                <Th className="text-right">Recebido</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((l) => {
-                const age = daysSince(l.stageChangedAt);
-                const stale = age >= STALE_DAYS && (l.stage === "mql" || l.stage === "sql" || l.stage === "lead");
-                return (
-                  <tr key={l.id} className="hover:bg-surface">
-                    <Td>
-                      <Link
-                        href={`/leads/${l.id}`}
-                        className="block max-w-56 truncate font-medium text-fg hover:underline"
-                        title={l.name}
-                      >
-                        {l.name}
-                      </Link>
-                    </Td>
-                    <Td className="text-muted max-sm:hidden">
-                      <span className="block max-w-56 truncate" title={l.email ?? l.phone ?? undefined}>
-                        {l.email ?? l.phone ?? "—"}
-                      </span>
-                    </Td>
-                    {clientId ? null : (
+        <Selection ids={items.map((l) => l.id)}>
+          {manage ? (
+            <BulkBar
+              noun={["lead", "leads"]}
+              onApply={bulkLeadsAction}
+              onDelete={canDelete ? bulkDeleteLeadsAction : undefined}
+              deleteNote="Os dados e o histórico também serão apagados."
+              groups={[
+                {
+                  label: "Mover para",
+                  options: LEAD_STAGES.map((s) => ({
+                    value: `etapa:${s}`,
+                    label: STAGE_LABELS[s],
+                    ...(s === "perdido" ? { ask: { type: "text" as const, label: "Motivo da perda" } } : {}),
+                  })),
+                },
+                {
+                  label: "Passar para",
+                  options: [
+                    ...members.map((m) => ({ value: `resp:${m.id}`, label: clientId ? m.name : "Mim" })),
+                    { value: "resp:none", label: "Ninguém" },
+                  ],
+                },
+              ]}
+            />
+          ) : null}
+          {/* Celular: o essencial de cada lead, sem rolagem lateral. A etapa muda na tela do lead ou em lote. */}
+          <ul className="divide-y divide-line border-y border-line md:hidden">
+            {items.map((l) => (
+              <SelectableItem key={l.id} id={l.id}>
+                {manage ? <SelectBox id={l.id} label={`Selecionar ${l.name} (lista)`} className="mt-0.5" /> : null}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link href={`/leads/${l.id}`} className="min-w-0 truncate font-medium text-fg">
+                      {l.name}
+                    </Link>
+                    <span className="tabular shrink-0 font-mono text-fg">{formatMoney(l.value)}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-muted">
+                    {[clientId ? null : l.clientName, SOURCE_LABELS[l.source], l.ownerName].filter(Boolean).join(" · ")}
+                  </p>
+                  <div className="mt-1.5 flex items-center justify-between gap-3 text-sm">
+                    <Dot tone={STAGE_TONES[l.stage]}>{STAGE_LABELS[l.stage]}</Dot>
+                    <span className={isStale(l) ? "text-warn" : "text-muted"}>
+                      {formatDays(daysSince(l.stageChangedAt))} na etapa
+                    </span>
+                  </div>
+                </div>
+              </SelectableItem>
+            ))}
+          </ul>
+          <div className="max-md:hidden">
+            <Table>
+              <thead>
+                <tr>
+                  {manage ? (
+                    <Th className="w-9 pr-0">
+                      <SelectAll />
+                    </Th>
+                  ) : null}
+                  <SortTh column="nome" sort={sort} href={sortHref}>
+                    Nome
+                  </SortTh>
+                  <Th scope="col">Contato</Th>
+                  {clientId ? null : (
+                    <SortTh column="cliente" sort={sort} href={sortHref}>
+                      Cliente
+                    </SortTh>
+                  )}
+                  <SortTh column="etapa" sort={sort} href={sortHref}>
+                    Etapa
+                  </SortTh>
+                  <SortTh column="origem" sort={sort} href={sortHref}>
+                    Origem
+                  </SortTh>
+                  <SortTh column="responsavel" sort={sort} href={sortHref}>
+                    Responsável
+                  </SortTh>
+                  <SortTh column="tempo" sort={sort} href={sortHref} className="text-right">
+                    Na etapa
+                  </SortTh>
+                  <SortTh column="valor" sort={sort} href={sortHref} className="text-right">
+                    Valor
+                  </SortTh>
+                  <SortTh column="recebido" sort={sort} href={sortHref} className="text-right">
+                    Recebido
+                  </SortTh>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((l) => {
+                  const age = daysSince(l.stageChangedAt);
+                  const stale = isStale(l);
+                  return (
+                    <SelectableRow key={l.id} id={l.id}>
+                      {manage ? (
+                        <Td className="w-9 pr-0">
+                          <SelectBox id={l.id} label={`Selecionar ${l.name}`} />
+                        </Td>
+                      ) : null}
                       <Td>
-                        <span className="block max-w-44 truncate" title={l.clientName}>
-                          {l.clientName}
+                        <Link
+                          href={`/leads/${l.id}`}
+                          className="block max-w-56 truncate font-medium text-fg hover:underline"
+                          title={l.name}
+                        >
+                          {l.name}
+                        </Link>
+                      </Td>
+                      <Td className="text-muted">
+                        <span className="block max-w-56 truncate" title={l.email ?? l.phone ?? undefined}>
+                          {l.email ?? l.phone ?? "—"}
                         </span>
                       </Td>
-                    )}
-                    <Td>
-                      {manage && !l.anonymized ? (
-                        <StageSelect leadId={l.id} name={l.name} stage={l.stage} />
-                      ) : (
-                        <Dot tone={STAGE_TONES[l.stage]}>{STAGE_LABELS[l.stage]}</Dot>
+                      {clientId ? null : (
+                        <Td>
+                          <span className="block max-w-44 truncate" title={l.clientName}>
+                            {l.clientName}
+                          </span>
+                        </Td>
                       )}
-                    </Td>
-                    <Td className="whitespace-nowrap text-muted">{SOURCE_LABELS[l.source]}</Td>
-                    <Td className="whitespace-nowrap">{l.ownerName ?? <span className="text-muted">Ninguém</span>}</Td>
-                    <Td
-                      className={cx(
-                        "tabular text-right font-mono whitespace-nowrap",
-                        stale ? "text-warn" : "text-muted",
-                      )}
-                    >
-                      <span title={stale ? `Parado há ${age} dias nesta etapa` : undefined}>{formatDays(age)}</span>
-                    </Td>
-                    <Td className="tabular text-right font-mono whitespace-nowrap">{formatMoney(l.value)}</Td>
-                    <Td className="tabular text-right font-mono whitespace-nowrap text-muted">
-                      <span title={formatDateTime(l.receivedAt)}>{formatRelative(l.receivedAt)}</span>
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
+                      <Td>
+                        {manage && !l.anonymized ? (
+                          <StageSelect leadId={l.id} name={l.name} stage={l.stage} />
+                        ) : (
+                          <Dot tone={STAGE_TONES[l.stage]}>{STAGE_LABELS[l.stage]}</Dot>
+                        )}
+                      </Td>
+                      <Td className="whitespace-nowrap text-muted">{SOURCE_LABELS[l.source]}</Td>
+                      <Td className="whitespace-nowrap">
+                        {l.ownerName ?? <span className="text-muted">Ninguém</span>}
+                      </Td>
+                      <Td
+                        className={cx(
+                          "tabular text-right font-mono whitespace-nowrap",
+                          stale ? "text-warn" : "text-muted",
+                        )}
+                      >
+                        <span title={stale ? `Parado há ${age} dias nesta etapa` : undefined}>{formatDays(age)}</span>
+                      </Td>
+                      <Td className="tabular text-right font-mono whitespace-nowrap">{formatMoney(l.value)}</Td>
+                      <Td className="tabular text-right font-mono whitespace-nowrap text-muted">
+                        <span title={formatDateTime(l.receivedAt)}>{formatRelative(l.receivedAt)}</span>
+                      </Td>
+                    </SelectableRow>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </div>
           <div className="flex items-center justify-between px-2.5 py-3 text-sm text-muted">
             <span className="tabular">
               {plural(total, "lead", "leads")} · página {page} de {pagesTotal}
@@ -332,7 +443,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               ) : null}
             </span>
           </div>
-        </>
+        </Selection>
       )}
       <p className="mt-2 text-sm text-muted">
         <Termo id="mql">MQL</Termo> é o lead com perfil de compra; <Termo id="sql">SQL</Termo>, o que vendas aceitou

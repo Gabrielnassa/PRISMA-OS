@@ -61,11 +61,12 @@ export function AdActionList({
             {a.impact ? <ImpactLine action={a} /> : null}
           </div>
           {canApprove && a.status === "pending" ? (
-            <div className="flex items-start gap-4">
+            <div className="flex items-start gap-2">
               <InlineAction
                 action={adActionOpAction}
                 fields={{ op: "approve", id: a.id }}
                 label="Aprovar e aplicar"
+                asButton
                 pendingText="Aplicando..."
                 confirmMessage={`${a.summary}: ${a.entityName} (${a.clientName}). A mudança vale na Meta na mesma hora.`}
               />
@@ -73,6 +74,7 @@ export function AdActionList({
                 action={adActionOpAction}
                 fields={{ op: "reject", id: a.id }}
                 label="Recusar"
+                asButton
                 tone="danger"
               />
             </div>

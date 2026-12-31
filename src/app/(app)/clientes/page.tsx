@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
 import { listClients } from "@/server/services/clients";
 import { can } from "@/server/authz/permissions";
-import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, Table, Td, Th, cx } from "@/components/ui";
+import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, SortTh, Table, Td, cx } from "@/components/ui";
 import { monthByClient } from "@/server/services/month";
 import { currentMonth } from "@/server/services/editorial";
+import { nextDir, parseSort, type Sort } from "@/lib/sort";
 import { CreateClientForm } from "./create-client-form";
 
 export const metadata: Metadata = { title: "Clientes" };
@@ -16,18 +17,60 @@ const STATUS = {
   archived: { label: "Arquivado", tone: "neutral" },
 } as const;
 
+const SORTS = {
+  nome: "asc",
+  segmento: "asc",
+  situacao: "asc",
+  conteudos: "desc",
+  aprovacao: "desc",
+  pacote: "asc",
+} as const satisfies Record<string, Sort["dir"]>;
+type SortKey = keyof typeof SORTS;
+const STATUS_ORDER = { active: 0, paused: 1, archived: 2 } as const;
+
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ arquivados?: string; excluido?: string; erro?: string }>;
+  searchParams: Promise<{ arquivados?: string; excluido?: string; erro?: string; ordem?: string; dir?: string }>;
 }) {
   const auth = await requireAuth();
-  const { arquivados, excluido, erro } = await searchParams;
-  const [clients, months] = await Promise.all([
+  const { arquivados, excluido, erro, ...raw } = await searchParams;
+  const [list, months] = await Promise.all([
     listClients(auth, { includeArchived: arquivados === "1" }),
     monthByClient(auth, currentMonth()),
   ]);
   const month = new Map(months.map((m) => [m.clientId, m]));
+  const sort: Sort<SortKey> = parseSort(SORTS, raw) ?? { key: "nome", dir: "asc" };
+  // Nulo (sem segmento, sem pacote) fica sempre no fim.
+  const value = (c: (typeof list)[number]): string | number | null => {
+    const m = month.get(c.id);
+    switch (sort.key) {
+      case "nome":
+        return c.name;
+      case "segmento":
+        return c.segment || null;
+      case "situacao":
+        return STATUS_ORDER[c.status];
+      case "conteudos":
+        return c.contentCount;
+      case "aprovacao":
+        return c.pendingApprovals;
+      case "pacote":
+        return m?.contracted ? m.produced / m.contracted : null;
+    }
+  };
+  const clients = [...list].sort((a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    const n = typeof x === "string" ? x.localeCompare(String(y), "pt-BR") : x - Number(y);
+    return sort.dir === "asc" ? n : -n;
+  });
+  const sortHref = (k: SortKey) =>
+    `/clientes?${new URLSearchParams({
+      ...(arquivados === "1" ? { arquivados } : {}),
+      ordem: k,
+      dir: nextDir(SORTS, sort, k),
+    })}`;
   return (
     <>
       <PageHeader
@@ -75,12 +118,24 @@ export default async function ClientsPage({
           <Table>
             <thead>
               <tr>
-                <Th>Cliente</Th>
-                <Th>Segmento</Th>
-                <Th>Situação</Th>
-                <Th className="text-right">Conteúdos</Th>
-                <Th className="text-right">Aguardando aprovação</Th>
-                <Th>Pacote do mês</Th>
+                <SortTh column="nome" sort={sort} href={sortHref}>
+                  Cliente
+                </SortTh>
+                <SortTh column="segmento" sort={sort} href={sortHref}>
+                  Segmento
+                </SortTh>
+                <SortTh column="situacao" sort={sort} href={sortHref}>
+                  Situação
+                </SortTh>
+                <SortTh column="conteudos" sort={sort} href={sortHref} className="text-right">
+                  Conteúdos
+                </SortTh>
+                <SortTh column="aprovacao" sort={sort} href={sortHref} className="text-right">
+                  Aguardando aprovação
+                </SortTh>
+                <SortTh column="pacote" sort={sort} href={sortHref}>
+                  Pacote do mês
+                </SortTh>
               </tr>
             </thead>
             <tbody>

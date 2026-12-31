@@ -11,6 +11,9 @@ import { deleteClient, getClientDeletionSummary } from "../../src/server/service
 import { updateMember } from "../../src/server/services/users";
 import {
   anonymizeLead,
+  bulkAssignLeads,
+  bulkDeleteLeads,
+  bulkMoveLeads,
   changeLeadStage,
   createLead,
   deleteLead,
@@ -580,5 +583,54 @@ describe("privacidade", () => {
       ),
     );
     expect(n).toBe(0);
+  });
+});
+
+describe("leads: ordem e ação em lote", () => {
+  it("ordena pelas colunas e deixa quem não tem o dado no fim", async () => {
+    const { owner, clientId } = await setup();
+    const add = (name: string, value: number | null, stage: "lead" | "sql" = "lead") =>
+      createLead(owner, lead(clientId, { name, value, stage, email: `${name}@x.com`, phone: "" }));
+    await add("bruno", 50, "sql");
+    await add("Ana", null);
+    await add("carla", 900);
+    const names = async (key: "nome" | "valor" | "etapa", dir: "asc" | "desc") =>
+      (await listLeads(owner, { sort: { key, dir } })).items.map((l) => l.name);
+    expect(await names("nome", "asc")).toEqual(["Ana", "bruno", "carla"]);
+    expect(await names("valor", "desc")).toEqual(["carla", "bruno", "Ana"]);
+    expect(await names("valor", "asc")).toEqual(["bruno", "carla", "Ana"]);
+    expect((await names("etapa", "desc"))[0]).toBe("bruno");
+  });
+
+  it("move, passa e exclui vários, com registro de cada um", async () => {
+    const { owner, clientId } = await setup();
+    const { id: otherClient } = await createClient(owner, { name: "Outro cliente" });
+    const editor = await member(owner, "editor", [clientId]);
+    const viewer = await member(owner, "viewer", [clientId]);
+    const ids: string[] = [];
+    for (const n of [1, 2, 3])
+      ids.push((await createLead(owner, lead(clientId, { email: `l${n}@x.com`, phone: "" }))).id);
+    const foreign = (await createLead(owner, lead(otherClient, { email: "f@x.com", phone: "" }))).id;
+    await anonymizeLead(owner, ids[2]!);
+
+    await expect(bulkMoveLeads(viewer, ids, { stage: "mql" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(bulkMoveLeads(editor, [], { stage: "mql" })).rejects.toBeInstanceOf(ValidationError);
+    await expect(bulkMoveLeads(editor, ids, { stage: "perdido" })).rejects.toBeInstanceOf(ValidationError);
+    // O lead do outro cliente não aparece para quem edita só este.
+    expect(await bulkMoveLeads(editor, [...ids, foreign], { stage: "mql" })).toEqual({ changed: 2, skipped: 1 });
+    expect((await getLead(owner, foreign)).stage).toBe("lead");
+    const moved = await getLead(owner, ids[0]!);
+    expect(moved.stage).toBe("mql");
+    expect(moved.mqlAt).not.toBeNull();
+    expect(moved.events[0]).toMatchObject({ kind: "stage", fromStage: "lead", toStage: "mql" });
+
+    // Quem recebe precisa acessar o cliente de cada lead.
+    expect(await bulkAssignLeads(owner, [ids[0]!, foreign], editor.userId)).toEqual({ changed: 1, skipped: 1 });
+    expect((await getLead(owner, ids[0]!)).ownerName).toBe(editor.userName);
+    expect((await getLead(owner, foreign)).ownerName).toBeNull();
+
+    await expect(bulkDeleteLeads(editor, ids)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await bulkDeleteLeads(owner, ids)).toBe(3);
+    expect((await listLeads(owner)).items.map((l) => l.id)).toEqual([foreign]);
   });
 });

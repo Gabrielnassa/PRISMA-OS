@@ -23,7 +23,8 @@ import {
   type ContentFormat,
   type Objective,
 } from "@/lib/content/document";
-import type { ContentStatus } from "@/lib/content/status";
+import { CONTENT_STATUSES, type ContentStatus } from "@/lib/content/status";
+import type { Sort } from "@/lib/sort";
 import { artDirectorSkill } from "../skills/art-director";
 import { copywriterSkill } from "../skills/copywriter";
 import { composeDocument, diffDocuments, productionNotes, slideKinds } from "../content/compose";
@@ -61,6 +62,9 @@ export interface ContentListItem {
   hasApprovedVersion: boolean;
   updatedAt: string;
   createdByName: string | null;
+  assigneeName: string | null;
+  /** AAAA-MM-DD. */
+  dueDate: string | null;
 }
 
 export interface VersionSummary {
@@ -396,12 +400,35 @@ export interface ContentFilter {
   search?: string;
   limit?: number;
   offset?: number;
+  sort?: Sort<ContentSortKey>;
 }
+
+/** Colunas que ordenam a lista, com o sentido do primeiro clique. */
+export const CONTENT_SORTS = {
+  titulo: "asc",
+  cliente: "asc",
+  formato: "asc",
+  status: "asc",
+  prazo: "asc",
+  atualizado: "desc",
+} as const satisfies Record<string, Sort["dir"]>;
+export type ContentSortKey = keyof typeof CONTENT_SORTS;
+
+const ORDER: Record<ContentSortKey, string> = {
+  titulo: "lower(ci.title)",
+  cliente: "lower(c.name)",
+  formato: "ci.format",
+  // Na ordem do fluxo de trabalho, não na alfabética.
+  status: `array_position(ARRAY[${CONTENT_STATUSES.map((s) => `'${s}'`).join(",")}]::text[], ci.status)`,
+  prazo: "ci.due_date",
+  atualizado: "ci.updated_at",
+};
 
 export async function listContents(
   auth: AuthContext,
   f: ContentFilter = {},
 ): Promise<{ items: ContentListItem[]; total: number }> {
+  const order = f.sort ? `${ORDER[f.sort.key]} ${f.sort.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ` : "";
   return withTx(userCtx(auth.userId), async (tx) => {
     const where = `ci.organization_id = $1 AND ($2::uuid IS NULL OR ci.client_id = $2) AND ($3::text IS NULL OR ci.status = $3)
       AND ($4::text IS NULL OR ci.title ILIKE '%' || $4 || '%')`;
@@ -424,16 +451,20 @@ export async function listContents(
       approved_version_id: string | null;
       updated_at: Date;
       created_by_name: string | null;
+      assignee_name: string | null;
+      due_date: string | null;
     }>(
       tx,
       `SELECT ci.id, ci.client_id, c.name AS client_name, ci.title, ci.channel, ci.format, ci.objective, ci.status,
-              v.version_number, ci.approved_version_id, ci.updated_at, u.name AS created_by_name
+              v.version_number, ci.approved_version_id, ci.updated_at, u.name AS created_by_name,
+              a.name AS assignee_name, ci.due_date::text AS due_date
        FROM content_items ci
        JOIN clients c ON c.id = ci.client_id
        LEFT JOIN content_versions v ON v.id = ci.current_version_id
        LEFT JOIN users u ON u.id = ci.created_by
+       LEFT JOIN users a ON a.id = ci.assignee_id
        WHERE ${where}
-       ORDER BY ci.updated_at DESC LIMIT $5 OFFSET $6`,
+       ORDER BY ${order}ci.updated_at DESC, ci.id LIMIT $5 OFFSET $6`,
       [...params, Math.min(f.limit ?? 30, 100), Math.max(0, Math.floor(f.offset ?? 0))],
     );
     return {
@@ -451,6 +482,8 @@ export async function listContents(
         hasApprovedVersion: r.approved_version_id !== null,
         updatedAt: r.updated_at.toISOString(),
         createdByName: r.created_by_name,
+        assigneeName: r.assignee_name,
+        dueDate: r.due_date,
       })),
     };
   });

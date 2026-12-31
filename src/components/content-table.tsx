@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { ActionState } from "@/server/actions";
+import type { ContentSortKey } from "@/server/services/content";
 import type { ContentStatus } from "@/lib/content/status";
+import type { Sort } from "@/lib/sort";
 import { FORMAT_LABELS, type ContentFormat } from "@/lib/content/document";
 import { StatusBadge } from "./status";
-import { Button, Table, Td, Th, cx } from "./ui";
-import { useToast } from "./toast";
+import { BulkBar, SelectableItem, SelectableRow, SelectAll, SelectBox, Selection } from "./selection";
+import { SortTh, Table, Td, Th, cx } from "./ui";
 
 export interface ContentRow {
   id: string;
@@ -17,215 +19,169 @@ export interface ContentRow {
   status: ContentStatus;
   currentVersion: number | null;
   hasApprovedVersion: boolean;
+  assigneeName: string | null;
+  /** Dia e mês do prazo. */
+  dueLabel: string | null;
+  overdue: boolean;
   /** Já formatado no servidor (evita diferença de fuso/ICU na hidratação). */
   updatedLabel: string;
   /** Data e hora completas (dica ao passar o mouse). */
   updatedTitle: string;
 }
 
-const checkbox = "size-4 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-40";
-
 /**
- * Tabela de conteúdos. Com `onDelete` (só para quem pode excluir), ganha
- * seleção e exclusão definitiva em lote, com confirmação na própria barra.
+ * Tabela de conteúdos. Com `bulk`, ganha seleção e ações em lote (responsável,
+ * prazo e exclusão, conforme o papel). Com `sort`, os cabeçalhos ordenam.
  */
 export function ContentTable({
   items,
   showClient = true,
-  onDelete,
+  bulk,
+  sort,
+  sortHrefs,
   footer,
 }: {
   items: ContentRow[];
   showClient?: boolean;
-  onDelete?: (ids: string[]) => Promise<ActionState<{ deleted: string[] }>>;
+  bulk?: {
+    members: Array<{ id: string; name: string }>;
+    onApply?: (ids: string[], op: string, extra: string) => Promise<ActionState>;
+    onDelete?: (ids: string[]) => Promise<ActionState<{ deleted: string[] }>>;
+  };
+  sort?: Sort<ContentSortKey>;
+  sortHrefs?: Record<ContentSortKey, string>;
   footer?: ReactNode;
 }) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const [confirming, setConfirming] = useState(false);
-  const [pending, start] = useTransition();
-  const toast = useToast();
-
-  const selectable = items.filter((i) => i.status !== "generating").map((i) => i.id);
-  // Só conta o que ainda está na lista (após excluir ou mudar de página).
-  const chosen = selected.filter((id) => selectable.includes(id));
-  const allOn = selectable.length > 0 && selectable.every((id) => chosen.includes(id));
-
-  const toggle = (id: string) => {
-    setConfirming(false);
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  };
-  const toggleAll = () => {
-    setConfirming(false);
-    setSelected(allOn ? [] : selectable);
-  };
-  const remove = () => {
-    if (!onDelete || chosen.length === 0) return;
-    start(async () => {
-      const r = await onDelete(chosen);
-      if (r.status === "ok") {
-        toast("success", r.message ?? "Conteúdos excluídos.");
-        setSelected([]);
-      } else if (r.status === "error") {
-        toast("error", r.message);
-      }
-      setConfirming(false);
-    });
-  };
+  const selecting = Boolean(bulk?.onApply || bulk?.onDelete);
+  const th = (key: ContentSortKey, label: string) =>
+    sort && sortHrefs ? (
+      <SortTh column={key} sort={sort} href={(k) => sortHrefs[k]}>
+        {label}
+      </SortTh>
+    ) : (
+      <Th scope="col">{label}</Th>
+    );
+  const due = (c: ContentRow) =>
+    c.dueLabel ? (
+      <span className={cx("tabular", c.overdue ? "text-warn" : "text-muted")}>
+        {c.dueLabel}
+        {c.overdue ? <span className="sr-only"> (atrasado)</span> : null}
+      </span>
+    ) : (
+      <span className="text-muted">—</span>
+    );
 
   return (
-    <>
-      {onDelete && chosen.length > 0 ? (
-        <div
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-surface/60 px-5 py-2.5 text-base"
-          role="region"
-          aria-label="Ações para os selecionados"
-        >
-          {confirming ? (
-            <>
-              <span className="text-fg">
-                Excluir {chosen.length === 1 ? "1 conteúdo" : `${chosen.length} conteúdos`} de vez? Versões, aprovações
-                e comentários também serão apagados. Não dá para desfazer.
-              </span>
-              <span className="ml-auto flex gap-2">
-                <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="danger"
-                  disabled={pending}
-                  aria-busy={pending}
-                  onClick={remove}
-                >
-                  {pending ? "Excluindo..." : "Sim, excluir"}
-                </Button>
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="font-medium text-fg">
-                {chosen.length === 1 ? "1 selecionado" : `${chosen.length} selecionados`}
-              </span>
-              <button type="button" className="text-muted hover:text-fg" onClick={() => setSelected([])}>
-                Limpar seleção
-              </button>
-              <Button type="button" size="sm" variant="danger" className="ml-auto" onClick={() => setConfirming(true)}>
-                Excluir definitivamente
-              </Button>
-            </>
-          )}
-        </div>
+    <Selection ids={items.filter((i) => i.status !== "generating").map((i) => i.id)}>
+      {bulk && selecting ? (
+        <BulkBar
+          noun={["conteúdo", "conteúdos"]}
+          onApply={bulk.onApply}
+          onDelete={bulk.onDelete}
+          deleteNote="Versões, aprovações e comentários também serão apagados."
+          groups={[
+            {
+              label: "Passar para",
+              options: [
+                ...bulk.members.map((m) => ({ value: `resp:${m.id}`, label: m.name })),
+                { value: "resp:none", label: "Ninguém" },
+              ],
+            },
+            {
+              label: "Prazo",
+              options: [
+                { value: "prazo", label: "Definir prazo", ask: { type: "date", label: "Novo prazo" } },
+                { value: "prazo:none", label: "Tirar o prazo" },
+              ],
+            },
+          ]}
+        />
       ) : null}
       {/* Celular: cartões em vez de tabela com rolagem lateral. */}
       <ul className="divide-y divide-line md:hidden">
-        {items.map((c) => {
-          const on = chosen.includes(c.id);
-          return (
-            <li key={c.id} className={cx("flex gap-3 px-4 py-3.5", on && "bg-accent/5")}>
-              {onDelete ? (
-                <input
-                  type="checkbox"
-                  className={cx(checkbox, "mt-1")}
-                  aria-label={`Selecionar ${c.title} (lista)`}
-                  checked={on}
-                  disabled={c.status === "generating"}
-                  onChange={() => toggle(c.id)}
-                />
-              ) : null}
-              <div className="min-w-0 flex-1">
-                <Link href={`/conteudos/${c.id}`} className="block leading-snug font-medium text-fg">
-                  {c.title}
-                </Link>
-                <div className="mt-1 text-sm text-muted">
-                  {[
-                    showClient ? c.clientName : null,
-                    FORMAT_LABELS[c.format],
-                    c.currentVersion ? `v${c.currentVersion}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <StatusBadge status={c.status} />
-                  <span className="text-sm text-muted" title={c.updatedTitle}>
-                    {c.updatedLabel}
-                  </span>
-                </div>
+        {items.map((c) => (
+          <SelectableItem key={c.id} id={c.id}>
+            {selecting ? <SelectBox id={c.id} label={`Selecionar ${c.title} (lista)`} className="mt-1" /> : null}
+            <div className="min-w-0 flex-1">
+              <Link href={`/conteudos/${c.id}`} className="block leading-snug font-medium text-fg">
+                {c.title}
+              </Link>
+              <div className="mt-1 text-sm text-muted">
+                {[
+                  showClient ? c.clientName : null,
+                  FORMAT_LABELS[c.format],
+                  c.currentVersion ? `v${c.currentVersion}` : null,
+                  c.assigneeName,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </div>
-            </li>
-          );
-        })}
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <StatusBadge status={c.status} />
+                <span className="text-sm text-muted" title={c.updatedTitle}>
+                  {c.updatedLabel}
+                </span>
+              </div>
+            </div>
+          </SelectableItem>
+        ))}
       </ul>
       <div className="hidden md:block">
         <Table>
           <thead>
             <tr>
-              {onDelete ? (
-                <Th className="w-10 pr-0">
-                  <input
-                    type="checkbox"
-                    className={checkbox}
-                    aria-label="Selecionar todos desta página"
-                    checked={allOn}
-                    disabled={selectable.length === 0}
-                    onChange={toggleAll}
-                  />
+              {selecting ? (
+                <Th className="w-9 pr-0">
+                  <SelectAll />
                 </Th>
               ) : null}
-              <Th>Título</Th>
-              {showClient ? <Th>Cliente</Th> : null}
-              <Th>Formato</Th>
-              <Th>Status</Th>
-              <Th>Versão</Th>
-              <Th>Atualizado</Th>
+              {th("titulo", "Título")}
+              {showClient ? th("cliente", "Cliente") : null}
+              {th("formato", "Formato")}
+              {th("status", "Status")}
+              <Th scope="col">Versão</Th>
+              <Th scope="col">Responsável</Th>
+              {th("prazo", "Prazo")}
+              {th("atualizado", "Atualizado")}
             </tr>
           </thead>
           <tbody>
-            {items.map((c) => {
-              const on = chosen.includes(c.id);
-              return (
-                <tr key={c.id} className={cx("transition-colors hover:bg-surface/50", on && "bg-accent/5")}>
-                  {onDelete ? (
-                    <Td className="w-10 pr-0">
-                      <input
-                        type="checkbox"
-                        className={checkbox}
-                        aria-label={`Selecionar ${c.title}`}
-                        title={c.status === "generating" ? "Em geração: aguarde terminar para excluir" : undefined}
-                        checked={on}
-                        disabled={c.status === "generating"}
-                        onChange={() => toggle(c.id)}
-                      />
-                    </Td>
-                  ) : null}
-                  <Td>
-                    <Link
-                      href={`/conteudos/${c.id}`}
-                      className="font-medium text-fg underline-offset-4 hover:underline"
-                    >
-                      {c.title}
-                    </Link>
+            {items.map((c) => (
+              <SelectableRow key={c.id} id={c.id}>
+                {selecting ? (
+                  <Td className="w-9 pr-0">
+                    <SelectBox
+                      id={c.id}
+                      label={`Selecionar ${c.title}`}
+                      title="Em geração: aguarde terminar para selecionar"
+                    />
                   </Td>
-                  {showClient ? <Td>{c.clientName}</Td> : null}
-                  <Td>{FORMAT_LABELS[c.format]}</Td>
-                  <Td>
-                    <StatusBadge status={c.status} />
-                  </Td>
-                  <Td>
-                    {c.currentVersion ? `v${c.currentVersion}` : "—"}
-                    {c.hasApprovedVersion ? <span className="ml-1 text-sm text-ok">(aprovada)</span> : null}
-                  </Td>
-                  <Td className="text-base whitespace-nowrap text-muted">
-                    <span title={c.updatedTitle}>{c.updatedLabel}</span>
-                  </Td>
-                </tr>
-              );
-            })}
+                ) : null}
+                <Td>
+                  <Link href={`/conteudos/${c.id}`} className="font-medium text-fg underline-offset-4 hover:underline">
+                    {c.title}
+                  </Link>
+                </Td>
+                {showClient ? <Td>{c.clientName}</Td> : null}
+                <Td className="whitespace-nowrap">{FORMAT_LABELS[c.format]}</Td>
+                <Td className="whitespace-nowrap">
+                  <StatusBadge status={c.status} />
+                </Td>
+                <Td className="whitespace-nowrap">
+                  {c.currentVersion ? `v${c.currentVersion}` : "—"}
+                  {c.hasApprovedVersion ? <span className="ml-1 text-sm text-ok">(aprovada)</span> : null}
+                </Td>
+                <Td className="whitespace-nowrap">{c.assigneeName ?? <span className="text-muted">Ninguém</span>}</Td>
+                <Td className="whitespace-nowrap">{due(c)}</Td>
+                <Td className="text-base whitespace-nowrap text-muted">
+                  <span title={c.updatedTitle}>{c.updatedLabel}</span>
+                </Td>
+              </SelectableRow>
+            ))}
           </tbody>
         </Table>
       </div>
       {footer}
-    </>
+    </Selection>
   );
 }

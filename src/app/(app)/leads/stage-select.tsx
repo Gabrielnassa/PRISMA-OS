@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
-import { cx, inputClass } from "@/components/ui";
+import { fieldClass } from "@/components/ui";
 import { LEAD_STAGES, STAGE_LABELS, type LeadStage } from "@/lib/leads/stages";
 import { moveLeadAction } from "./actions";
 
@@ -25,7 +25,7 @@ export function StageSelect({ leadId, name, stage }: { leadId: string; name: str
         aria-label={`Etapa de ${name}`}
         value={to}
         onChange={(e) => setPick({ from: stage, to: e.target.value as LeadStage })}
-        className={cx(inputClass, "seta h-7 w-28 pr-7 max-md:h-11")}
+        className={fieldClass("seta h-7 w-28 pr-7 max-md:h-11")}
       >
         {LEAD_STAGES.map((s) => (
           <option key={s} value={s}>
@@ -43,7 +43,7 @@ export function StageSelect({ leadId, name, stage }: { leadId: string; name: str
               required
               minLength={2}
               maxLength={300}
-              className={cx(inputClass, "h-7 w-36 max-md:h-11")}
+              className={fieldClass("h-7 w-36 max-md:h-11")}
             />
           ) : null}
           <SubmitButton variant="secondary" size="sm" pendingText="Movendo...">
