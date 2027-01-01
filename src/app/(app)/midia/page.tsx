@@ -91,6 +91,7 @@ export default async function MediaPage({
         items={items}
         showClient={!clientId}
         people={people}
+        filtered={Boolean(sp.q || sp.tipo)}
         deleteAction={can(auth.role, "media.delete") ? deleteMediaAction : undefined}
       />
       <div className="mt-4 flex justify-between text-base text-muted">

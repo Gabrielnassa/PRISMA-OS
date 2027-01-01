@@ -38,6 +38,9 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Trava que não deixa publicar foto ou vídeo de pessoa sem autorização de uso em vigor | Mídia, Publicações |
 | Números públicos dos concorrentes no Instagram e registro dos anúncios que a equipe viu | Concorrentes |
 | Contratos, cobranças, despesas e margem de cada cliente, com aviso de vencimento | Financeiro |
+| Proposta com contrato em PDF, aceita pelo cliente num link | Financeiro, Propostas |
+| Aviso no sino e por e-mail quando algo para de funcionar | Automático |
+| Guia de primeiros passos da agência | Início |
 | Anúncio novo na Meta a partir de um criativo aprovado, sempre pausado | Criativos |
 | Login em duas etapas com aplicativo autenticador | Configurações |
 | Cópia de fotos e vídeos em outro serviço, com restauração | Integrações → Saúde do sistema |

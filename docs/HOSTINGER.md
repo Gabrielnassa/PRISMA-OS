@@ -112,6 +112,11 @@ dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.m
 Se a conta principal usa duas etapas e perdeu o celular e os códigos de reserva, rode no Codespace, com os dados de
 `variaveis.env`: `npm run user:reset-password -- --email SEU-LOGIN --desligar-duas-etapas`.
 
+## Saber quando o site cair
+
+O PRISMA avisa quando uma parte dele falha, mas fora do ar ele não consegue avisar. Crie um monitor gratuito, por exemplo
+no UptimeRobot, apontando para `https://SEU-DOMINIO/api/health`. O endereço responde `503` quando algo essencial falha.
+
 ## O que foi testado
 
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a

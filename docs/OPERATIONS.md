@@ -156,6 +156,16 @@ npm run arquivos -- restaurar   # traz de volta o que falta; nunca substitui o q
 - Página **Integrações** — mesmo diagnóstico com detalhes e o botão "Testar" (chamada mínima e real à IA, registrada na auditoria).
 - Alerta de worker: tarefas na fila há mais de 2 minutos aparecem como "worker possivelmente parado".
 
+### Avisos de falha
+
+A cada 15 minutos o PRISMA confere banco, fila, armazenamento, tarefas, contas desconectadas, leituras paradas há mais de
+um dia e o envio de e-mail. O que continuar errado vira aviso no sino e por e-mail (com SMTP configurado), com lembrete em
+três dias e um aviso quando volta ao normal. Falhas do sistema vão para a administração; as de um cliente, para quem cuida
+dele.
+
+Com o servidor inteiro fora do ar, ele não consegue avisar. Cadastre `https://SEU-ENDERECO/api/health` num monitor externo,
+como o UptimeRobot: o endereço responde `503` quando algo essencial falha.
+
 ## Logs
 
 Worker, orquestrador e erros inesperados escrevem **JSON por linha** no stdout (`level`, `msg`, ids, duração, tokens, custo, erro). Encaminhe o stdout para a ferramenta de logs da hospedagem. Segredos e conteúdo de briefings não são registrados.

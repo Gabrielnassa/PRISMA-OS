@@ -1,4 +1,4 @@
-# Financeiro e concorrentes
+# Financeiro, propostas e concorrentes
 
 ## Financeiro
 
@@ -20,6 +20,21 @@ A administração recebe um aviso três dias antes do vencimento e outro quando 
 Só proprietários e administradores veem o financeiro, e o banco aplica a mesma regra.
 
 Excluir um cliente apaga as cobranças dele. Para manter o histórico, arquive.
+
+## Propostas
+
+Em **Financeiro > Propostas**, a administração monta a proposta com o contrato junto.
+
+1. Escolha um cliente ou escreva o nome de quem ainda não é. Liste os itens, cobrados por mês ou uma vez só.
+2. Confira o prazo, o vencimento e as condições. **O texto do contrato é um modelo: peça a um advogado para revisar antes
+   de usar.**
+3. **Ver documento** abre a versão para imprimir ou salvar em PDF.
+4. **Gerar link para o cliente** abre a proposta sem login. O cliente aceita com nome e CPF ou CNPJ, ou recusa com o
+   motivo. Quem fez a proposta recebe o aviso.
+5. Aceita, **Criar contrato** cadastra a mensalidade no Financeiro e a cobrança dos itens de uma vez só.
+
+Depois de enviada, a proposta não muda. Para corrigir, use **Voltar para rascunho**: o link antigo deixa de valer. O aceite registra nome,
+documento, data e endereço de rede. Não é assinatura com certificado digital.
 
 ## Concorrentes
 

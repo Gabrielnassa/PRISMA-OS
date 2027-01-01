@@ -22,6 +22,7 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 12 | Menu por trabalho, Início por cliente, duas etapas no login, trava de autorização na publicação, busca e parcerias no relatório, cópia dos arquivos | 0022 a 0025 | pronta (falta testar a cópia numa conta real) |
 | 13 | Anúncio novo na Meta a partir do criativo, sempre pausado | 0026 | pronta (falta testar numa conta real da Meta; ver `docs/CRIATIVOS.md`) |
 | 14 | Financeiro da agência e concorrentes | 0027 e 0028 | pronta (falta testar a leitura de concorrentes numa conta real; ver `docs/AGENCIA.md`) |
+| 15 | Avisos de falha, primeiros passos, seguidores, proposta com contrato e correções dos quatro testadores | 0029 a 0033 | pronta (falta testar seguidores e avisos por e-mail com contas reais) |
 
 Meta do dono: testar o sistema na segunda-feira, 04/01/2027.
 

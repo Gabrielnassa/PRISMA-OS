@@ -226,10 +226,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   <Th scope="col" className="text-right">
                     Cobrado
                   </Th>
-                  <Th scope="col" className="text-right">
+                  <Th scope="col" className="text-right max-sm:hidden">
                     Despesas
                   </Th>
-                  <Th scope="col" className="text-right">
+                  <Th scope="col" className="text-right max-sm:hidden">
                     IA
                   </Th>
                   <Th scope="col" className="text-right">
@@ -241,18 +241,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 {f.clients.map((c) => {
                   const spent = c.expenses + (c.aiBrl ?? 0);
                   const pct = marginPct(c.revenue, spent);
+                  const ai = c.aiBrl === null ? formatUsd(c.aiUsd, 2) : formatBrl(c.aiBrl);
                   return (
                     <tr key={c.clientId}>
                       <Td>
                         <Link href={`/clientes/${c.clientId}`} className="text-fg hover:underline">
                           {c.clientName}
                         </Link>
+                        <span className="block text-sm text-muted sm:hidden">
+                          Despesas {formatBrl(c.expenses)}, IA {ai}
+                        </span>
                       </Td>
                       <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.revenue)}</Td>
-                      <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.expenses)}</Td>
-                      <Td className="tabular text-right whitespace-nowrap">
-                        {c.aiBrl === null ? formatUsd(c.aiUsd, 2) : formatBrl(c.aiBrl)}
-                      </Td>
+                      <Td className="tabular text-right whitespace-nowrap max-sm:hidden">{formatBrl(c.expenses)}</Td>
+                      <Td className="tabular text-right whitespace-nowrap max-sm:hidden">{ai}</Td>
                       <Td className="tabular text-right whitespace-nowrap">
                         <span className={c.revenue - spent < 0 ? "text-danger" : "text-fg"}>
                           {formatBrl(c.revenue - spent)}
