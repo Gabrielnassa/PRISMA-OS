@@ -23,6 +23,19 @@ test("internet cai na hora de salvar: nada do que foi digitado se perde", async 
   await page.goto("/clientes");
   await page.getByLabel("Nome do cliente").fill("Cliente sem sinal");
   await keepsText(page, page.getByLabel("Nome do cliente"), "Cadastrar cliente");
+  // A hospedagem responde no lugar do site (502 em texto puro, 500 vazio).
+  for (const answer of [
+    { status: 502, contentType: "text/plain", body: "Bad Gateway" },
+    { status: 500, contentType: "text/plain", body: "" },
+  ]) {
+    await page.reload();
+    await page.getByLabel("Nome do cliente").fill("Cliente sem sinal");
+    await page.route("**/clientes", (r) => (r.request().method() === "POST" ? r.fulfill(answer) : r.continue()));
+    await page.getByRole("button", { name: "Cadastrar cliente" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Sem resposta do servidor" }).first()).toBeVisible();
+    await expect(page.getByLabel("Nome do cliente")).toHaveValue("Cliente sem sinal");
+    await page.unroute("**/clientes");
+  }
   await page.getByRole("button", { name: "Cadastrar cliente" }).click();
   await expect(page).toHaveURL(/\/clientes\/[0-9a-f-]+\?aba=marca/);
   const id = page.url().match(/clientes\/([0-9a-f-]+)/)![1];

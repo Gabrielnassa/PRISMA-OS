@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { many, maybeOne, one, userCtx, withTx, pgErrorCode, type Queryable } from "../db";
+import { many, maybeOne, one, userCtx, withTx, joinTx, pgErrorCode, type Queryable, type Tx } from "../db";
 import { assertCan } from "../authz/permissions";
 import type { AuthContext } from "../auth/types";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -145,10 +145,11 @@ export const CreateClientSchema = z.object({
 export async function createClient(
   auth: AuthContext,
   input: z.input<typeof CreateClientSchema>,
+  outer?: Tx,
 ): Promise<{ id: string }> {
   assertCan(auth.role, "client.create");
   const data = parseInput(CreateClientSchema, input);
-  return withTx(userCtx(auth.userId), async (tx) => {
+  return joinTx(outer, userCtx(auth.userId), async (tx) => {
     const slug = slugify(data.name);
     try {
       const client = await one<{ id: string }>(

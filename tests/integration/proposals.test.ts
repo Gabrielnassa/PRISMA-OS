@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../src/server/errors";
-import { maybeOne, userCtx, withTx } from "../../src/server/db";
-import { listClients } from "../../src/server/services/clients";
+import { maybeOne, systemCtx, userCtx, withTx } from "../../src/server/db";
+import { createClient, listClients } from "../../src/server/services/clients";
 import { getFinanceMonth, listContracts } from "../../src/server/services/finance";
 import { listInbox } from "../../src/server/services/inbox";
 import {
@@ -76,6 +76,38 @@ describe("propostas", () => {
       { description: "Ensaio de fotos", amount: 900, dueOn: "2027-01-15" },
     ]);
     expect((await getFinanceMonth(owner, "2027-02", NOW)).charges).toMatchObject([{ amount: 2000 }]);
+  });
+
+  it("virar contrato é tudo ou nada, e usa o cliente que já tem o nome", async () => {
+    const { owner } = await newOrg();
+    const accepted = async (clientName: string) => {
+      const { id } = await saveProposal(owner, null, { ...input, clientName });
+      await decideProposal(token((await sendProposal(owner, id, NOW)).url), accept, at);
+      return id;
+    };
+    // Falha na última cobrança: nada do que veio antes fica gravado.
+    const id = await accepted("Padaria Sol");
+    const setAmount = (amount: number) =>
+      withTx(systemCtx("teste"), (tx) =>
+        tx.query(
+          `UPDATE proposals SET content = jsonb_set(content, '{items}', (content->'items') || $2::jsonb) WHERE id = $1`,
+          [id, JSON.stringify([{ description: "Item quebrado", amount, monthly: false }])],
+        ),
+      );
+    await setAmount(-5);
+    await expect(contractFromProposal(owner, id, NOW)).rejects.toThrow(ValidationError);
+    expect(await listClients(owner)).toEqual([]);
+    expect((await getFinanceMonth(owner, "2027-01", NOW)).charges).toEqual([]);
+
+    // Cliente cadastrado à parte com o mesmo nome: a proposta liga nele.
+    const other = await accepted("Mercado Lua");
+    const { id: known } = await createClient(owner, { name: "Mercado Lua" });
+    expect(await contractFromProposal(owner, other, NOW)).toEqual({ clientId: known });
+    expect((await getFinanceMonth(owner, "2027-01", NOW)).charges).toHaveLength(1);
+    // Já com contrato, não troca em silêncio.
+    const again = await accepted("Mercado Lua");
+    await expect(contractFromProposal(owner, again, NOW)).rejects.toThrow("já tem contrato");
+    expect((await getFinanceMonth(owner, "2027-01", NOW)).charges).toHaveLength(1);
   });
 
   it("recusa avisa com o motivo; voltar para rascunho derruba o link; vencida não aceita", async () => {

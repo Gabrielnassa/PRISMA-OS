@@ -9,11 +9,13 @@ const OFFLINE =
 const UPDATED =
   "O sistema foi atualizado enquanto esta página estava aberta. Copie o que escreveu, recarregue a página e tente de novo.";
 
-/** O pedido não chegou, ou a resposta não voltou (rede caiu, servidor reiniciando). */
+/**
+ * O pedido não chegou, ou a resposta não veio do PRISMA (rede caiu, servidor
+ * reiniciando, 502 da hospedagem). Erro do próprio PRISMA e redirecionamento
+ * sempre trazem `digest`.
+ */
 function isConnectionFailure(err: unknown): boolean {
-  if (!(err instanceof Error) || "digest" in err) return false;
-  if (err instanceof TypeError) return /fetch|network|load failed|cancelled/i.test(err.message);
-  return err.message.startsWith("An unexpected response was received");
+  return err instanceof Error && !("digest" in err);
 }
 
 /**

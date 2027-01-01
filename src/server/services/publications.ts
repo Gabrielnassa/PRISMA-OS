@@ -1,6 +1,17 @@
 import sharp from "sharp";
 import { z } from "zod";
-import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
+import {
+  many,
+  maybeOne,
+  one,
+  pgErrorCode,
+  systemCtx,
+  userCtx,
+  withTx,
+  type DbContext,
+  type Queryable,
+  type Tx,
+} from "../db";
 import type { AuthContext } from "../auth/types";
 import { assertCan } from "../authz/permissions";
 import { ConflictError, IntegrationError, NotFoundError, ValidationError } from "../errors";
@@ -164,6 +175,17 @@ function scheduledTime(iso: string): Date {
   return when;
 }
 
+/** Transação que põe na fila. A mesma peça duas vezes (índice único) vira um aviso comum. */
+async function withQueue<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  try {
+    return await withTx(ctx, fn);
+  } catch (err) {
+    if (pgErrorCode(err) === "23505")
+      throw new ConflictError("Alguém acabou de agendar esta peça nesta conta. Veja a lista de publicações.");
+    throw err;
+  }
+}
+
 export async function schedulePublications(
   auth: AuthContext,
   raw: ScheduleInput,
@@ -176,7 +198,7 @@ export async function schedulePublications(
     throw new ValidationError("Escolha uma peça aprovada ou um vídeo.");
   const when = input.when === "now" ? new Date() : scheduledTime(input.when);
 
-  return withTx(userCtx(auth.userId), async (tx) => {
+  return withQueue(userCtx(auth.userId), async (tx) => {
     let clientId: string;
     let kind: PublicationKind;
     let aspect: Aspect | null = null;
@@ -454,7 +476,7 @@ async function moveTo(tx: Queryable, auth: AuthContext, publicationId: string, w
 export async function retryPublication(auth: AuthContext, publicationId: string): Promise<void> {
   assertCan(auth.role, "social.publish");
   if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
-  await withTx(userCtx(auth.userId), async (tx) => {
+  await withQueue(userCtx(auth.userId), async (tx) => {
     const p = await maybeOne<{ status: PublicationStatus; client_id: string }>(
       tx,
       "SELECT status, client_id FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",

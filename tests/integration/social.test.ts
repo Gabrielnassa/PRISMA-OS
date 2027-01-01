@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { many, systemCtx, userCtx, withTx } from "../../src/server/db";
-import { ForbiddenError, ValidationError } from "../../src/server/errors";
+import { ConflictError, ForbiddenError, ValidationError } from "../../src/server/errors";
 import { createClient } from "../../src/server/services/clients";
 import {
   createContent,
@@ -437,6 +437,22 @@ describe("publicação", () => {
     const again = await schedulePublications(owner, { contentId, accountIds: [ig.id], when, caption: "" });
     await expect(retryPublication(owner, queued!.id)).rejects.toThrow(/já foi agendada de novo/);
     await cancelPublication(owner, again.ids[0]!);
+    // As duas coisas no mesmo instante: uma vence, a outra lê um aviso comum.
+    for (let i = 0; i < 4; i++) {
+      const both = await Promise.allSettled([
+        retryPublication(owner, queued!.id),
+        schedulePublications(owner, { contentId, accountIds: [ig.id], when, caption: "" }),
+      ]);
+      const lost = both.filter((r) => r.status === "rejected");
+      expect(lost).toHaveLength(1);
+      expect(lost[0]!.reason).toBeInstanceOf(ConflictError);
+      for (const p of await listPublications(owner, { contentId }))
+        if (p.status === "scheduled" && p.network === "instagram" && p.id !== queued!.id)
+          await cancelPublication(owner, p.id);
+      await withTx(systemCtx("teste"), (tx) =>
+        tx.query("UPDATE publications SET status = 'failed', created_at = now() WHERE id = $1", [queued!.id]),
+      );
+    }
     await retryPublication(owner, queued!.id);
     expect((await listPublications(owner, { contentId })).find((p) => p.id === queued!.id)!.status).toBe("scheduled");
   });

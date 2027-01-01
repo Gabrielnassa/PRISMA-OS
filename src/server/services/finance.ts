@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
+import { joinTx, many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable, type Tx } from "../db";
 import type { AuthContext } from "../auth/types";
 import { assertCan, can } from "../authz/permissions";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -330,11 +330,12 @@ export async function saveContract(
   clientId: string,
   raw: z.input<typeof ContractSchema>,
   now = new Date(),
+  outer?: Tx,
 ): Promise<{ firstDue: string | null; fee: number }> {
   assertCan(auth.role, "finance.manage");
   const c = parseInput(ContractSchema, raw);
   const day = today(now);
-  await withTx(userCtx(auth.userId), async (tx) => {
+  await joinTx(outer, userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
     await tx.query(
       `INSERT INTO client_contracts (client_id, organization_id, monthly_fee, due_day, starts_on, ends_on, notes, updated_by)
@@ -362,10 +363,10 @@ export async function saveContract(
   return { firstDue: dues.find((d) => d !== null && d >= day) ?? null, fee: c.monthlyFee };
 }
 
-export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>): Promise<void> {
+export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>, outer?: Tx): Promise<void> {
   assertCan(auth.role, "finance.manage");
   const c = parseInput(ChargeSchema, raw);
-  await withTx(userCtx(auth.userId), async (tx) => {
+  await joinTx(outer, userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, c.clientId);
     const row = await one<{ id: string }>(
       tx,

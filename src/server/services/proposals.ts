@@ -1,3 +1,4 @@
+import { slugify } from "@/lib/slug";
 import { z } from "zod";
 import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
 import type { AuthContext } from "../auth/types";
@@ -398,8 +399,10 @@ export async function decideProposal(
 }
 
 /**
- * Proposta aceita vira contrato: cadastra o cliente se ainda não existir, grava
- * a mensalidade e registra as cobranças únicas com vencimento no começo.
+ * Proposta aceita vira contrato: usa o cliente da proposta ou o que já tem esse
+ * nome, cadastra se não existir, grava a mensalidade e registra as cobranças
+ * únicas com vencimento no começo. Tudo ou nada: uma falha no meio não deixa
+ * cobrança para trás.
  */
 export async function contractFromProposal(
   auth: AuthContext,
@@ -407,21 +410,33 @@ export async function contractFromProposal(
   now = new Date(),
 ): Promise<{ clientId: string }> {
   assertCan(auth.role, "finance.manage");
-  const p = await withTx(userCtx(auth.userId), async (tx) => {
-    const row = await requireProposal(tx, auth, id, true);
-    if (row.status !== "accepted") throw new ConflictError("O cliente ainda não aceitou esta proposta.");
-    if (row.contracted_at) throw new ConflictError("O contrato desta proposta já foi criado.");
-    await tx.query("UPDATE proposals SET contracted_at = $2 WHERE id = $1", [id, now.toISOString()]);
-    return row;
-  });
-  try {
+  return withTx(userCtx(auth.userId), async (tx) => {
+    const p = await requireProposal(tx, auth, id, true);
+    if (p.status !== "accepted") throw new ConflictError("O cliente ainda não aceitou esta proposta.");
+    if (p.contracted_at) throw new ConflictError("O contrato desta proposta já foi criado.");
     let clientId = p.client_id;
     if (!clientId) {
-      clientId = (await createClient(auth, { name: p.client_name.slice(0, 120) })).id;
-      await withTx(userCtx(auth.userId), (tx) =>
-        tx.query("UPDATE proposals SET client_id = $2 WHERE id = $1", [id, clientId]),
+      const name = p.client_name.slice(0, 120);
+      const known = await maybeOne<{ id: string; status: string; contract: boolean }>(
+        tx,
+        `SELECT c.id, c.status, EXISTS (SELECT 1 FROM client_contracts k WHERE k.client_id = c.id) AS contract
+         FROM clients c WHERE c.organization_id = $1 AND c.slug = $2`,
+        [auth.organizationId, slugify(name)],
       );
+      if (known?.status === "archived")
+        throw new ConflictError(`O cliente ${name} está arquivado. Reative o cadastro e tente de novo.`);
+      // Sem ligação explícita com a proposta, não troca um contrato que já existe.
+      if (known?.contract)
+        throw new ConflictError(
+          `${name} já tem contrato. Para renovar, mude o contrato e inclua as cobranças avulsas no Financeiro.`,
+        );
+      clientId = known?.id ?? (await createClient(auth, { name }, tx)).id;
     }
+    await tx.query("UPDATE proposals SET contracted_at = $2, client_id = $3 WHERE id = $1", [
+      id,
+      now.toISOString(),
+      clientId,
+    ]);
     const { items, startsOn, months, dueDay } = p.content;
     const fee = monthlyTotal(items);
     if (fee > 0)
@@ -436,25 +451,22 @@ export async function contractFromProposal(
           notes: `Proposta aceita por ${p.decided_name} em ${dateInTimeZone(p.decided_at!, AGENCY_TIME_ZONE).split("-").reverse().join("/")}.`,
         },
         now,
+        tx,
       );
     for (const i of items.filter((x) => !x.monthly))
-      await addCharge(auth, { clientId, description: i.description.slice(0, 200), amount: i.amount, dueOn: startsOn });
-    await withTx(userCtx(auth.userId), (tx) =>
-      audit(tx, userActor(auth), {
-        organizationId: auth.organizationId,
-        clientId,
-        action: "proposal.contracted",
-        entityType: "proposal",
-        entityId: id,
-        metadata: { name: p.client_name },
-      }),
-    );
+      await addCharge(
+        auth,
+        { clientId, description: i.description.slice(0, 200), amount: i.amount, dueOn: startsOn },
+        tx,
+      );
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId,
+      action: "proposal.contracted",
+      entityType: "proposal",
+      entityId: id,
+      metadata: { name: p.client_name },
+    });
     return { clientId };
-  } catch (err) {
-    // Libera para tentar de novo.
-    await withTx(userCtx(auth.userId), (tx) =>
-      tx.query("UPDATE proposals SET contracted_at = NULL WHERE id = $1", [id]),
-    );
-    throw err;
-  }
+  });
 }

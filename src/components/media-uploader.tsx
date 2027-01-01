@@ -37,9 +37,16 @@ export function MediaUploader({
     setError(null);
     setResults([]);
     try {
-      const res = await fetch("/api/media", { method: "POST", body: form });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message ?? "Falha no envio");
+      const res = await fetch("/api/media", { method: "POST", body: form }).catch(() => null);
+      if (!res) throw new Error("Sem resposta do servidor. Confira a internet e envie de novo.");
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json)
+        throw new Error(
+          json?.error?.message ??
+            (res.status === 413
+              ? "O envio passou do tamanho que a hospedagem aceita. Mande menos arquivos por vez."
+              : "O servidor não respondeu como esperado. Tente de novo em instantes."),
+        );
       setResults(json.results);
       if (inputRef.current) inputRef.current.value = "";
       setPicked([]);
