@@ -417,16 +417,16 @@ export async function contractFromProposal(
     let clientId = p.client_id;
     if (!clientId) {
       const name = p.client_name.slice(0, 120);
-      const known = await maybeOne<{ id: string; status: string; contract: boolean }>(
+      const known = await maybeOne<{ id: string; status: string }>(
         tx,
-        `SELECT c.id, c.status, EXISTS (SELECT 1 FROM client_contracts k WHERE k.client_id = c.id) AS contract
-         FROM clients c WHERE c.organization_id = $1 AND c.slug = $2`,
+        "SELECT id, status FROM clients WHERE organization_id = $1 AND slug = $2 FOR UPDATE",
         [auth.organizationId, slugify(name)],
       );
       if (known?.status === "archived")
         throw new ConflictError(`O cliente ${name} está arquivado. Reative o cadastro e tente de novo.`);
       // Sem ligação explícita com a proposta, não troca um contrato que já existe.
-      if (known?.contract)
+      // Consulta à parte, depois da trava: enxerga o contrato que outra proposta acabou de criar.
+      if (known && (await maybeOne(tx, "SELECT 1 FROM client_contracts WHERE client_id = $1", [known.id])))
         throw new ConflictError(
           `${name} já tem contrato. Para renovar, mude o contrato e inclua as cobranças avulsas no Financeiro.`,
         );

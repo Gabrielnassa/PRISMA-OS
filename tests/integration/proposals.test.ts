@@ -108,6 +108,13 @@ describe("propostas", () => {
     const again = await accepted("Mercado Lua");
     await expect(contractFromProposal(owner, again, NOW)).rejects.toThrow("já tem contrato");
     expect((await getFinanceMonth(owner, "2027-01", NOW)).charges).toHaveLength(1);
+    // Duas propostas do mesmo cliente no mesmo instante: só uma vira contrato.
+    for (const name of ["Oficina Um", "Oficina Dois", "Oficina Três"]) {
+      await createClient(owner, { name });
+      const ids = [await accepted(name), await accepted(name)];
+      const both = await Promise.allSettled(ids.map((p) => contractFromProposal(owner, p, NOW)));
+      expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    }
   });
 
   it("recusa avisa com o motivo; voltar para rascunho derruba o link; vencida não aceita", async () => {
