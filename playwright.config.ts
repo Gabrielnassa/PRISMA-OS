@@ -9,6 +9,7 @@ export const E2E_ENV = {
   STORAGE_LOCAL_DIR: process.env.E2E_STORAGE_DIR ?? "./.e2e-storage",
   AI_PROVIDER: "demo",
   APP_SECRET_KEY: "chave-de-teste-e2e-com-mais-de-32-caracteres-000",
+  RECOVERY_CODE: "codigo-de-recuperacao-e2e",
   APP_URL: `http://localhost:${PORT}`,
   WORKER_POLL_MS: "300",
   NEXT_TELEMETRY_DISABLED: "1",

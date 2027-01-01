@@ -1,20 +1,51 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { clearTwoFactorAction, inviteAction, resetPasswordAction, updateMemberAction } from "./actions";
 
 type RoleOption = { id: string; label: string; description: string };
 
-export function InviteForm({ roles }: { roles: RoleOption[] }) {
+type ClientOption = { id: string; name: string };
+const seesAll = (role: string) => role === "owner" || role === "admin";
+
+function ClientChecks({ clients, checked = [] }: { clients: ClientOption[]; checked?: string[] }) {
+  return (
+    <fieldset>
+      <legend className="mb-1 text-sm text-muted">Clientes com acesso</legend>
+      <div className="flex flex-wrap gap-2">
+        {clients.map((c) => (
+          <label
+            key={c.id}
+            className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-fg has-[:checked]:border-accent/70 has-[:checked]:bg-accent/5"
+          >
+            <input
+              type="checkbox"
+              name="clientIds"
+              value={c.id}
+              defaultChecked={checked.includes(c.id)}
+              className="accent-accent"
+            />
+            {c.name}
+          </label>
+        ))}
+        {clients.length === 0 ? <span className="text-sm text-muted">Nenhum cliente cadastrado.</span> : null}
+      </div>
+    </fieldset>
+  );
+}
+
+export function InviteForm({ roles, clients }: { roles: RoleOption[]; clients: ClientOption[] }) {
+  const [role, setRole] = useState("editor");
   const [state, action] = useActionState(inviteAction, { status: "idle" });
   return (
     <ActionForm
       action={action}
       state={state}
       resetOnSuccess
-      className="grid gap-4 p-5 md:grid-cols-[1fr_1fr_200px_auto] md:items-end"
+      onReset={() => setRole("editor")}
+      className="grid gap-4 p-5 md:grid-cols-[1fr_1fr_200px]"
     >
       <Field label="Nome" htmlFor="i-name">
         <Input id="i-name" name="name" required minLength={2} maxLength={120} />
@@ -23,7 +54,8 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
         <Input id="i-email" name="email" type="email" required />
       </Field>
       <Field label="Papel" htmlFor="i-role">
-        <Select id="i-role" name="role" defaultValue="editor">
+        {/* Sem "value": ao limpar o formulário, um campo controlado iria para a primeira opção da lista. */}
+        <Select id="i-role" name="role" defaultValue="editor" onChange={(e) => setRole(e.target.value)}>
           {roles.map((r) => (
             <option key={r.id} value={r.id}>
               {r.label}
@@ -31,8 +63,17 @@ export function InviteForm({ roles }: { roles: RoleOption[] }) {
           ))}
         </Select>
       </Field>
-      <SubmitButton>Criar acesso</SubmitButton>
-      <div className="md:col-span-4">
+      <div className="md:col-span-3">
+        {seesAll(role) ? (
+          <p className="text-sm text-muted">Proprietários e administradores acessam todos os clientes.</p>
+        ) : (
+          <ClientChecks clients={clients} />
+        )}
+      </div>
+      <div className="md:col-span-3">
+        <SubmitButton>Criar acesso</SubmitButton>
+      </div>
+      <div className="empty:hidden md:col-span-3">
         <FormMessage state={state} />
         {state.status === "ok" && state.data?.temporaryPassword ? (
           <div className="mt-2 rounded-md border border-warn/40 bg-warn/5 p-3 text-base text-fg">
@@ -58,7 +99,7 @@ export function MemberForm({
 }: {
   member: { userId: string; role: string; isActive: boolean; clientIds: string[] };
   roles: RoleOption[];
-  clients: Array<{ id: string; name: string }>;
+  clients: ClientOption[];
   isSelf: boolean;
 }) {
   const [state, action] = useActionState(updateMemberAction, { status: "idle" });
@@ -86,28 +127,8 @@ export function MemberForm({
         </label>
         {isSelf ? <input type="hidden" name="isActive" value="on" /> : null}
       </div>
-      {!["owner", "admin"].includes(member.role) ? (
-        <fieldset>
-          <legend className="mb-1 text-sm text-muted">Clientes com acesso</legend>
-          <div className="flex flex-wrap gap-2">
-            {clients.map((c) => (
-              <label
-                key={c.id}
-                className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-fg has-[:checked]:border-accent/70 has-[:checked]:bg-accent/5"
-              >
-                <input
-                  type="checkbox"
-                  name="clientIds"
-                  value={c.id}
-                  defaultChecked={member.clientIds.includes(c.id)}
-                  className="accent-accent"
-                />
-                {c.name}
-              </label>
-            ))}
-            {clients.length === 0 ? <span className="text-sm text-muted">Nenhum cliente cadastrado.</span> : null}
-          </div>
-        </fieldset>
+      {!seesAll(member.role) ? (
+        <ClientChecks clients={clients} checked={member.clientIds} />
       ) : (
         <p className="text-sm text-muted">Proprietários e administradores acessam todos os clientes.</p>
       )}

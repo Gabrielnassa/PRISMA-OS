@@ -24,7 +24,7 @@ export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-function hashEmail(email: string): string {
+export function hashEmail(email: string): string {
   return crypto.createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
 }
 
@@ -267,37 +267,51 @@ export async function operatorResetPassword(
   const problem = validatePasswordStrength(password);
   if (problem) throw new ValidationError(problem);
   const passwordHash = await hashPassword(password);
-  const userId = await withTx(systemCtx("operator.reset_password"), async (tx) => {
-    const user = await maybeOne<{ id: string }>(
-      tx,
-      "UPDATE users SET password_hash = $2, must_change_password = false, password_set_at = now() WHERE email = $1 RETURNING id",
-      [email, passwordHash],
-    );
-    if (!user) return null;
-    await tx.query("DELETE FROM login_attempts WHERE email_hash = $1 AND NOT success", [hashEmail(email)]);
-    const cleared = opts.clearTwoFactor
-      ? (await tx.query("DELETE FROM user_two_factor WHERE user_id = $1", [user.id])).rowCount
-      : 0;
-    const orgs = await tx.query<{ organization_id: string }>(
-      "SELECT organization_id FROM memberships WHERE user_id = $1",
-      [user.id],
-    );
-    for (const { organization_id } of orgs.rows) {
-      await audit(
-        tx,
-        { type: "system" },
-        {
-          organizationId: organization_id,
-          action: "user.password_reset_by_operator",
-          entityType: "user",
-          entityId: user.id,
-          metadata: cleared ? { twoFactorCleared: true } : {},
-        },
-      );
-    }
-    return user.id;
+  return withTx(systemCtx("operator.reset_password"), async (tx) => {
+    const user = await maybeOne<{ id: string; email: string }>(tx, "SELECT id, email FROM users WHERE email = $1", [
+      email,
+    ]);
+    if (!user) return false;
+    await replacePassword(tx, user, passwordHash, {
+      action: "user.password_reset_by_operator",
+      clearTwoFactor: opts.clearTwoFactor,
+    });
+    return true;
   });
-  if (!userId) return false;
-  await revokeAllSessions(userId);
-  return true;
+}
+
+/** Senha nova e definitiva: libera o bloqueio, encerra as sessões e cancela links de recuperação pendentes. */
+export async function replacePassword(
+  tx: Tx,
+  user: { id: string; email: string },
+  passwordHash: string,
+  o: { action: string; clearTwoFactor?: boolean },
+): Promise<void> {
+  await tx.query(
+    "UPDATE users SET password_hash = $2, must_change_password = false, password_set_at = now() WHERE id = $1",
+    [user.id, passwordHash],
+  );
+  await tx.query("DELETE FROM login_attempts WHERE email_hash = $1 AND NOT success", [hashEmail(user.email)]);
+  await tx.query("DELETE FROM login_challenges WHERE user_id = $1", [user.id]);
+  await tx.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [user.id]);
+  await tx.query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [user.id]);
+  const cleared = o.clearTwoFactor
+    ? (await tx.query("DELETE FROM user_two_factor WHERE user_id = $1", [user.id])).rowCount
+    : 0;
+  const orgs = await tx.query<{ organization_id: string }>(
+    "SELECT organization_id FROM memberships WHERE user_id = $1",
+    [user.id],
+  );
+  for (const { organization_id } of orgs.rows)
+    await audit(
+      tx,
+      { type: "system" },
+      {
+        organizationId: organization_id,
+        action: o.action,
+        entityType: "user",
+        entityId: user.id,
+        metadata: cleared ? { twoFactorCleared: true } : {},
+      },
+    );
 }

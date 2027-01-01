@@ -19,6 +19,11 @@ campanha lida da Meta (botão **Criar anúncios novos** na página dela) ou um p
 
 Os arquivos ficam na biblioteca do cliente, com a etiqueta "feito com IA" e o modelo na origem.
 
+## Sem IA
+
+Em **Novos criativos > Escrever à mão**, a equipe escreve o anúncio. Na página do criativo, **Usar imagem da biblioteca**
+aproveita uma foto ou arte do cliente. A aprovação e o envio para a Meta são os mesmos.
+
 ## Levar para a Meta
 
 Na página do criativo aprovado, **Anúncio na Meta** cria o anúncio num conjunto que já existe.

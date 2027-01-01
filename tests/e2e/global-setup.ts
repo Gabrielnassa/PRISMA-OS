@@ -38,6 +38,12 @@ export default async function globalSetup(): Promise<void> {
     },
   );
 
+  // Os roteiros conferem a página Atividade, que vem desligada.
+  execFileSync("npx", ["tsx", "--conditions=react-server", "scripts/atividade.ts", "--email", E2E_ADMIN.email], {
+    env: { ...process.env, ...E2E_ENV },
+    stdio: "inherit",
+  });
+
   const worker = spawn("npx", ["tsx", "--conditions=react-server", "scripts/worker.ts"], {
     env: { ...process.env, ...E2E_ENV },
     stdio: ["ignore", "pipe", "pipe"],

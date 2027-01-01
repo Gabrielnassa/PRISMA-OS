@@ -90,6 +90,21 @@ test("linha editorial do mês: do pacote às peças", async ({ page }) => {
   await page.goto("/calendario");
   await expect(page.getByRole("link", { name: /Coli Loterias/ })).toHaveCount(3);
   await shot(page, "12-calendario");
+
+  // Arrastar muda o dia; o botão faz o mesmo pelo teclado.
+  const entry = page.locator("[draggable=true]:visible").first();
+  const title = (await entry.getByRole("link").innerText()).split("\n").at(-1)!;
+  const from = (await entry.locator("xpath=ancestor::*[@data-day]").getAttribute("data-day"))!;
+  const to = `${from.slice(0, 8)}${from.endsWith("28") ? "27" : "28"}`;
+  await entry.dragTo(page.locator(`[data-day="${to}"]`));
+  await expect(page.locator(`[data-day="${to}"] [draggable=true]`).filter({ hasText: title })).toBeVisible();
+  await page.reload();
+  const moved = page.locator(`[data-day="${to}"] [draggable=true]`).filter({ hasText: title });
+  await moved.getByRole("button", { name: /Mudar dia/ }).focus();
+  await page.keyboard.press("Enter");
+  await moved.getByLabel(/Novo dia/).fill(from);
+  await moved.getByRole("button", { name: "Mudar", exact: true }).click();
+  await expect(page.locator(`[data-day="${from}"] [draggable=true]`).filter({ hasText: title })).toBeVisible();
   await page.goto("/");
   await expect(page.getByText("Linha editorial aprovada")).toBeVisible();
   await expect(page.getByText("3 de 3")).toBeVisible();

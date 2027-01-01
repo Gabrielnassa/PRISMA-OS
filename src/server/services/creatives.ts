@@ -26,6 +26,7 @@ import type { BrandProfile } from "@/lib/brand";
 import { unverifiedNumbers } from "@/lib/consultant/team";
 import {
   IMAGE_MODELS,
+  LIBRARY_MODEL,
   RATIOS,
   VIDEO_MODEL,
   VIDEO_SECONDS,
@@ -264,6 +265,64 @@ function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
 const numbersToCheck = (c: { headline: string; primaryText: string; description: string }, source: string) =>
   unverifiedNumbers([c.headline, c.primaryText, c.description].join("\n"), source);
 
+const text = (max: number, label: string) =>
+  z.string().trim().min(1, `Preencha: ${label}.`).max(max, `${label} passa de ${max} caracteres.`);
+
+export const WriteCreativeSchema = z.object({
+  clientId: z.string().uuid("Escolha o cliente."),
+  campaignId: z.string().uuid().nullable().default(null),
+  angle: text(200, "Nome do criativo"),
+  headline: text(255, "Título"),
+  primaryText: text(3000, "Texto principal"),
+  description: z.string().trim().max(255, "Descrição passa de 255 caracteres.").default(""),
+  visual: text(3000, "O que a imagem mostra"),
+});
+
+/** Criativo escrito pela equipe, sem IA. Daqui em diante segue o mesmo caminho dos outros. */
+export async function writeCreative(
+  auth: AuthContext,
+  raw: z.input<typeof WriteCreativeSchema>,
+): Promise<{ id: string }> {
+  assertCan(auth.role, "content.create");
+  const d = parse(WriteCreativeSchema, raw);
+  return withTx(userCtx(auth.userId), async (tx) => {
+    await requireActiveClient(tx, auth, d.clientId);
+    if (
+      d.campaignId &&
+      !(await maybeOne(tx, "SELECT 1 FROM ad_entities WHERE id = $1 AND client_id = $2 AND level = 'campaign'", [
+        d.campaignId,
+        d.clientId,
+      ]))
+    )
+      throw new ValidationError("A campanha é de outro cliente. Escolha de novo.");
+    const row = await one<{ id: string }>(
+      tx,
+      `INSERT INTO ad_creatives (organization_id, client_id, campaign_id, batch_id, angle, headline, primary_text, description, visual, created_by)
+       VALUES ($1, $2, $3, gen_random_uuid(), $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [
+        auth.organizationId,
+        d.clientId,
+        d.campaignId,
+        d.angle,
+        d.headline,
+        d.primaryText,
+        d.description,
+        d.visual,
+        auth.userId,
+      ],
+    );
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: d.clientId,
+      action: "creative.written",
+      entityType: "ad_creative",
+      entityId: row.id,
+      metadata: { campaignId: d.campaignId },
+    });
+    return row;
+  });
+}
+
 /** Escreve as variações com IA (uma chamada) e guarda como rascunho. */
 export async function createCreatives(
   auth: AuthContext,
@@ -390,8 +449,6 @@ const requireDraft = (status: CreativeStatus) => {
   if (status !== "draft") throw new ConflictError("Este criativo já foi decidido. Reabra para mudar.");
 };
 
-const text = (max: number, label: string) =>
-  z.string().trim().min(1, `Preencha: ${label}.`).max(max, `${label} passa de ${max} caracteres.`);
 export const UpdateCreativeSchema = z.object({
   headline: text(255, "Título"),
   primaryText: text(3000, "Texto principal"),
@@ -592,6 +649,44 @@ export async function requestCreativeMedia(
       metadata: { kind: input.kind, ratio, model: chosen.model },
     });
     return row;
+  });
+}
+
+/** Formato mais próximo. 9:16 só quando é mesmo vertical: é o que o vídeo exige. */
+function closestRatio(width: number | null, height: number | null): Ratio {
+  const r = width && height ? width / height : 1;
+  if (Math.abs(r / (9 / 16) - 1) < 0.03) return "9:16";
+  return r < 0.9 ? "4:5" : "1:1";
+}
+
+/** Usa no criativo uma imagem que já está na biblioteca do cliente. */
+export async function attachCreativeImage(auth: AuthContext, creativeId: string, assetId: string): Promise<void> {
+  assertCan(auth.role, "content.edit");
+  if (!isUuid(assetId)) throw new ValidationError("Escolha uma imagem.");
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const k = await lockCreative(tx, auth, creativeId);
+    requireDraft(k.status);
+    const a = await maybeOne<{ id: string; width: number | null; height: number | null }>(
+      tx,
+      `SELECT id, width, height FROM media_assets WHERE id = $1 AND client_id = $2 AND deleted_at IS NULL AND mime_type IN ('image/png', 'image/jpeg')`,
+      [assetId, k.client_id],
+    );
+    if (!a) throw new ValidationError("Esta imagem não está mais disponível. Use JPG ou PNG.");
+    if (await maybeOne(tx, "SELECT 1 FROM creative_media WHERE creative_id = $1 AND asset_id = $2", [k.id, a.id]))
+      throw new ConflictError("Esta imagem já está no criativo.");
+    await tx.query(
+      `INSERT INTO creative_media (organization_id, client_id, creative_id, kind, ratio, provider, model, status, asset_id, requested_by, finished_at)
+       VALUES ($1, $2, $3, 'image', $4, $5, $5, 'done', $6, $7, now())`,
+      [auth.organizationId, k.client_id, k.id, closestRatio(a.width, a.height), LIBRARY_MODEL, a.id, auth.userId],
+    );
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: k.client_id,
+      action: "creative.media_attached",
+      entityType: "ad_creative",
+      entityId: k.id,
+      metadata: { assetId: a.id },
+    });
   });
 }
 

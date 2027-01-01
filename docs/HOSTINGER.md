@@ -107,10 +107,13 @@ dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.m
 - **Chave `APP_SECRET_KEY`:** guarde fora da Hostinger. Sem ela, as chaves e conexões salvas em Integrações precisam ser
   refeitas.
 
-## Celular perdido
+## Senha ou celular perdido
 
-Se a conta principal usa duas etapas e perdeu o celular e os códigos de reserva, rode no Codespace, com os dados de
-`variaveis.env`: `npm run user:reset-password -- --email SEU-LOGIN --desligar-duas-etapas`.
+Com o e-mail configurado em Integrações, use **Esqueci a senha** no login. Sem ele, ou sem o celular das duas etapas:
+
+1. Nas variáveis de ambiente do site, crie `RECOVERY_CODE` com 20 caracteres ou mais e publique de novo.
+2. Abra `https://SEU-DOMINIO/recuperar/codigo` e crie a senha nova.
+3. Apague a variável e publique de novo. Cada código vale uma vez.
 
 ## Saber quando o site cair
 

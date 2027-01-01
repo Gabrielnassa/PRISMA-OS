@@ -204,6 +204,10 @@ async function main() {
     password: DEMO_PASSWORD,
   });
   const owner = await authFor(DEMO_EMAIL, DEMO_PASSWORD);
+  // A demonstração mostra a página Atividade, que numa agência nova vem desligada.
+  await withTx(systemCtx("seed.principal"), (tx) =>
+    tx.query("UPDATE organizations SET principal_user_id = $2 WHERE id = $1", [owner.organizationId, owner.userId]),
+  );
   const ana = await inviteMember(owner, { name: "Ana Criação", email: "ana@prisma.local", role: "editor" });
   const bruno = await inviteMember(owner, { name: "Bruno Aprovação", email: "bruno@prisma.local", role: "reviewer" });
 

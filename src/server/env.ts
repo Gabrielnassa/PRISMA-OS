@@ -66,6 +66,8 @@ const EnvSchema = z.object({
   TASKS_SECRET: z.string().trim().min(32).optional(),
   // Código de uso único da tela de primeiro acesso (só vale enquanto não existe nenhuma agência).
   SETUP_CODE: z.string().trim().min(12).optional(),
+  // Código de uso único para recuperar a senha pela tela, sem terminal. Curto demais conta como ausente.
+  RECOVERY_CODE: z.string().trim().min(20).optional().catch(undefined),
   WORKER_POLL_MS: z.coerce.number().int().min(100).max(60_000).default(1_000),
   JOB_LOCK_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(3_600_000).default(600_000),
   // Instagram (API oficial da Meta, "Business Discovery"): consulta perfis comerciais pelo @.

@@ -91,6 +91,8 @@ export interface CalendarEntry {
   contentItemId: string | null;
   contentStatus: ContentStatus | null;
   planApproved: boolean;
+  /** O que muda de dia ao arrastar; vazio no que já saiu ou tem horário em outro lugar. */
+  move: { kind: "pauta"; id: string } | { kind: "publicacao"; ids: string[] } | null;
 }
 
 /** Publicações agendadas ou feitas no mês cuja peça ou vídeo não veio de uma pauta. */
@@ -109,16 +111,18 @@ export async function looseCalendarEntries(
       kind: string;
       content_item_id: string | null;
       published: boolean;
+      movable: string[] | null;
     }>(
       tx,
-      `SELECT DISTINCT ON (day, coalesce(p.content_item_id, p.media_asset_id))
-              to_char(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $4, 'YYYY-MM-DD') AS day, p.client_id, c.name AS client_name,
-              coalesce(ci.title, p.title) AS title, p.kind, p.content_item_id, p.status = 'published' AS published
+      `SELECT to_char(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $4, 'YYYY-MM-DD') AS day, p.client_id, c.name AS client_name,
+              coalesce(ci.title, min(p.title)) AS title, min(p.kind) AS kind, p.content_item_id, bool_or(p.status = 'published') AS published,
+              CASE WHEN bool_and(p.status = 'scheduled') THEN array_agg(p.id::text) END AS movable
        FROM publications p JOIN clients c ON c.id = p.client_id AND c.status <> 'archived' LEFT JOIN content_items ci ON ci.id = p.content_item_id
        WHERE p.organization_id = $1 AND p.status IN ('scheduled', 'publishing', 'published') AND ($3::uuid IS NULL OR p.client_id = $3)
          AND coalesce(p.published_at, p.scheduled_at) >= $2::date::timestamp AT TIME ZONE $4
          AND coalesce(p.published_at, p.scheduled_at) < ($2::date + interval '1 month') AT TIME ZONE $4
          AND NOT EXISTS (SELECT 1 FROM editorial_items i WHERE i.content_item_id = p.content_item_id AND i.planned_date IS NOT NULL)
+       GROUP BY day, p.client_id, c.name, ci.title, p.content_item_id, p.media_asset_id
        ORDER BY day, coalesce(p.content_item_id, p.media_asset_id)`,
       [auth.organizationId, `${m}-01`, clientId ?? null, AGENCY_TIME_ZONE],
     ),
@@ -133,6 +137,7 @@ export async function looseCalendarEntries(
     contentItemId: r.content_item_id,
     contentStatus: r.published ? "published" : "scheduled",
     planApproved: true,
+    move: r.movable ? { kind: "publicacao", ids: r.movable } : null,
   }));
 }
 
@@ -141,6 +146,8 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
   const m = MonthSchema.parse(month);
   return withTx(userCtx(auth.userId), async (tx) => {
     const rows = await many<{
+      id: string;
+      on_queue: boolean;
       planned_date: Date;
       client_id: string;
       client_name: string;
@@ -152,7 +159,9 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
       plan_status: string;
     }>(
       tx,
-      `SELECT i.planned_date, i.client_id, c.name AS client_name, i.title, i.format, i.status, i.content_item_id, ci.status AS content_status, pl.status AS plan_status
+      `SELECT i.id, i.planned_date, i.client_id,
+              EXISTS (SELECT 1 FROM publications p WHERE p.content_item_id = i.content_item_id AND p.status IN ('scheduled', 'publishing', 'published')) AS on_queue,
+               c.name AS client_name, i.title, i.format, i.status, i.content_item_id, ci.status AS content_status, pl.status AS plan_status
        FROM editorial_items i
        JOIN editorial_plans pl ON pl.id = i.plan_id
        JOIN clients c ON c.id = i.client_id
@@ -172,6 +181,7 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
       contentItemId: r.content_item_id,
       contentStatus: r.content_status,
       planApproved: r.plan_status === "approved",
+      move: r.status === "done" || r.on_queue ? null : { kind: "pauta", id: r.id },
     }));
   });
 }

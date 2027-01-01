@@ -6,7 +6,7 @@ import { AdLaunchList } from "@/components/ads/launch-list";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
 import { Alert, Badge, Dot, PageHeader, formatDateTime, formatRelative, formatUsd } from "@/components/ui";
-import { CREATIVE_STATUS_LABELS, IMAGE_MODELS, RATIO_LABELS, VIDEO_MODEL } from "@/lib/creatives";
+import { CREATIVE_STATUS_LABELS, IMAGE_MODELS, LIBRARY_MODEL, RATIO_LABELS, VIDEO_MODEL } from "@/lib/creatives";
 import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
@@ -17,7 +17,7 @@ import { decideCreativeAction } from "../actions";
 import { TextForm } from "./text-form";
 import { UnsavedProvider, WhenSaved } from "./unsaved";
 import { LaunchForm } from "./launch-form";
-import { ImageForm, VideoForm } from "./media-forms";
+import { AttachForm, ImageForm, VideoForm } from "./media-forms";
 
 export const metadata: Metadata = { title: "Criativo" };
 
@@ -26,6 +26,7 @@ const MODEL_LABELS: Record<string, string> = {
   ...Object.fromEntries(IMAGE_MODELS.map((m) => [m.model, m.label])),
   [VIDEO_MODEL.model]: VIDEO_MODEL.label,
   demo: "Demonstração",
+  [LIBRARY_MODEL]: "Da biblioteca do cliente",
 };
 
 export default async function CreativePage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,11 +41,12 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
   const canGenerate = draft && can(auth.role, "content.create");
   const canApprove = can(auth.role, "content.approve");
   const options = await mediaOptions(auth.organizationId);
-  const photos = canGenerate
-    ? (await listMedia(auth, { clientId: k.clientId, imagesOnly: true, limit: 40 })).items.filter(
-        (i) => i.kind !== "logo" && (i.mimeType === "image/jpeg" || i.mimeType === "image/png"),
-      )
-    : [];
+  const photos =
+    canGenerate || canEdit
+      ? (await listMedia(auth, { clientId: k.clientId, imagesOnly: true, limit: 40 })).items.filter(
+          (i) => i.kind !== "logo" && (i.mimeType === "image/jpeg" || i.mimeType === "image/png"),
+        )
+      : [];
   const vertical = k.media.filter((m) => m.kind === "image" && m.ratio === "9:16" && m.status === "done" && m.assetId);
   const launches = can(auth.role, "ads.view") ? await listAdLaunches(auth, { creativeId: k.id }) : [];
   const launch =
@@ -123,6 +125,15 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           <h2 id="arquivos" className="mb-3 text-base font-semibold text-fg">
             Imagens e vídeos
           </h2>
+          {canEdit ? (
+            <AttachForm
+              creativeId={k.id}
+              clientId={k.clientId}
+              photos={photos
+                .filter((p) => !k.media.some((m) => m.assetId === p.id))
+                .map((p) => ({ id: p.id, label: p.altText || p.filename }))}
+            />
+          ) : null}
           {canGenerate ? (
             <div className="mb-6 flex flex-col gap-6">
               <ImageForm
@@ -150,7 +161,7 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
               ))}
             </ul>
           ) : canGenerate ? null : (
-            <p className="text-base text-muted">Nenhum arquivo gerado.</p>
+            <p className="text-base text-muted">Nenhum arquivo.</p>
           )}
         </section>
       </div>

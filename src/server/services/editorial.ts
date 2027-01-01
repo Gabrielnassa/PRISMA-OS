@@ -371,6 +371,34 @@ export async function updateEditorialItem(
   });
 }
 
+/** Muda só o dia, inclusive da pauta que já virou peça e ainda não tem publicação. */
+export async function moveEditorialItem(auth: AuthContext, itemId: string, day: string): Promise<void> {
+  assertCan(auth.role, "content.create");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`)))
+    throw new ValidationError("Data inválida.");
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const item = await lockItem(tx, auth, itemId);
+    if (!day.startsWith(item.month.toISOString().slice(0, 7)))
+      throw new ValidationError("A pauta fica no mês da linha editorial dela.");
+    if (item.status === "done" || item.status === "skipped")
+      throw new ConflictError("Esta pauta já foi concluída ou retirada do mês.");
+    const moved = await tx.query(
+      `UPDATE editorial_items i SET planned_date = $2::date WHERE i.id = $1 AND NOT EXISTS (
+         SELECT 1 FROM publications p WHERE p.content_item_id = i.content_item_id AND p.status IN ('scheduled', 'publishing', 'published'))`,
+      [itemId, day],
+    );
+    if (!moved.rowCount) throw new ConflictError("A peça já tem publicação. Troque o horário em Publicações.");
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: item.client_id,
+      action: "editorial.item_moved",
+      entityType: "editorial_item",
+      entityId: itemId,
+      metadata: { to: day },
+    });
+  });
+}
+
 /** Marca um item como feito/pendente ou fora do mês (vídeos e peças feitas fora do sistema). */
 export async function setEditorialItemStatus(
   auth: AuthContext,

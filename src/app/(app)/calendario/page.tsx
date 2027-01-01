@@ -7,6 +7,8 @@ import { currentMonth, shiftMonth } from "@/server/services/editorial";
 import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
 import { STATUS_LABELS } from "@/lib/content/status";
 import { calendarFeedStatus } from "@/server/services/calendar-feed";
+import { can } from "@/server/authz/permissions";
+import { DropDay, MovableEntry } from "./move";
 import { FeedPanel } from "./feed-panel";
 import { Card, EmptyState, LinkButton, PageHeader, Select, cx } from "@/components/ui";
 import { FilterForm } from "@/components/filter-form";
@@ -30,15 +32,16 @@ function statusText(e: CalendarEntry): string {
   return e.planApproved ? "Planejada" : "Em rascunho";
 }
 
-function Entry({ e, showClient }: { e: CalendarEntry; showClient: boolean }) {
+function Entry({ e, showClient, movable }: { e: CalendarEntry; showClient: boolean; movable: boolean }) {
   const href = e.contentItemId
     ? `/conteudos/${e.contentItemId}`
     : e.contentStatus
       ? "/publicacoes"
       : `/clientes/${e.clientId}?aba=editorial&mes=${e.date.slice(0, 7)}`;
-  return (
+  const link = (
     <Link
       href={href}
+      draggable={false}
       title={`${e.clientName} · ${EDITORIAL_FORMAT_LABELS[e.format]} · ${statusText(e)}`}
       className="group flex items-start gap-1.5 rounded-md px-1.5 py-1 hover:bg-surface-2"
     >
@@ -51,6 +54,21 @@ function Entry({ e, showClient }: { e: CalendarEntry; showClient: boolean }) {
         </span>
       </span>
     </Link>
+  );
+  if (!movable || !e.move) return link;
+  const month = e.date.slice(0, 7);
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
+  const pauta = e.move.kind === "pauta";
+  return (
+    <MovableEntry
+      key={e.date}
+      move={{ kind: e.move.kind, ids: e.move.kind === "pauta" ? e.move.id : e.move.ids.join(), from: e.date }}
+      title={e.title}
+      min={pauta ? `${month}-01` : undefined}
+      max={pauta ? `${month}-${last}` : undefined}
+    >
+      {link}
+    </MovableEntry>
   );
 }
 
@@ -69,6 +87,8 @@ export default async function CalendarPage({
     looseCalendarEntries(auth, month, clientId),
   ]);
   const entries = [...planned, ...loose].sort((a, b) => a.date.localeCompare(b.date));
+  const mayMove = { pauta: can(auth.role, "content.create"), publicacao: can(auth.role, "social.publish") };
+  const movable = (e: CalendarEntry) => Boolean(e.move && mayMove[e.move.kind]);
   const byDay = new Map<string, CalendarEntry[]>();
   for (const e of entries) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
 
@@ -157,25 +177,30 @@ export default async function CalendarPage({
               ))}
             </div>
             <div data-calendario className="grid grid-cols-7 gap-px bg-surface-2">
-              {cells.map((day, i) => (
-                <div key={i} className={cx("min-h-[112px] bg-surface p-1.5", !day && "bg-bg/60")}>
-                  {day ? (
-                    <>
-                      <div
-                        className={cx(
-                          "tabular mb-1 px-1.5 text-sm",
-                          day === today ? "font-semibold text-accent" : "text-muted",
-                        )}
-                      >
-                        {Number(day.slice(8))}
-                      </div>
-                      {(byDay.get(day) ?? []).map((e, k) => (
-                        <Entry key={k} e={e} showClient={!clientId} />
-                      ))}
-                    </>
-                  ) : null}
-                </div>
-              ))}
+              {cells.map((day, i) =>
+                day ? (
+                  <DropDay key={day} day={day} className="min-h-[112px] bg-surface p-1.5">
+                    <div
+                      className={cx(
+                        "tabular mb-1 px-1.5 text-sm",
+                        day === today ? "font-semibold text-accent" : "text-muted",
+                      )}
+                    >
+                      {Number(day.slice(8))}
+                    </div>
+                    {(byDay.get(day) ?? []).map((e, k) => (
+                      <Entry
+                        key={`${e.move?.kind === "pauta" ? e.move.id : k}-${e.title}`}
+                        e={e}
+                        showClient={!clientId}
+                        movable={movable(e)}
+                      />
+                    ))}
+                  </DropDay>
+                ) : (
+                  <div key={i} className="min-h-[112px] bg-bg/60 p-1.5" />
+                ),
+              )}
             </div>
           </Card>
           {/* Celular: lista por dia. */}
@@ -198,7 +223,12 @@ export default async function CalendarPage({
                   </div>
                   <div className="p-2">
                     {list.map((e, k) => (
-                      <Entry key={k} e={e} showClient={!clientId} />
+                      <Entry
+                        key={`${e.move?.kind === "pauta" ? e.move.id : k}-${e.title}`}
+                        e={e}
+                        showClient={!clientId}
+                        movable={movable(e)}
+                      />
                     ))}
                   </div>
                 </Card>

@@ -6,7 +6,14 @@ import { requireAuth } from "@/server/auth/next";
 import { bool, runAction, str, type ActionState } from "@/server/actions";
 import type { CreativeStatus, Ratio } from "@/lib/creatives";
 import { decideAdLaunch, requestAdLaunch } from "@/server/services/ads-launches";
-import { createCreatives, decideCreative, requestCreativeMedia, updateCreative } from "@/server/services/creatives";
+import {
+  attachCreativeImage,
+  createCreatives,
+  decideCreative,
+  requestCreativeMedia,
+  updateCreative,
+  writeCreative,
+} from "@/server/services/creatives";
 
 export async function createCreativesAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const auth = await requireAuth();
@@ -22,6 +29,34 @@ export async function createCreativesAction(_prev: ActionState, form: FormData):
   });
   if (first) redirect(`/criativos/${first}`);
   return result;
+}
+
+export async function writeCreativeAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  let id = "";
+  const result: ActionState = await runAction<undefined>(async () => {
+    const r = await writeCreative(auth, {
+      clientId: str(form, "clientId"),
+      campaignId: str(form, "campaignId") || null,
+      angle: str(form, "angle"),
+      headline: str(form, "headline"),
+      primaryText: str(form, "primaryText"),
+      description: str(form, "description"),
+      visual: str(form, "visual"),
+    });
+    id = r.id;
+  });
+  if (id) redirect(`/criativos/${id}`);
+  return result;
+}
+
+export async function attachImageAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    await attachCreativeImage(auth, str(form, "id"), str(form, "assetId"));
+    refresh();
+    return { message: "Imagem incluída no criativo." };
+  });
 }
 
 export async function updateCreativeAction(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -21,6 +21,8 @@ export interface Organization {
   slug: string;
   globalContext: string;
   settings: OrgSettings;
+  /** Existe uma conta que vê a atividade das outras pessoas. */
+  hasPrincipal: boolean;
 }
 
 export async function createOrganizationWithOwner(input: {
@@ -61,7 +63,6 @@ export async function createOrganizationWithOwner(input: {
       org.id,
       user.id,
     ]);
-    await tx.query("UPDATE organizations SET principal_user_id = $2 WHERE id = $1", [org.id, user.id]);
     for (const p of DEFAULT_PRICES) {
       await tx.query(
         `INSERT INTO provider_prices (organization_id, provider, model, input_usd_per_mtok, output_usd_per_mtok,
@@ -97,9 +98,16 @@ export async function createOrganizationWithOwner(input: {
 
 export async function getOrganization(auth: AuthContext): Promise<Organization> {
   return withTx(userCtx(auth.userId), async (tx) => {
-    const row = await one<{ id: string; name: string; slug: string; global_context: string; settings: unknown }>(
+    const row = await one<{
+      id: string;
+      name: string;
+      slug: string;
+      global_context: string;
+      settings: unknown;
+      principal: boolean;
+    }>(
       tx,
-      "SELECT id, name, slug, global_context, settings FROM organizations WHERE id = $1",
+      "SELECT id, name, slug, global_context, settings, principal_user_id IS NOT NULL AS principal FROM organizations WHERE id = $1",
       [auth.organizationId],
     );
     return {
@@ -108,6 +116,7 @@ export async function getOrganization(auth: AuthContext): Promise<Organization> 
       slug: row.slug,
       globalContext: row.global_context,
       settings: OrgSettingsSchema.parse(row.settings ?? {}),
+      hasPrincipal: row.principal,
     };
   });
 }

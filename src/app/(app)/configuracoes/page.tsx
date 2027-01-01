@@ -44,7 +44,8 @@ export default async function SettingsPage() {
       </Card>
       {auth.isPrincipal ? null : (
         <p className="mt-6 text-sm text-muted">
-          O que é feito no PRISMA OS fica registrado e pode ser visto pela conta principal da agência.
+          O que é feito no PRISMA OS fica registrado
+          {org.hasPrincipal ? " e pode ser visto pela conta principal da agência" : ""}.
         </p>
       )}
     </>

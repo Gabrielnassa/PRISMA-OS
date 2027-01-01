@@ -21,6 +21,7 @@ import {
 } from "../../src/server/services/social-accounts";
 import {
   cancelPublication,
+  movePublicationsToDay,
   reschedulePublication,
   listPublications,
   readSignedFile,
@@ -422,8 +423,15 @@ describe("publicação", () => {
     expect((await listContents(owner, { status: "published" })).items).toEqual([]);
     const local = new Date(Date.parse(sooner) - 3 * 3_600_000).toISOString().slice(0, 10);
     expect(await looseCalendarEntries(owner, local.slice(0, 7))).toMatchObject([
-      { date: local, contentItemId: contentId, contentStatus: "scheduled" },
+      { date: local, contentItemId: contentId, contentStatus: "scheduled", move: { kind: "publicacao", ids } },
     ]);
+    // Arrastar para outro dia mantém o horário.
+    const nextDay = new Date(Date.parse(`${local}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    await movePublicationsToDay(owner, ids, nextDay);
+    expect((await listPublications(owner, { contentId }))[0]!.scheduledAt).toBe(
+      new Date(Date.parse(sooner) + 86_400_000).toISOString(),
+    );
+    await expect(movePublicationsToDay(owner, ids, "2020-01-01")).rejects.toThrow(/futuro/);
     await cancelPublication(owner, ids[0]!);
     expect((await listPublications(owner, { contentId }))[0]).toMatchObject({ status: "cancelled" });
 

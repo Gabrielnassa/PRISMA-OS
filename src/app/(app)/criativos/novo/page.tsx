@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { EmptyState, LinkButton, PageHeader, TabLinks } from "@/components/ui";
 import { VERDICT_LABELS } from "@/lib/ads/verdict";
 import { providerStatus } from "@/server/ai/gateway";
 import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { listCampaigns } from "@/server/services/ads-campaigns";
 import { listClients } from "@/server/services/clients";
-import { NewCreativesForm } from "./new-form";
+import { NewCreativesForm, WriteCreativeForm } from "./new-form";
 
 export const metadata: Metadata = { title: "Novos criativos" };
 
 export default async function NewCreativesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cliente?: string; campanha?: string }>;
+  searchParams: Promise<{ cliente?: string; campanha?: string; modo?: string }>;
 }) {
   const auth = await requireAuth();
   const sp = await searchParams;
@@ -52,10 +52,21 @@ export default async function NewCreativesPage({
   const from = campaigns.find((c) => c.id === sp.campanha);
   const wanted = from?.clientId ?? sp.cliente;
   const provider = await providerStatus(auth.organizationId, "creative.ads");
+  const manual = sp.modo === "escrever";
+  const href = (modo: string) =>
+    `/criativos/novo?${new URLSearchParams({ ...(wanted ? { cliente: wanted } : {}), ...(from ? { campanha: from.id } : {}), modo })}`;
+  const Form = manual ? WriteCreativeForm : NewCreativesForm;
   return (
     <>
       {header}
-      <NewCreativesForm
+      <TabLinks
+        active={manual ? "escrever" : "ia"}
+        tabs={[
+          { id: "ia", label: "Com IA", href: href("ia") },
+          { id: "escrever", label: "Escrever à mão", href: href("escrever") },
+        ]}
+      />
+      <Form
         clients={clients.map((c) => ({ id: c.id, name: c.name }))}
         campaigns={campaigns.map((c) => ({
           id: c.id,

@@ -57,6 +57,8 @@ async function readable(page: Page) {
 test("login", async ({ page }) => {
   await page.goto("/login");
   await snap(page, "01-login");
+  await page.goto("/recuperar");
+  await snap(page, "01b-recuperar");
 });
 
 test.describe("páginas do cliente", () => {
@@ -163,6 +165,7 @@ test.describe("telas com login", () => {
     ["/criar", "18-criar"],
     ["/criativos", "34-criativos"],
     ["/criativos/novo", "36-criativos-novos"],
+    ["/criativos/novo?modo=escrever", "36b-criativo-escrever"],
     ["/parcerias/nova", "37-parceria-nova"],
     ["/concorrentes", "38-concorrentes"],
     ["/financeiro/contratos", "39-contratos"],

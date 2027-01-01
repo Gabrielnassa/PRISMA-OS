@@ -1,13 +1,80 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { Field, Select, cx } from "@/components/ui";
 import { RATIOS, RATIO_LABELS, VIDEO_MODEL, VIDEO_SECONDS, formatEstimate, type ImageModel } from "@/lib/creatives";
-import { requestMediaAction } from "../actions";
+import { attachImageAction, requestMediaAction } from "../actions";
 
 const MAX_PHOTOS = 3;
+
+/** Imagem pronta, da biblioteca do cliente, sem gerar nada. */
+export function AttachForm({
+  creativeId,
+  clientId,
+  photos,
+}: {
+  creativeId: string;
+  clientId: string;
+  photos: Array<{ id: string; label: string }>;
+}) {
+  const [state, action] = useToastAction(attachImageAction);
+  const upload = (
+    <Link href={`/clientes/${clientId}?aba=arquivos`} className="text-accent underline">
+      Enviar imagem
+    </Link>
+  );
+  if (!photos.length)
+    return (
+      <p className="mb-6 text-base text-muted">
+        Para usar uma imagem pronta, envie em JPG ou PNG nos arquivos do cliente. {upload}
+      </p>
+    );
+  return (
+    <details className="mb-6">
+      <summary className="cursor-pointer text-base text-accent hover:underline">Usar imagem da biblioteca</summary>
+      <ActionForm action={action} state={state} className="mt-3 flex flex-col gap-3">
+        <input type="hidden" name="id" value={creativeId} />
+        <fieldset>
+          <legend className="sr-only">Imagem da biblioteca</legend>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            {photos.map((p) => (
+              <label
+                key={p.id}
+                className="relative cursor-pointer overflow-hidden rounded-md border-2 border-transparent has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+              >
+                <input
+                  type="radio"
+                  name="assetId"
+                  value={p.id}
+                  required
+                  aria-label={p.label}
+                  className="absolute inset-0 z-10 cursor-pointer appearance-none opacity-0"
+                />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={`/api/media/${p.id}`}
+                  alt=""
+                  loading="lazy"
+                  className="aspect-square w-full bg-surface object-cover"
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {state.status === "error" ? <FormMessage state={state} /> : null}
+        <div className="flex flex-wrap items-center gap-3 text-base">
+          <SubmitButton size="sm" variant="secondary">
+            Usar esta imagem
+          </SubmitButton>
+          {upload}
+        </div>
+      </ActionForm>
+    </details>
+  );
+}
 
 export function ImageForm({
   creativeId,

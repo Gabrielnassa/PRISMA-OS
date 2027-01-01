@@ -141,3 +141,34 @@ export async function setupTwoLogins(input: {
     return { principalId, partnerId, deactivated: others.map((o) => o.email) };
   });
 }
+
+/**
+ * Operação do servidor (`npm run atividade`): define a conta que vê a atividade
+ * das outras pessoas, ou nenhuma (`null`). Só vale para quem é proprietário.
+ */
+export async function setPrincipalAccount(emailInput: string | null): Promise<void> {
+  const current = await currentLogins();
+  if (!current) throw new NotFoundError("Ainda não há agência neste banco. Faça o primeiro acesso antes.");
+  const email = emailInput?.trim().toLowerCase();
+  const login = email ? current.logins.find((l) => l.email === email) : null;
+  if (email && !login) throw new NotFoundError(`Nenhum login ativo com o e-mail ${email}.`);
+  if (login && login.role !== "owner")
+    throw new ValidationError("Esta conta precisa ter o papel Proprietário. Mude em Equipe e tente de novo.");
+  await withTx(systemCtx("operator.set_principal"), async (tx) => {
+    await tx.query("UPDATE organizations SET principal_user_id = $2 WHERE id = $1", [
+      current.organizationId,
+      login?.userId ?? null,
+    ]);
+    await audit(
+      tx,
+      { type: "system" },
+      {
+        organizationId: current.organizationId,
+        action: login ? "organization.principal_set" : "organization.principal_removed",
+        entityType: "organization",
+        entityId: current.organizationId,
+        metadata: login ? { principal: login.email } : {},
+      },
+    );
+  });
+}

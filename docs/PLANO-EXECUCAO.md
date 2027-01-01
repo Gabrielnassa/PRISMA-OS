@@ -12,7 +12,7 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 4 | Campanhas da Meta: leitura diária, metas por cliente, veredito, causa e recomendação; CPA, CPC, CPM, CPL, CTR, ROAS | 0010 | pronta (falta testar numa conta real da Meta) |
 | 5 | Funil e resultados: leads (CRM), MQL, SQL, página de destino, CAC, LTV, MRR, ARR, churn, NPS, ROI, glossário | 0011 | pronta |
 | 6 | Consultor (agente que avalia o que está na tela, diz o que está bom, ruim e como melhorar, e conversa), equipe de especialistas que ele coordena e MCP do PRISMA | 0012 (MCP), 0015 | pronta (falta testar com IA real) |
-| 6b | Dois logins (`npm run acessos`), conta principal com a atividade da equipe, troca do próprio login | 0013 | pronta |
+| 6b | Dois logins (`npm run acessos`), conta principal com a atividade da equipe, troca do próprio login | 0013 | pronta; a conta principal virou opcional na 0034 |
 | 6c | Melhor dia e horário para postar, com agendamento em um clique | 0014 | pronta |
 | 7 | Rotina: Início com "Precisa de você", contadores no menu, resumo do dia e da semana, anúncios e leads no relatório | 0016 | pronta |
 | 8 | Design impecável em todas as telas (referências estudadas: Linear, Vercel, Brex, Ramp, Raycast e IBM Carbon) | | pronta: login, filtros que aplicam sozinhos, acessibilidade (axe), capturas, ordenação e ações em lote nas tabelas |
@@ -23,6 +23,7 @@ trabalho está, para uma sessão retomar de onde a anterior parou.
 | 13 | Anúncio novo na Meta a partir do criativo, sempre pausado | 0026 | pronta (falta testar numa conta real da Meta; ver `docs/CRIATIVOS.md`) |
 | 14 | Financeiro da agência e concorrentes | 0027 e 0028 | pronta (falta testar a leitura de concorrentes numa conta real; ver `docs/AGENCIA.md`) |
 | 15 | Avisos de falha, primeiros passos, seguidores, proposta com contrato e correções dos quatro testadores | 0029 a 0033 | pronta (falta testar seguidores e avisos por e-mail com contas reais) |
+| 16 | Recuperar a senha pela tela, criativo escrito à mão, arrastar no calendário, clientes no convite, teste de restauração | 0034 | pronta (falta testar o e-mail com conta real) |
 
 Meta do dono: testar o sistema na segunda-feira, 04/01/2027.
 

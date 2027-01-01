@@ -227,6 +227,13 @@ export async function testSmtp(auth: AuthContext): Promise<void> {
   });
 }
 
+/** Envio direto, fora da fila: o texto leva um link que não pode ficar guardado. */
+export async function sendMailNow(organizationId: string, msg: MailMessage): Promise<void> {
+  const cfg = await smtpConfig(organizationId);
+  if (!cfg) throw new IntegrationNotConfiguredError("O e-mail da agência não está configurado.");
+  await deliver(cfg, msg);
+}
+
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 
 /** Enfileira um e-mail (só se a agência tiver SMTP configurado). */

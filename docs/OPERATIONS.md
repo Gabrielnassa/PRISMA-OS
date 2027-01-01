@@ -99,6 +99,12 @@ A desativação de um membro vale apenas para a organização que a fez; a conta
 
 ### Senha esquecida
 
+1. **Pelo e-mail:** "Esqueci a senha", no login. Precisa do envio de e-mail configurado em Integrações.
+2. **Por quem administra:** senha temporária em **Equipe**.
+3. **Sem e-mail e sem ninguém para ajudar:** crie a variável `RECOVERY_CODE` (20 caracteres ou mais) na hospedagem,
+   reinicie o site e abra `/recuperar/codigo`. Também desliga as duas etapas de quem perdeu o celular. Apague a
+   variável depois.
+
 Pelo terminal do servidor (pede a senha nova duas vezes; também libera o bloqueio por tentativas e encerra as sessões abertas):
 
 ```bash
@@ -113,6 +119,17 @@ Para a conta principal, só no servidor:
 ```bash
 npm run user:reset-password -- --email pessoa@exemplo.com --desligar-duas-etapas
 ```
+
+### Atividade da equipe
+
+Numa agência nova ninguém vê a atividade dos outros. Para uma conta proprietária passar a ver:
+
+```bash
+npm run atividade -- --email pessoa@exemplo.com
+npm run atividade -- --desligar
+```
+
+A página **Atividade** mostra também o que aconteceu antes de ligar. Com ela ligada, Configurações avisa a equipe.
 
 ## Backup e restauração
 
@@ -130,6 +147,10 @@ tar -xzf storage-AAAA-MM-DD.tgz -C "$STORAGE_LOCAL_DIR"
 ```
 
 Recomendações: backup diário com retenção de 30 dias, teste de restauração mensal num ambiente separado e backup imediatamente antes de cada migration.
+
+Teste de 01/01/2027, em ambiente local: banco e arquivos apagados por completo e restaurados com `pg_restore` e
+`npm run arquivos -- restaurar`. As 93 tabelas voltaram idênticas, o login funcionou, os 24 arquivos conferiram com o
+registro e a senha de e-mail cifrada abriu com a mesma `APP_SECRET_KEY`. Falta repetir com o backup do Supabase.
 
 ### Cópia dos arquivos
 

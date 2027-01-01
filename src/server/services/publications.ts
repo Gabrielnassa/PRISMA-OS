@@ -6,6 +6,7 @@ import { assertCan } from "../authz/permissions";
 import { ConflictError, IntegrationError, NotFoundError, ValidationError } from "../errors";
 import { env } from "../env";
 import { storage } from "../storage";
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { sign, verifySignature } from "../crypto/secrets";
 import { enqueueJob, type Job } from "../jobs/queue";
 import { peopleShown, rightsText } from "./appearances";
@@ -378,50 +379,72 @@ export async function cancelPublication(auth: AuthContext, publicationId: string
 /** Troca o horário de uma publicação que ainda não saiu. */
 export async function reschedulePublication(auth: AuthContext, publicationId: string, iso: string): Promise<void> {
   assertCan(auth.role, "social.publish");
-  if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
   const when = scheduledTime(iso);
+  await withTx(userCtx(auth.userId), (tx) => moveTo(tx, auth, publicationId, when));
+}
+
+/** Leva publicações agendadas para outro dia, no mesmo horário. Ou vão todas, ou nenhuma. */
+export async function movePublicationsToDay(auth: AuthContext, ids: string[], day: string): Promise<void> {
+  assertCan(auth.role, "social.publish");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`)))
+    throw new ValidationError("Data inválida.");
+  const list = z.array(z.string().uuid()).min(1).max(20).safeParse(ids);
+  if (!list.success) throw new NotFoundError("Publicação não encontrada.");
   await withTx(userCtx(auth.userId), async (tx) => {
-    const p = await maybeOne<{
-      status: PublicationStatus;
-      client_id: string;
-      content_item_id: string | null;
-      content_version_id: string | null;
-      media_asset_id: string | null;
-      options: { rightsConfirmed?: boolean };
-    }>(
-      tx,
-      "SELECT status, client_id, content_item_id, content_version_id, media_asset_id, options FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",
-      [publicationId, auth.organizationId],
-    );
-    if (!p) throw new NotFoundError("Publicação não encontrada.");
-    if (p.status !== "scheduled") throw new ConflictError("Só dá para trocar o horário do que ainda não saiu.");
-    const rights = rightsText(
-      await peopleShown(
+    for (const id of list.data) {
+      const p = await maybeOne<{ at: Date }>(
         tx,
-        p.client_id,
-        p.content_item_id
-          ? { contentId: p.content_item_id, versionId: p.content_version_id }
-          : { mediaAssetId: p.media_asset_id! },
-        "organico",
-        when,
-      ),
-    );
-    if (rights && !p.options.rightsConfirmed)
-      throw new ValidationError(`Falta autorização de uso na nova data. ${rights}`);
-    const moved = await tx.query(
-      "UPDATE jobs SET run_after = $3 WHERE organization_id = $1 AND idempotency_key LIKE $2 AND status = 'queued'",
-      [auth.organizationId, `publish:${publicationId}%`, when.toISOString()],
-    );
-    if (!moved.rowCount) throw new ConflictError("A publicação já está saindo.");
-    await tx.query("UPDATE publications SET scheduled_at = $2 WHERE id = $1", [publicationId, when.toISOString()]);
-    await audit(tx, userActor(auth), {
-      organizationId: auth.organizationId,
-      clientId: p.client_id,
-      action: "publication.rescheduled",
-      entityType: "publication",
-      entityId: publicationId,
-      metadata: { scheduledAt: when.toISOString(), contentId: p.content_item_id },
-    });
+        `SELECT ($3::date + (scheduled_at AT TIME ZONE $4)::time) AT TIME ZONE $4 AS at FROM publications WHERE id = $1 AND organization_id = $2`,
+        [id, auth.organizationId, day, AGENCY_TIME_ZONE],
+      );
+      if (!p) throw new NotFoundError("Publicação não encontrada.");
+      await moveTo(tx, auth, id, scheduledTime(p.at.toISOString()));
+    }
+  });
+}
+
+async function moveTo(tx: Queryable, auth: AuthContext, publicationId: string, when: Date): Promise<void> {
+  if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
+  const p = await maybeOne<{
+    status: PublicationStatus;
+    client_id: string;
+    content_item_id: string | null;
+    content_version_id: string | null;
+    media_asset_id: string | null;
+    options: { rightsConfirmed?: boolean };
+  }>(
+    tx,
+    "SELECT status, client_id, content_item_id, content_version_id, media_asset_id, options FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+    [publicationId, auth.organizationId],
+  );
+  if (!p) throw new NotFoundError("Publicação não encontrada.");
+  if (p.status !== "scheduled") throw new ConflictError("Só dá para trocar o horário do que ainda não saiu.");
+  const rights = rightsText(
+    await peopleShown(
+      tx,
+      p.client_id,
+      p.content_item_id
+        ? { contentId: p.content_item_id, versionId: p.content_version_id }
+        : { mediaAssetId: p.media_asset_id! },
+      "organico",
+      when,
+    ),
+  );
+  if (rights && !p.options.rightsConfirmed)
+    throw new ValidationError(`Falta autorização de uso na nova data. ${rights}`);
+  const moved = await tx.query(
+    "UPDATE jobs SET run_after = $3 WHERE organization_id = $1 AND idempotency_key LIKE $2 AND status = 'queued'",
+    [auth.organizationId, `publish:${publicationId}%`, when.toISOString()],
+  );
+  if (!moved.rowCount) throw new ConflictError("A publicação já está saindo.");
+  await tx.query("UPDATE publications SET scheduled_at = $2 WHERE id = $1", [publicationId, when.toISOString()]);
+  await audit(tx, userActor(auth), {
+    organizationId: auth.organizationId,
+    clientId: p.client_id,
+    action: "publication.rescheduled",
+    entityType: "publication",
+    entityId: publicationId,
+    metadata: { scheduledAt: when.toISOString(), contentId: p.content_item_id },
   });
 }
 
