@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { Alert, Field, Input, Select, Textarea } from "@/components/ui";
-import { TEXT_LIMITS } from "@/lib/creatives";
+import { TEXT_FOLD, TEXT_LIMITS } from "@/lib/creatives";
 import { createCreativesAction, writeCreativeAction } from "../actions";
 
 interface FormProps {
@@ -130,14 +130,18 @@ export function WriteCreativeForm({
   const [state, action] = useToastAction(writeCreativeAction);
   const [clientId, setClientId] = useState(initialClient);
   const [campaignId, setCampaignId] = useState(initialCampaign);
-  const upTo = (n: number) => `Até ${n} caracteres aparecem sem corte.`;
+  const upTo = (n: number) => `Até ${n} caracteres, para não cortar.`;
   return (
     <ActionForm action={action} state={state} className="flex max-w-2xl flex-col gap-5">
       <ClientAndCampaign {...{ clients, campaigns, clientId, campaignId, setClientId, setCampaignId }} />
       <Field label="Nome do criativo" htmlFor="angle" hint="Só a equipe vê. Ajuda a achar depois.">
         <Input id="angle" name="angle" required maxLength={200} />
       </Field>
-      <Field label="Texto principal" htmlFor="primaryText" hint={upTo(TEXT_LIMITS.primaryText)}>
+      <Field
+        label="Texto principal"
+        htmlFor="primaryText"
+        hint={`O começo decide: depois de uns ${TEXT_FOLD} caracteres, o resto fica atrás do "ver mais".`}
+      >
         <Textarea id="primaryText" name="primaryText" rows={6} required maxLength={3000} />
       </Field>
       <Field label="Título" htmlFor="headline" hint={upTo(TEXT_LIMITS.headline)}>

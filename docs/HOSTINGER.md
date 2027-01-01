@@ -26,7 +26,8 @@ sócio.
 
 ## Parte 2: preparar
 
-No Terminal do Codespace, com o PRISMA atualizado:
+No Terminal do Codespace, com o PRISMA atualizado (este passo não está no zip: quem tem só o arquivo pede a quem cuida do
+repositório para rodar e mandar os dois arquivos por um canal seguro):
 
 ```
 npm run hospedar
@@ -44,12 +45,13 @@ No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ningué
 
 ## Parte 3: Hostinger
 
-1. No hPanel, crie um site do tipo **Node.js** e escolha **importar repositório Git**. Conecte o GitHub e selecione
-   `PRISMA-OS`.
-2. Nas configurações de build:
+1. No hPanel, crie um site do tipo **Node.js** e escolha de onde vem o código:
+   - **Enviar arquivos:** mande o `prisma-hostinger.zip` como está, sem descompactar.
+   - **Importar repositório Git:** conecte o GitHub e selecione `PRISMA-OS`, branch `main`.
+2. Nas configurações de build, confira:
    - **Framework:** Next.js
-   - **Branch:** `main`
    - **Node.js:** 22.x
+   - **Build:** `npm run build`; **saída:** `.next`
 3. Em **Environment variables**, coloque todas as linhas de `variaveis.env`. O site lê essas variáveis no build e ao
    ligar.
 4. Publique. Na primeira vez, o build leva alguns minutos.
@@ -57,7 +59,7 @@ No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ningué
 6. Em **Avançado > Cron Jobs**, crie uma tarefa personalizada com o comando de `tarefa-agendada.txt`, no menor intervalo
    que o plano permitir (o ideal é a cada 5 minutos ou menos).
 
-Com a atualização automática ligada, cada mudança aprovada no `main` vai para o ar sozinha. O banco é atualizado quando o
+Para atualizar com o zip, envie o arquivo novo no mesmo site e publique. Pelo Git, com a atualização automática ligada, cada mudança aprovada no `main` vai para o ar sozinha. O banco é atualizado quando o
 site liga.
 
 ## Parte 4: conferir
@@ -115,12 +117,22 @@ Com o e-mail configurado em Integrações, use **Esqueci a senha** no login. Sem
 2. Abra `https://SEU-DOMINIO/recuperar/codigo` e crie a senha nova.
 3. Apague a variável e publique de novo. Cada código vale uma vez.
 
+## Comandos do servidor
+
+`npm run hospedar`, `npm run atividade` e `npm run acessos` rodam no Codespace, com os dados de `variaveis.env`. Não fazem
+parte do zip. O site não precisa deles para funcionar.
+
 ## Saber quando o site cair
 
 O PRISMA avisa quando uma parte dele falha, mas fora do ar ele não consegue avisar. Crie um monitor gratuito, por exemplo
 no UptimeRobot, apontando para `https://SEU-DOMINIO/api/health`. O endereço responde `503` quando algo essencial falha.
 
 ## O que foi testado
+
+A Hostinger monta sites Next.js com a saída "standalone" e roda só essa pasta
+([documentação](https://docs.hostinger.com/node.js/overview-1/next)). Essa montagem foi reproduzida a partir do zip, e todos
+os roteiros de navegador passaram nela, inclusive as tabelas criadas ao ligar e a geração das artes. Para repetir:
+`scripts/montar-standalone.sh`.
 
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a
 API de arquivos do Supabase. A cópia, o primeiro acesso, o envio de imagens, o reinício do site e a tarefa agendada

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { many, systemCtx, withTx } from "../../src/server/db";
+import { many, systemCtx, userCtx, withTx } from "../../src/server/db";
 import { ForbiddenError, ValidationError } from "../../src/server/errors";
 import { createClient } from "../../src/server/services/clients";
 import {
@@ -28,7 +28,10 @@ import {
   refreshMetrics,
   schedulePublications,
 } from "../../src/server/services/publications";
-import { looseCalendarEntries } from "../../src/server/services/month";
+import { calendarFeedIcs, createCalendarFeed } from "../../src/server/services/calendar-feed";
+import { currentMonth, moveEditorialItem, shiftMonth } from "../../src/server/services/editorial";
+import { schedulePlan } from "../../src/server/services/best-time";
+import { monthCalendar } from "../../src/server/services/month";
 import { processNextJob } from "../../src/server/jobs/worker";
 import { setSocialFetch } from "../../src/server/integrations/social/http";
 import { addMember, newOrg } from "./helpers";
@@ -392,6 +395,73 @@ describe("publicação", () => {
     expect(await readSignedFile(igPub.id, "1.jpg", String(Math.floor(Date.now() / 1000) + 60), "x")).toBeNull();
   });
 
+  it("mudar a pauta de dia leva o prazo e a sugestão; agendada, a peça aparece no dia em que sai", async () => {
+    const { owner } = await newOrg();
+    const { id: clientId } = await createClient(owner, { name: "Padaria" });
+    await connectMeta(owner, clientId, [PAGES[0]!]);
+    const ig = (await listAccounts(owner, clientId)).find((a) => a.network === "instagram")!;
+    const contentId = await approvedCarousel(owner, clientId);
+    // Mês que vem, para qualquer dia ser futuro.
+    const month = shiftMonth(currentMonth(), 1);
+    const day = (n: string) => `${month}-${n}`;
+    const itemId = await withTx(userCtx(owner.userId), async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(
+        "INSERT INTO editorial_plans (organization_id, client_id, month) VALUES ($1, $2, $3) RETURNING id",
+        [owner.organizationId, clientId, day("01")],
+      );
+      const item = await tx.query<{ id: string }>(
+        `INSERT INTO editorial_items (organization_id, client_id, plan_id, position, format, title, objective, planned_date, status, content_item_id)
+         VALUES ($1, $2, $3, 1, 'carousel', 'Pauta', 'education', $4, 'in_production', $5) RETURNING id`,
+        [owner.organizationId, clientId, rows[0]!.id, day("13"), contentId],
+      );
+      await tx.query("UPDATE content_items SET due_date = $2 WHERE id = $1", [contentId, day("13")]);
+      return item.rows[0]!.id;
+    });
+    const due = async () =>
+      (
+        await withTx(systemCtx("teste"), (tx) =>
+          many<{ d: string }>(tx, "SELECT due_date::text AS d FROM content_items WHERE id = $1", [contentId]),
+        )
+      )[0]!.d;
+    const suggested = async () => JSON.stringify(await schedulePlan(owner, clientId));
+
+    await moveEditorialItem(owner, itemId, day("20"));
+    expect(await due()).toBe(day("20"));
+    expect(await suggested()).toContain(day("20"));
+    expect(await suggested()).not.toContain(day("13"));
+    // Prazo escolhido por alguém não muda junto.
+    await withTx(systemCtx("teste"), (tx) =>
+      tx.query("UPDATE content_items SET due_date = $2 WHERE id = $1", [contentId, day("05")]),
+    );
+    await moveEditorialItem(owner, itemId, day("21"));
+    expect(await due()).toBe(day("05"));
+
+    const { ids } = await schedulePublications(owner, {
+      contentId,
+      accountIds: [ig.id],
+      when: `${day("25")}T10:00:00-03:00`,
+      caption: "",
+    });
+    const entries = await monthCalendar(owner, month);
+    expect(entries).toMatchObject([{ date: day("25"), contentItemId: contentId, move: { kind: "publicacao", ids } }]);
+    await expect(moveEditorialItem(owner, itemId, day("22"))).rejects.toThrow(/publicação/);
+    await movePublicationsToDay(owner, ids, day("27"));
+    expect((await monthCalendar(owner, month)).map((e) => e.date)).toEqual([day("27")]);
+    // Agenda do Google: um evento só, com o horário.
+    const url = await createCalendarFeed(owner);
+    const ics = (await calendarFeedIcs(
+      url
+        .split("/")
+        .at(-1)!
+        .replace(/\.ics$/, ""),
+    ))!;
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(ics).toContain(`DTSTART:${day("27").replaceAll("-", "")}T130000Z`);
+    // Cancelada, volta ao dia da pauta.
+    await cancelPublication(owner, ids[0]!);
+    expect(await monthCalendar(owner, month)).toMatchObject([{ date: day("21"), move: { kind: "pauta", id: itemId } }]);
+  });
+
   it("valida rede e formato, agenda, cancela e marca a conta para reconectar quando o token cai", async () => {
     const { owner } = await newOrg();
     const { id: clientId } = await createClient(owner, { name: "Coli Loterias" });
@@ -422,7 +492,7 @@ describe("publicação", () => {
     expect((await listContents(owner, { status: "scheduled" })).items.map((i) => i.id)).toEqual([contentId]);
     expect((await listContents(owner, { status: "published" })).items).toEqual([]);
     const local = new Date(Date.parse(sooner) - 3 * 3_600_000).toISOString().slice(0, 10);
-    expect(await looseCalendarEntries(owner, local.slice(0, 7))).toMatchObject([
+    expect(await monthCalendar(owner, local.slice(0, 7))).toMatchObject([
       { date: local, contentItemId: contentId, contentStatus: "scheduled", move: { kind: "publicacao", ids } },
     ]);
     // Arrastar para outro dia mantém o horário.

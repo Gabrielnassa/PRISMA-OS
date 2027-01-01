@@ -16,7 +16,7 @@ import { StepsCard } from "@/components/steps-card";
 import { approvedInMonth, clientChecklist } from "@/server/services/month";
 import { driveStatus } from "@/server/integrations/google-drive";
 import { providerStatus } from "@/server/ai/gateway";
-import { FORMAT_WORDS, monthLabel } from "@/lib/content/editorial";
+import { FORMAT_WORDS, missingInItem, monthLabel } from "@/lib/content/editorial";
 import { env } from "@/server/env";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
@@ -486,14 +486,7 @@ async function EditorialTab({
   const canEdit = can(auth.role, "content.create") && !archived;
   const isCurrent = month === currentMonth();
   const pendingPieces = plan ? plan.items.filter((i) => i.status === "planned" && i.format !== "video").length : 0;
-  const blank = plan
-    ? plan.items.filter(
-        (i) =>
-          i.status === "planned" &&
-          i.format !== "video" &&
-          (i.title === "Pauta a definir" || i.brief.trim().length < 10),
-      ).length
-    : 0;
+  const blank = plan ? plan.items.filter(missingInItem).length : 0;
   const href = (m: string) => `/clientes/${clientId}?aba=editorial&mes=${m}`;
   const counts: Array<[keyof typeof produced, string]> = [
     ["carousels", "carousel"],

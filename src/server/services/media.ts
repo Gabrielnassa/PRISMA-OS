@@ -6,7 +6,7 @@ import type { AuthContext } from "../auth/types";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { env } from "../env";
 import { storage } from "../storage";
-import { imageSize, isUnsafeSvg, jpegOrientation, sniffType } from "../media/sniff";
+import { imageSize, isHeifPhoto, isUnsafeSvg, jpegOrientation, sniffType } from "../media/sniff";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
 
@@ -67,6 +67,10 @@ export async function uploadMedia(
   if (file.data.length === 0) throw new ValidationError("O arquivo está vazio.");
   if (file.data.length > maxBytes) throw new ValidationError(`O arquivo excede o limite de ${maxMb} MB.`);
   const type = sniffType(file.data);
+  if (isHeifPhoto(file.data))
+    throw new ValidationError(
+      "Foto em HEIC ou AVIF não abre nas peças. Converta para JPG e envie de novo. No iPhone: Ajustes > Câmera > Formatos > Mais Compatível.",
+    );
   if (!type) throw new ValidationError("Formato não suportado. Envie PNG, JPEG, GIF, SVG, PDF, MP4 ou MOV.");
   // O renderizador final (resvg) não decodifica WebP: a foto sumiria da peça exportada.
   if (type.mime === "image/webp")

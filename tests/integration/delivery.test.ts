@@ -131,6 +131,13 @@ describe("aprovação pelo cliente por link", () => {
     const token = (await createApprovalLink(owner, approvalId)).url.split("/").pop()!;
     await decideByLink(token, { decision: "rejected", name: "João", note: "O valor da cota é quinze reais." });
     expect((await getContent(owner, contentId)).status).toBe("rejected");
+    // No relatório, ajuste pedido pelo link não conta como aprovação do cliente.
+    const { monthlyReport } = await import("../../src/server/services/reports");
+    expect((await monthlyReport(owner, clientId, currentMonth())).approvals).toMatchObject({
+      approved: 0,
+      adjustments: 1,
+      byClient: 0,
+    });
   });
 });
 

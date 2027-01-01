@@ -10,7 +10,7 @@ import { createLead, getLead, listLeads } from "../../src/server/services/leads"
 import { quickSearch } from "../../src/server/services/search";
 import { one, userCtx, withTx } from "../../src/server/db";
 import { moveEditorialItem } from "../../src/server/services/editorial";
-import { calendarEntries } from "../../src/server/services/month";
+import { monthCalendar } from "../../src/server/services/month";
 import { setPackage } from "../../src/server/services/packages";
 import { inviteMember, listMembers } from "../../src/server/services/users";
 import { addMember, authFor, giveAccess, newOrg, uniqueEmail } from "./helpers";
@@ -58,9 +58,9 @@ describe("convite e calendário", () => {
         [owner.organizationId, clientId, p.id, `${month}-10`],
       );
     });
-    expect((await calendarEntries(owner, month))[0]!.move).toEqual({ kind: "pauta", id: plan.id });
+    expect((await monthCalendar(owner, month))[0]!.move).toEqual({ kind: "pauta", id: plan.id });
     await moveEditorialItem(owner, plan.id, `${month}-31`);
-    expect((await calendarEntries(owner, month))[0]!.date).toBe(`${month}-31`);
+    expect((await monthCalendar(owner, month))[0]!.date).toBe(`${month}-31`);
     await expect(moveEditorialItem(owner, plan.id, "2027-04-01")).rejects.toThrow(/mês/);
     await expect(moveEditorialItem(owner, plan.id, "2027-03-32")).rejects.toThrow(/inválida/);
     const viewer = await addMember(owner, "viewer");

@@ -13,6 +13,7 @@ import {
   requestCreativeMedia,
   updateCreative,
   attachCreativeImage,
+  detachCreativeImage,
   writeCreative,
 } from "../../src/server/services/creatives";
 import { getMediaFile, listMedia, uploadMedia } from "../../src/server/services/media";
@@ -225,7 +226,15 @@ describe("criativo escrito à mão", () => {
     await expect(attachCreativeImage(owner, id, (await upload(otherClient, 50, 50)).id)).rejects.toThrow(/disponível/);
     const k = await getCreative(owner, id);
     expect(k).toMatchObject({ coverId: photo.id, media: [{ ratio: "9:16", status: "done", model: "biblioteca" }] });
+    // Escolheu a errada: sai do criativo, continua na biblioteca, e pode voltar.
+    await detachCreativeImage(owner, id, k.media[0]!.id);
+    expect((await getCreative(owner, id)).media).toEqual([]);
+    await expect(detachCreativeImage(owner, id, k.media[0]!.id)).rejects.toBeInstanceOf(ConflictError);
+    await attachCreativeImage(owner, id, photo.id);
     await decideCreative(owner, id, "approved");
+    await expect(detachCreativeImage(owner, id, (await getCreative(owner, id)).media[0]!.id)).rejects.toThrow(
+      /decidido/,
+    );
     await expect(attachCreativeImage(owner, id, (await upload(clientId, 60, 60)).id)).rejects.toThrow(/decidido/);
     expect(await sys("SELECT 1 FROM ai_runs WHERE client_id = $1", [clientId])).toEqual([]);
   });

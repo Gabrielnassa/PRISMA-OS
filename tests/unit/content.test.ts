@@ -1,3 +1,4 @@
+import { BLANK_TITLE, missingInItem } from "@/lib/content/editorial";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, ContentDocumentSchema, normalizeHashtag } from "@/lib/content/document";
 import { emptyBrandProfile } from "@/lib/brand";
@@ -242,5 +243,19 @@ describe("demonstração sem IA", () => {
     const [cover] = copywriterSkill.demo(input).slides;
     expect(cover!.highlight).toBe("");
     expect(cover!.body).toContain("15% de desconto até 30/11 para novos pacientes");
+  });
+});
+
+describe("pauta incompleta", () => {
+  it("diz o que falta, e só nas que viram peça", () => {
+    const item = { status: "planned", format: "post" as const, title: "Pão quente", brief: "Mostrar o forno às 7h" };
+    expect(missingInItem(item)).toBeNull();
+    expect(missingInItem({ ...item, brief: "curto" })).toBe("Falta briefing (mínimo de 10 caracteres)");
+    expect(missingInItem({ ...item, title: BLANK_TITLE })).toBe("Falta título");
+    expect(missingInItem({ ...item, title: BLANK_TITLE, brief: " " })).toBe(
+      "Falta título e briefing (mínimo de 10 caracteres)",
+    );
+    expect(missingInItem({ ...item, format: "video", brief: "" })).toBeNull();
+    expect(missingInItem({ ...item, status: "in_production", brief: "" })).toBeNull();
   });
 });

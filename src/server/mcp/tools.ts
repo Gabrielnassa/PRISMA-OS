@@ -8,7 +8,7 @@ import { CONTENT_STATUSES, STATUS_LABELS } from "@/lib/content/status";
 import { getCostSummary } from "../services/costs";
 import { addComment, createContent, getContent, listContents, listPendingApprovals } from "../services/content";
 import { MEMORY_KINDS, addMemory, getClient, listClients, listMemories } from "../services/clients";
-import { calendarEntries, monthByClient } from "../services/month";
+import { monthByClient, monthCalendar } from "../services/month";
 import { currentMonth, getEditorialPlan } from "../services/editorial";
 import { listPublications } from "../services/publications";
 import { monthlyReport } from "../services/reports";
@@ -227,12 +227,12 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   defineTool({
     name: "calendario",
     title: "Calendário do mês",
-    description: "Pautas planejadas do mês, com data, formato e situação da peça.",
+    description: "Pautas do mês e publicações agendadas ou feitas, no dia em que saem, com formato e situação.",
     scope: "ler",
     input: z.object({ mes: Month, cliente: ClientRef.optional() }),
     run: async (auth, { mes, cliente }) => {
       const clientId = cliente ? (await findClient(auth, cliente)).id : undefined;
-      return (await calendarEntries(auth, mes ?? currentMonth(), clientId)).map((e) => ({
+      return (await monthCalendar(auth, mes ?? currentMonth(), clientId)).map((e) => ({
         data: e.date,
         cliente: e.clientName,
         titulo: e.title,

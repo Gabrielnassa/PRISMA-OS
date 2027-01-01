@@ -24,3 +24,21 @@ export function monthLabel(month: string): string {
   );
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
+
+export const BLANK_TITLE = "Pauta a definir";
+export const MIN_BRIEF = 10;
+
+/** O que falta para a pauta virar peça; nulo quando está completa ou não vira peça (vídeo). */
+export function missingInItem(i: {
+  status: string;
+  format: EditorialFormat;
+  title: string;
+  brief: string;
+}): string | null {
+  if (i.status !== "planned" || i.format === "video") return null;
+  const title = i.title === BLANK_TITLE;
+  const brief = i.brief.trim().length < MIN_BRIEF;
+  if (!title && !brief) return null;
+  const text = `briefing (mínimo de ${MIN_BRIEF} caracteres)`;
+  return `Falta ${title && brief ? `título e ${text}` : title ? "título" : text}`;
+}

@@ -35,6 +35,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "drive.imported": "Importação do Drive",
   "creative.written": "Criativo escrito à mão",
   "creative.media_attached": "Imagem da biblioteca usada no criativo",
+  "creative.media_detached": "Tirou uma imagem do criativo",
   "creative.created": "Criativos escritos",
   "creative.updated": "Criativo editado",
   "creative.approved": "Criativo aprovado",

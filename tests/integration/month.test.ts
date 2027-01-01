@@ -11,7 +11,7 @@ import {
 import { uploadMedia } from "../../src/server/services/media";
 import { setPackage } from "../../src/server/services/packages";
 import { approveEditorialPlan, currentMonth, proposeEditorialPlan } from "../../src/server/services/editorial";
-import { approvedInMonth, calendarEntries, clientChecklist, monthByClient } from "../../src/server/services/month";
+import { approvedInMonth, monthCalendar, clientChecklist, monthByClient } from "../../src/server/services/month";
 import { processNextJob } from "../../src/server/jobs/worker";
 import { addMember, newOrg, samplePng } from "./helpers";
 
@@ -60,11 +60,11 @@ describe("visão do mês", () => {
     expect(rows.find((r) => r.clientId === b)).toMatchObject({ contracted: 0, produced: 0, plan: "none" });
 
     // Calendário: as 3 pautas com data, ligadas às peças.
-    const cal = await calendarEntries(owner, month);
+    const cal = await monthCalendar(owner, month);
     expect(cal).toHaveLength(3);
     expect(cal.filter((e) => e.contentItemId)).toHaveLength(2);
     expect(cal.every((e) => e.date.startsWith(month) && e.clientName === "Coli Loterias")).toBe(true);
-    expect(await calendarEntries(owner, month, b)).toEqual([]);
+    expect(await monthCalendar(owner, month, b)).toEqual([]);
 
     // Aprova uma peça: entra na entrega do mês, na ordem da linha editorial.
     const pieceId = cal.find((e) => e.contentItemId)!.contentItemId!;
@@ -80,7 +80,7 @@ describe("visão do mês", () => {
     // Isolamento: outra organização não vê nada.
     const other = await newOrg("Outra");
     expect(await monthByClient(other.owner, month)).toEqual([]);
-    expect(await calendarEntries(other.owner, month)).toEqual([]);
+    expect(await monthCalendar(other.owner, month)).toEqual([]);
     await expect(approvedInMonth(other.owner, a, month)).rejects.toThrow();
   });
 

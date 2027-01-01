@@ -46,6 +46,9 @@ export const VIDEO_MODEL = {
 /** Marca, no lugar do modelo, a imagem que veio da biblioteca do cliente. */
 export const LIBRARY_MODEL = "biblioteca";
 
+/** Depois disso, o celular esconde o resto do texto atrás do "ver mais" (aproximado). */
+export const TEXT_FOLD = 125;
+
 /** Limites recomendados para o texto aparecer inteiro no anúncio. */
 export const TEXT_LIMITS = { headline: 40, primaryText: 500, description: 30 } as const;
 

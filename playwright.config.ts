@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
@@ -6,7 +7,7 @@ export const E2E_ENV = {
     process.env.E2E_DATABASE_URL ?? "postgres://prisma_app_login:prisma_app_dev@localhost:5432/prisma_os_e2e",
   MIGRATION_DATABASE_URL:
     process.env.E2E_MIGRATION_DATABASE_URL ?? "postgres://prisma_owner:prisma_owner_dev@localhost:5432/prisma_os_e2e",
-  STORAGE_LOCAL_DIR: process.env.E2E_STORAGE_DIR ?? "./.e2e-storage",
+  STORAGE_LOCAL_DIR: path.resolve(process.env.E2E_STORAGE_DIR ?? ".e2e-storage"),
   AI_PROVIDER: "demo",
   APP_SECRET_KEY: "chave-de-teste-e2e-com-mais-de-32-caracteres-000",
   RECOVERY_CODE: "codigo-de-recuperacao-e2e",
@@ -33,11 +34,16 @@ export default defineConfig({
       ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }
       : {}),
   },
-  // E2E_PROD=1 testa o build de produção (rode `npm run build` antes).
+  // E2E_PROD=1 testa o build de produção (rode `npm run build` antes). E2E_APP_DIR testa a saída standalone,
+  // que é como a Hostinger roda o site (ver scripts/montar-standalone.sh).
   webServer: {
-    command: process.env.E2E_PROD === "1" ? `npx next start -p ${PORT}` : `npx next dev -p ${PORT}`,
+    command: process.env.E2E_APP_DIR
+      ? `node ${process.env.E2E_APP_DIR}/server.js`
+      : process.env.E2E_PROD === "1"
+        ? `npx next start -p ${PORT}`
+        : `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
-    env: E2E_ENV,
+    env: { ...E2E_ENV, PORT: String(PORT), HOSTNAME: "0.0.0.0" },
     reuseExistingServer: false,
     timeout: 180_000,
   },

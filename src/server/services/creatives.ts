@@ -690,6 +690,31 @@ export async function attachCreativeImage(auth: AuthContext, creativeId: string,
   });
 }
 
+/** Tira do criativo a imagem que veio da biblioteca. O arquivo continua nos arquivos do cliente. */
+export async function detachCreativeImage(auth: AuthContext, creativeId: string, mediaId: string): Promise<void> {
+  assertCan(auth.role, "content.edit");
+  if (!isUuid(mediaId)) throw new NotFoundError("Imagem não encontrada.");
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const k = await lockCreative(tx, auth, creativeId);
+    requireDraft(k.status);
+    const { rows } = await tx.query<{ asset_id: string }>(
+      `DELETE FROM creative_media m WHERE id = $1 AND creative_id = $2 AND provider = $3
+         AND NOT EXISTS (SELECT 1 FROM creative_media v WHERE v.source_media_id = m.id AND v.status IN ('pending', 'running'))
+       RETURNING asset_id`,
+      [mediaId, k.id, LIBRARY_MODEL],
+    );
+    if (!rows[0]) throw new ConflictError("Esta imagem não pode sair agora. Recarregue a página.");
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: k.client_id,
+      action: "creative.media_detached",
+      entityType: "ad_creative",
+      entityId: k.id,
+      metadata: { assetId: rows[0].asset_id },
+    });
+  });
+}
+
 function imagePrompt(visual: string, brand: BrandProfile, hasReferences: boolean): string {
   const v = brand.visual;
   return [

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
 import { listClients } from "@/server/services/clients";
-import { calendarEntries, looseCalendarEntries, type CalendarEntry } from "@/server/services/month";
+import { monthCalendar, type CalendarEntry } from "@/server/services/month";
 import { currentMonth, shiftMonth } from "@/server/services/editorial";
 import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
 import { STATUS_LABELS } from "@/lib/content/status";
@@ -19,7 +19,7 @@ const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 /** Cor do ponto: pauta planejada, em produção (pela situação da peça), feita. */
 function tone(e: CalendarEntry): string {
-  if (e.itemStatus === "done" || e.contentStatus === "approved" || e.contentStatus === "published") return "bg-ok";
+  if (e.itemStatus === "done" || ["approved", "scheduled", "published"].includes(e.contentStatus ?? "")) return "bg-ok";
   if (e.contentStatus === "awaiting_approval") return "bg-warn";
   if (e.contentStatus === "failed" || e.contentStatus === "rejected") return "bg-danger";
   if (e.contentItemId) return "bg-accent";
@@ -82,11 +82,7 @@ export default async function CalendarPage({
   const month = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : currentMonth();
   const clients = await listClients(auth);
   const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente : undefined;
-  const [planned, loose] = await Promise.all([
-    calendarEntries(auth, month, clientId),
-    looseCalendarEntries(auth, month, clientId),
-  ]);
-  const entries = [...planned, ...loose].sort((a, b) => a.date.localeCompare(b.date));
+  const entries = await monthCalendar(auth, month, clientId);
   const mayMove = { pauta: can(auth.role, "content.create"), publicacao: can(auth.role, "social.publish") };
   const movable = (e: CalendarEntry) => Boolean(e.move && mayMove[e.move.kind]);
   const byDay = new Map<string, CalendarEntry[]>();
@@ -144,7 +140,7 @@ export default async function CalendarPage({
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-1.5 rounded-full bg-ok" />
-            Aprovada ou feita
+            Aprovada, agendada ou feita
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-1.5 rounded-full bg-danger" />

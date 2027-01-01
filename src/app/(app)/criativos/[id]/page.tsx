@@ -13,7 +13,7 @@ import { NotFoundError } from "@/server/errors";
 import { getCreative, mediaOptions, type CreativeDetail, type CreativeMedia } from "@/server/services/creatives";
 import { launchOptions, listAdLaunches } from "@/server/services/ads-launches";
 import { listMedia } from "@/server/services/media";
-import { decideCreativeAction } from "../actions";
+import { decideCreativeAction, detachImageAction } from "../actions";
 import { TextForm } from "./text-form";
 import { UnsavedProvider, WhenSaved } from "./unsaved";
 import { LaunchForm } from "./launch-form";
@@ -157,7 +157,12 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           {k.media.length ? (
             <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
               {k.media.map((m) => (
-                <MediaItem key={m.id} media={m} alt={k.visual} />
+                <MediaItem
+                  key={m.id}
+                  media={m}
+                  alt={k.visual}
+                  creativeId={canEdit && m.model === LIBRARY_MODEL ? k.id : undefined}
+                />
               ))}
             </ul>
           ) : canGenerate ? null : (
@@ -256,7 +261,16 @@ function TextView({ creative: k }: { creative: CreativeDetail }) {
   );
 }
 
-function MediaItem({ media: m, alt }: { media: CreativeMedia; alt: string }) {
+function MediaItem({
+  media: m,
+  alt,
+  creativeId,
+}: {
+  media: CreativeMedia;
+  alt: string;
+  /** Presente quando a imagem pode ser retirada. */
+  creativeId?: string;
+}) {
   const name = m.kind === "video" ? `Vídeo de ${m.seconds} segundos` : RATIO_LABELS[m.ratio];
   const url = m.assetId ? `/api/media/${m.assetId}` : null;
   return (
@@ -291,11 +305,16 @@ function MediaItem({ media: m, alt }: { media: CreativeMedia; alt: string }) {
             {m.costUsd ? `, ${formatUsd(m.costUsd)}` : ""}
           </p>
         </div>
-        {url ? (
-          <a href={`${url}?download=1`} className="shrink-0 text-sm text-accent hover:underline">
-            Baixar<span className="sr-only"> {name}</span>
-          </a>
-        ) : null}
+        <div className="flex shrink-0 items-start gap-3">
+          {creativeId ? (
+            <InlineAction action={detachImageAction} fields={{ id: creativeId, mediaId: m.id }} label="Tirar" />
+          ) : null}
+          {url ? (
+            <a href={`${url}?download=1`} className="text-sm text-accent hover:underline">
+              Baixar<span className="sr-only"> {name}</span>
+            </a>
+          ) : null}
+        </div>
       </div>
     </li>
   );

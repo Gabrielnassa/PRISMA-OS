@@ -95,12 +95,8 @@ export interface CalendarEntry {
   move: { kind: "pauta"; id: string } | { kind: "publicacao"; ids: string[] } | null;
 }
 
-/** Publicações agendadas ou feitas no mês cuja peça ou vídeo não veio de uma pauta. */
-export async function looseCalendarEntries(
-  auth: AuthContext,
-  month: string,
-  clientId?: string,
-): Promise<CalendarEntry[]> {
+/** Publicações agendadas ou feitas no mês, no dia em que saem (ou saíram). */
+async function publicationEntries(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
   const m = MonthSchema.parse(month);
   const rows = await withTx(userCtx(auth.userId), (tx) =>
     many<{
@@ -121,7 +117,6 @@ export async function looseCalendarEntries(
        WHERE p.organization_id = $1 AND p.status IN ('scheduled', 'publishing', 'published') AND ($3::uuid IS NULL OR p.client_id = $3)
          AND coalesce(p.published_at, p.scheduled_at) >= $2::date::timestamp AT TIME ZONE $4
          AND coalesce(p.published_at, p.scheduled_at) < ($2::date + interval '1 month') AT TIME ZONE $4
-         AND NOT EXISTS (SELECT 1 FROM editorial_items i WHERE i.content_item_id = p.content_item_id AND i.planned_date IS NOT NULL)
        GROUP BY day, p.client_id, c.name, ci.title, p.content_item_id, p.media_asset_id
        ORDER BY day, coalesce(p.content_item_id, p.media_asset_id)`,
       [auth.organizationId, `${m}-01`, clientId ?? null, AGENCY_TIME_ZONE],
@@ -142,7 +137,11 @@ export async function looseCalendarEntries(
 }
 
 /** Pautas das linhas editoriais do mês (todas as datas), de todos os clientes ou de um. */
-export async function calendarEntries(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
+async function plannedEntries(
+  auth: AuthContext,
+  month: string,
+  clientId?: string,
+): Promise<Array<CalendarEntry & { onQueue: boolean }>> {
   const m = MonthSchema.parse(month);
   return withTx(userCtx(auth.userId), async (tx) => {
     const rows = await many<{
@@ -181,9 +180,22 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
       contentItemId: r.content_item_id,
       contentStatus: r.content_status,
       planApproved: r.plan_status === "approved",
+      onQueue: r.on_queue,
       move: r.status === "done" || r.on_queue ? null : { kind: "pauta", id: r.id },
     }));
   });
+}
+
+/**
+ * O mês como ele acontece: a pauta fica no dia planejado até a peça ser agendada
+ * ou publicada; daí em diante vale o dia da publicação, que pode cair em outro mês.
+ */
+export async function monthCalendar(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
+  const [planned, publications] = await Promise.all([
+    plannedEntries(auth, month, clientId),
+    publicationEntries(auth, month, clientId),
+  ]);
+  return [...planned.filter((e) => !e.onQueue), ...publications].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** O que falta para o cliente começar a produzir sem atrito (exibido até tudo estar pronto). */

@@ -251,7 +251,7 @@ async function buildReport(
     `SELECT count(*) FILTER (WHERE status = 'approved')::int AS approved,
             count(*) FILTER (WHERE status = 'rejected')::int AS adjustments,
             (avg(extract(epoch FROM decided_at - requested_at)) FILTER (WHERE status IN ('approved', 'rejected')) / 3600)::text AS avg_hours,
-            count(*) FILTER (WHERE decided_via = 'client_link')::int AS by_client
+            count(*) FILTER (WHERE decided_via = 'client_link' AND status = 'approved')::int AS by_client
      FROM approvals WHERE client_id = $1 AND decided_at >= ${FROM} AND decided_at < ${TO}`,
     [clientId, start],
   );

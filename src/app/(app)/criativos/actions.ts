@@ -8,6 +8,7 @@ import type { CreativeStatus, Ratio } from "@/lib/creatives";
 import { decideAdLaunch, requestAdLaunch } from "@/server/services/ads-launches";
 import {
   attachCreativeImage,
+  detachCreativeImage,
   createCreatives,
   decideCreative,
   requestCreativeMedia,
@@ -56,6 +57,15 @@ export async function attachImageAction(_prev: ActionState, form: FormData): Pro
     await attachCreativeImage(auth, str(form, "id"), str(form, "assetId"));
     refresh();
     return { message: "Imagem incluída no criativo." };
+  });
+}
+
+export async function detachImageAction(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const auth = await requireAuth();
+  return runAction(async () => {
+    await detachCreativeImage(auth, str(form, "id"), str(form, "mediaId"));
+    refresh();
+    return { message: "Imagem retirada do criativo." };
   });
 }
 

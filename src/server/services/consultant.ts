@@ -33,7 +33,7 @@ import { currentMonth } from "./editorial";
 import { funnelSummary } from "./leads";
 import { partnerFacts } from "./partners";
 import { getSeo, listSeo, type SeoDetail } from "./seo";
-import { calendarEntries, monthByClient } from "./month";
+import { monthByClient, monthCalendar } from "./month";
 import { RESULT_METRICS, getClientResults } from "./results";
 
 /**
@@ -284,7 +284,7 @@ async function snapshot(auth: AuthContext, clientId: string, now: Date): Promise
   const findings = assessClient(facts);
   const month = currentMonth(now);
   const [entries, times, campaigns, funnel, results, seo] = await Promise.all([
-    calendarEntries(auth, month, clientId),
+    monthCalendar(auth, month, clientId),
     clientBestTimes(auth, clientId, now),
     facts.campaigns ? listCampaigns(auth, { clientId, period: "28" }, now) : [],
     facts.funnel ? funnelSummary(auth, { clientId, days: 90 }) : null,
@@ -328,7 +328,7 @@ async function snapshot(auth: AuthContext, clientId: string, now: Date): Promise
       `- Publicações agendadas: ${facts.publications.scheduled}. Última publicação: ${facts.publications.lastPublished ?? "nenhuma registrada"}. Rede conectada: ${facts.publications.connected ? "sim" : "não"}.`,
     ]),
     block(
-      "Pautas do mês",
+      "Calendário do mês (pautas e publicações)",
       entries
         .slice(0, 40)
         .map(

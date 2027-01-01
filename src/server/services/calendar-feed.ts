@@ -3,7 +3,7 @@ import type { AuthContext } from "../auth/types";
 import { randomToken, sha256 } from "../crypto/secrets";
 import { workerAuth } from "../jobs/worker-auth";
 import { audit, userActor } from "./audit";
-import { calendarEntries } from "./month";
+import { monthCalendar } from "./month";
 import { currentMonth, shiftMonth } from "./editorial";
 import { publicBase } from "./integration-apps";
 import { listPublications } from "./publications";
@@ -153,7 +153,9 @@ export async function calendarFeedIcs(token: string): Promise<string | null> {
   const months = [shiftMonth(month, -1), month, shiftMonth(month, 1), shiftMonth(month, 2)];
   const events: IcsEvent[] = [];
   for (const m of months) {
-    for (const e of await calendarEntries(auth, m)) {
+    for (const e of await monthCalendar(auth, m)) {
+      // As agendadas entram abaixo, uma por rede, com o horário.
+      if (e.contentStatus === "scheduled" && e.move?.kind !== "pauta") continue;
       events.push({
         uid: `pauta-${e.clientId}-${e.date}-${encodeURIComponent(e.title).slice(0, 40)}@prisma-os`,
         summary: `${e.clientName}: ${e.title}`,
