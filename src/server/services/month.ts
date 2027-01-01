@@ -1,3 +1,4 @@
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import type { Step } from "@/lib/steps";
 import { z } from "zod";
 import { many, one, userCtx, withTx } from "../db";
@@ -90,6 +91,49 @@ export interface CalendarEntry {
   contentItemId: string | null;
   contentStatus: ContentStatus | null;
   planApproved: boolean;
+}
+
+/** Publicações agendadas ou feitas no mês cuja peça ou vídeo não veio de uma pauta. */
+export async function looseCalendarEntries(
+  auth: AuthContext,
+  month: string,
+  clientId?: string,
+): Promise<CalendarEntry[]> {
+  const m = MonthSchema.parse(month);
+  const rows = await withTx(userCtx(auth.userId), (tx) =>
+    many<{
+      day: string;
+      client_id: string;
+      client_name: string;
+      title: string;
+      kind: string;
+      content_item_id: string | null;
+      published: boolean;
+    }>(
+      tx,
+      `SELECT DISTINCT ON (day, coalesce(p.content_item_id, p.media_asset_id))
+              to_char(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $4, 'YYYY-MM-DD') AS day, p.client_id, c.name AS client_name,
+              coalesce(ci.title, p.title) AS title, p.kind, p.content_item_id, p.status = 'published' AS published
+       FROM publications p JOIN clients c ON c.id = p.client_id AND c.status <> 'archived' LEFT JOIN content_items ci ON ci.id = p.content_item_id
+       WHERE p.organization_id = $1 AND p.status IN ('scheduled', 'publishing', 'published') AND ($3::uuid IS NULL OR p.client_id = $3)
+         AND coalesce(p.published_at, p.scheduled_at) >= $2::date::timestamp AT TIME ZONE $4
+         AND coalesce(p.published_at, p.scheduled_at) < ($2::date + interval '1 month') AT TIME ZONE $4
+         AND NOT EXISTS (SELECT 1 FROM editorial_items i WHERE i.content_item_id = p.content_item_id AND i.planned_date IS NOT NULL)
+       ORDER BY day, coalesce(p.content_item_id, p.media_asset_id)`,
+      [auth.organizationId, `${m}-01`, clientId ?? null, AGENCY_TIME_ZONE],
+    ),
+  );
+  return rows.map((r) => ({
+    date: r.day,
+    clientId: r.client_id,
+    clientName: r.client_name,
+    title: r.title,
+    format: r.kind === "carousel" || r.kind === "story" || r.kind === "video" ? r.kind : "post",
+    itemStatus: r.published ? "done" : "in_production",
+    contentItemId: r.content_item_id,
+    contentStatus: r.published ? "published" : "scheduled",
+    planApproved: true,
+  }));
 }
 
 /** Pautas das linhas editoriais do mês (todas as datas), de todos os clientes ou de um. */

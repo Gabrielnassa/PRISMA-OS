@@ -3,7 +3,13 @@ import sharp from "sharp";
 import { many, systemCtx, withTx } from "../../src/server/db";
 import { ForbiddenError, ValidationError } from "../../src/server/errors";
 import { createClient } from "../../src/server/services/clients";
-import { createContent, decideApproval, getContent, submitForApproval } from "../../src/server/services/content";
+import {
+  createContent,
+  decideApproval,
+  getContent,
+  listContents,
+  submitForApproval,
+} from "../../src/server/services/content";
 import { appCredentials, listAppStatus, saveAppCredentials } from "../../src/server/services/integration-apps";
 import {
   choosePage,
@@ -15,11 +21,13 @@ import {
 } from "../../src/server/services/social-accounts";
 import {
   cancelPublication,
+  reschedulePublication,
   listPublications,
   readSignedFile,
   refreshMetrics,
   schedulePublications,
 } from "../../src/server/services/publications";
+import { looseCalendarEntries } from "../../src/server/services/month";
 import { processNextJob } from "../../src/server/jobs/worker";
 import { setSocialFetch } from "../../src/server/integrations/social/http";
 import { addMember, newOrg } from "./helpers";
@@ -397,6 +405,25 @@ describe("publicação", () => {
     const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
     const { ids } = await schedulePublications(owner, { contentId, accountIds: [ig.id], when: later, caption: "" });
     expect(await processNextJob("teste-agenda")).toBe(false); // ainda não é a hora
+    // A mesma peça não entra duas vezes na fila da mesma conta; o horário se troca no lugar.
+    await expect(
+      schedulePublications(owner, { contentId, accountIds: [ig.id], when: later, caption: "" }),
+    ).rejects.toThrow(/Já está na fila/);
+    const sooner = new Date(Date.now() + 86_400_000).toISOString();
+    await reschedulePublication(owner, ids[0]!, sooner);
+    expect((await listPublications(owner, { contentId }))[0]!.scheduledAt).toBe(sooner);
+    await expect(reschedulePublication(owner, ids[0]!, "2020-01-01T10:00:00-03:00")).rejects.toThrow(/futuro/);
+    const [job] = await withTx(systemCtx("teste"), (tx) =>
+      many<{ run_after: Date }>(tx, "SELECT run_after FROM jobs WHERE idempotency_key = $1", [`publish:${ids[0]}`]),
+    );
+    expect(job!.run_after.toISOString()).toBe(sooner);
+    // Peça agendada aparece no filtro da lista e no calendário, mesmo sem vir de uma pauta.
+    expect((await listContents(owner, { status: "scheduled" })).items.map((i) => i.id)).toEqual([contentId]);
+    expect((await listContents(owner, { status: "published" })).items).toEqual([]);
+    const local = new Date(Date.parse(sooner) - 3 * 3_600_000).toISOString().slice(0, 10);
+    expect(await looseCalendarEntries(owner, local.slice(0, 7))).toMatchObject([
+      { date: local, contentItemId: contentId, contentStatus: "scheduled" },
+    ]);
     await cancelPublication(owner, ids[0]!);
     expect((await listPublications(owner, { contentId }))[0]).toMatchObject({ status: "cancelled" });
 

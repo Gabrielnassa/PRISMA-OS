@@ -105,6 +105,10 @@ export function ApprovalPanel({
                 className="min-h-16"
               />
             </Field>
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input type="checkbox" name="noteForClient" />
+              Mostrar a observação ao cliente no link
+            </label>
             {!qualityPassed ? (
               <p className="text-sm text-danger">
                 Corrija os problemas críticos da verificação e salve uma nova versão antes de enviar.

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requireAuth } from "@/server/auth/next";
 import { listClients } from "@/server/services/clients";
-import { calendarEntries, type CalendarEntry } from "@/server/services/month";
+import { calendarEntries, looseCalendarEntries, type CalendarEntry } from "@/server/services/month";
 import { currentMonth, shiftMonth } from "@/server/services/editorial";
 import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
 import { STATUS_LABELS } from "@/lib/content/status";
@@ -33,7 +33,9 @@ function statusText(e: CalendarEntry): string {
 function Entry({ e, showClient }: { e: CalendarEntry; showClient: boolean }) {
   const href = e.contentItemId
     ? `/conteudos/${e.contentItemId}`
-    : `/clientes/${e.clientId}?aba=editorial&mes=${e.date.slice(0, 7)}`;
+    : e.contentStatus
+      ? "/publicacoes"
+      : `/clientes/${e.clientId}?aba=editorial&mes=${e.date.slice(0, 7)}`;
   return (
     <Link
       href={href}
@@ -62,7 +64,11 @@ export default async function CalendarPage({
   const month = sp.mes && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mes) ? sp.mes : currentMonth();
   const clients = await listClients(auth);
   const clientId = clients.some((c) => c.id === sp.cliente) ? sp.cliente : undefined;
-  const entries = await calendarEntries(auth, month, clientId);
+  const [planned, loose] = await Promise.all([
+    calendarEntries(auth, month, clientId),
+    looseCalendarEntries(auth, month, clientId),
+  ]);
+  const entries = [...planned, ...loose].sort((a, b) => a.date.localeCompare(b.date));
   const byDay = new Map<string, CalendarEntry[]>();
   for (const e of entries) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
 
@@ -120,13 +126,17 @@ export default async function CalendarPage({
             <span className="size-1.5 rounded-full bg-ok" />
             Aprovada ou feita
           </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-danger" />
+            Reprovada ou com falha
+          </span>
         </span>
       </FilterForm>
 
       {entries.length === 0 ? (
         <EmptyState
           title={`Nada planejado em ${monthLabel(month).toLowerCase()}`}
-          description="As pautas aparecem aqui quando a linha editorial do cliente é montada."
+          description="Aparecem aqui as pautas da linha editorial e as publicações agendadas."
           action={
             clients[0] ? (
               <LinkButton href={`/clientes/${clientId ?? clients[0].id}?aba=editorial&mes=${month}`}>

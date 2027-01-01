@@ -135,7 +135,7 @@ export async function saveBrandAction(_prev: ActionState, form: FormData): Promi
     const revision = Number(str(form, "revision"));
     await updateBrandProfile(auth, str(form, "clientId"), profile, Number.isFinite(revision) ? revision : undefined);
     refresh();
-    return { message: "Perfil da marca salvo." };
+    return { message: "Perfil da marca salvo. O que falta para começar está em Visão geral." };
   });
 }
 

@@ -202,7 +202,11 @@ async function deliver(cfg: SmtpConfig, msg: MailMessage): Promise<void> {
     throw new IntegrationError(
       auth
         ? "O servidor de e-mail recusou o usuário ou a senha."
-        : `Falha ao enviar o e-mail (${code ?? "erro de conexão"}).`,
+        : code === "EDNS" || code === "ENOTFOUND"
+          ? "Não encontramos esse servidor de e-mail. Confira o endereço SMTP."
+          : code === "ETIMEDOUT" || code === "ECONNECTION" || code === "ESOCKET" || code === "ECONNREFUSED"
+            ? "O servidor de e-mail não respondeu. Confira o endereço, a porta e a opção de conexão segura."
+            : `O servidor de e-mail recusou o envio (${code ?? "sem código"}). Confira o remetente e a configuração.`,
       !auth,
       { cause: err, providerCode: auth ? "smtp_auth" : "smtp" },
     );

@@ -215,6 +215,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
 
           {visible.length ? (
             <>
+              {window?.days === 0 ? (
+                <p className="mb-4 text-base text-muted">
+                  O mês começou hoje: ainda não há dia completo para somar. O veredito usa os dias anteriores.
+                </p>
+              ) : null}
               <CampaignTable
                 rows={visible}
                 columns={columns}

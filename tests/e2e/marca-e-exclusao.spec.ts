@@ -43,7 +43,7 @@ test("cores pelo logotipo, exclusão de peças e do cliente", async ({ page }) =
   await expect(page.locator("#c-background")).toHaveValue("#ffffff");
   await shot(page, "08-cores-sugeridas");
   await page.getByRole("button", { name: "Salvar perfil da marca" }).click();
-  await expect(page.getByText("Perfil da marca salvo.")).toBeVisible();
+  await expect(page.getByText("Perfil da marca salvo.", { exact: false })).toBeVisible();
 
   // Três peças pelo template (sem IA: funciona também no build de produção).
   for (const title of ["Promoção de inverno", "Novo blend da casa", "Pão de queijo às sextas"]) {

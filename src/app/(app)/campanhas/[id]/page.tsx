@@ -69,7 +69,7 @@ export default async function CampaignPage({
   const auth = await requireAuth();
   const { id } = await params;
   const { periodo } = await searchParams;
-  const period = isPeriod(periodo) ? periodo : "14";
+  const period = isPeriod(periodo) ? periodo : "7";
   const detail = await getCampaign(auth, id, period).catch((err) => {
     if (err instanceof NotFoundError) notFound();
     throw err;
@@ -143,7 +143,16 @@ export default async function CampaignPage({
             diagnosis={diagnosis}
             canManage={canManage}
             changeHint={
-              c.platform === "meta" ? "use Mudar na Meta" : `abra ${platform.manager}: no Prisma ela é só leitura`
+              c.isDemo
+                ? null
+                : c.platform === "meta"
+                  ? "use Mudar na Meta, logo abaixo"
+                  : `abra ${platform.manager}: no Prisma ela é só leitura`
+            }
+            wasting={
+              c.verdict === "ruim"
+                ? []
+                : detail.ads.filter((a) => a.verdict === "ruim" && a.effectiveStatus === "ACTIVE")
             }
             canCreate={can(auth.role, "content.create")}
             campaignId={c.id}
@@ -291,6 +300,7 @@ function Recommendation({
   diagnosis: d,
   canManage,
   changeHint,
+  wasting,
   canCreate,
   campaignId,
   creatives,
@@ -298,7 +308,10 @@ function Recommendation({
 }: {
   diagnosis: Diagnosis;
   canManage: boolean;
-  changeHint: string;
+  /** Onde mudar a campanha; nulo na conta de demonstração, que não muda. */
+  changeHint: string | null;
+  /** Anúncios ligados que vão mal dentro de uma campanha que não está ruim. */
+  wasting: BreakdownRow[];
   canCreate: boolean;
   campaignId: string;
   /** Quantos criativos em uso já saíram desta campanha. */
@@ -313,6 +326,20 @@ function Recommendation({
           O que fazer: {ACTION_LABELS[d.action].toLowerCase()}
         </h2>
         <p className="text-base text-fg">{d.recommendation}</p>
+        {wasting.length ? (
+          <div className="mt-3">
+            <p className="text-base font-medium text-fg">
+              Antes, pause {wasting.length === 1 ? "este anúncio" : "estes anúncios"}:
+            </p>
+            <ul className="mt-1 list-disc pl-5 text-base text-muted">
+              {wasting.slice(0, 3).map((a) => (
+                <li key={a.id}>
+                  <span className="text-fg">{a.name}</span>: {a.summary}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {d.status !== "open" ? (
           <p className="mt-2 text-sm text-muted">
             {DIAGNOSIS_STATUS_LABELS[d.status]}
@@ -340,7 +367,10 @@ function Recommendation({
       ) : null}
       {canManage ? (
         <p className="text-sm text-muted">
-          Feito e Descartar só registram a decisão aqui. Para mudar a campanha, {changeHint}.
+          Feito e Descartar só registram a decisão aqui.{" "}
+          {changeHint
+            ? `Para mudar a campanha, ${changeHint}.`
+            : "Esta campanha é de demonstração: não há o que mudar na plataforma."}
         </p>
       ) : null}
       {d.ai ? (
@@ -599,7 +629,8 @@ function Breakdown({ detail: { campaign: c, adsets, ads } }: { detail: CampaignD
   const cost = costLabel(c.resultType);
   const { group } = PLATFORM_INFO[c.platform];
   const hasReach = c.platform !== "google";
-  const shown = (r: BreakdownRow) => r.effectiveStatus === "ACTIVE" || r.totals.spend > 0;
+  const shown = (r: BreakdownRow) =>
+    r.totals.spend > 0 || ["ACTIVE", "DISAPPROVED", "WITH_ISSUES"].includes(r.effectiveStatus ?? "");
   const groups = adsets
     .filter(shown)
     .map((s) => ({ adset: s, ads: ads.filter((a) => a.parentId === s.id && shown(a)) }));

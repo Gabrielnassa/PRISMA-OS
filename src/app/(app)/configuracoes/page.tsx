@@ -34,7 +34,7 @@ export default async function SettingsPage() {
       <Card id="duas-etapas" className="mb-6">
         <CardHeader
           title="Login em duas etapas"
-          description={twoFactor.enabledAt ? `Ligado desde ${formatDateTime(twoFactor.enabledAt)}` : "Desligado"}
+          description={twoFactor.enabledAt ? `Ligado desde ${formatDateTime(twoFactor.enabledAt)}` : undefined}
         />
         <TwoFactorForm enabled={twoFactor.enabledAt !== null} recoveryLeft={twoFactor.recoveryLeft} />
       </Card>

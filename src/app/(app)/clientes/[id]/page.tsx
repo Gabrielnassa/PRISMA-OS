@@ -16,7 +16,8 @@ import { StepsCard } from "@/components/steps-card";
 import { approvedInMonth, clientChecklist } from "@/server/services/month";
 import { driveStatus } from "@/server/integrations/google-drive";
 import { providerStatus } from "@/server/ai/gateway";
-import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
+import { FORMAT_WORDS, monthLabel } from "@/lib/content/editorial";
+import { env } from "@/server/env";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
 import { brandCompleteness } from "@/lib/brand";
@@ -418,7 +419,7 @@ async function FilesTab({ auth, clientId }: { auth: Auth; clientId: string }) {
       {can(auth.role, "media.upload") ? (
         <Card>
           <CardHeader title="Enviar arquivos" />
-          <MediaUploader clientId={clientId} />
+          <MediaUploader clientId={clientId} maxMb={env().MAX_UPLOAD_MB} />
         </Card>
       ) : null}
       <MediaGrid
@@ -510,12 +511,11 @@ async function EditorialTab({
             total
               ? counts
                   .filter(([k]) => pkg[k])
-                  .map(
-                    ([k, f]) =>
-                      `${pkg[k]} ${EDITORIAL_FORMAT_LABELS[f as "post"].toLowerCase()}${pkg[k] === 1 ? "" : "s"}`,
-                  )
+                  .map(([k, f]) => plural(pkg[k], ...FORMAT_WORDS[f as "post"]))
                   .join(" · ")
-              : "Defina o pacote abaixo."
+              : can(auth.role, "client.package")
+                ? "Defina o pacote abaixo."
+                : "A administração define o pacote."
           }
         />
         <Stat
@@ -525,16 +525,18 @@ async function EditorialTab({
           }
           hint="Inclui vídeos marcados como feitos"
         />
-        <Stat
-          label="Custo de IA estimado"
-          tone="iris"
-          value={estimate.totalUsd === null ? "—" : formatUsd(estimate.totalUsd, 2)}
-          hint={
-            estimate.totalUsd === null
-              ? estimate.note
-              : `${estimate.aiPieces} peças × ${formatUsd(estimate.perPieceUsd, 3)}${estimate.planUsd ? ` + pauta ${formatUsd(estimate.planUsd, 3)}` : ""} · ${estimate.basis === "measured" ? "média do histórico" : "pela tarifa"}`
-          }
-        />
+        {can(auth.role, "costs.view") ? (
+          <Stat
+            label="Custo de IA estimado"
+            tone="iris"
+            value={estimate.totalUsd === null ? "—" : formatUsd(estimate.totalUsd, 2)}
+            hint={
+              estimate.totalUsd === null
+                ? estimate.note
+                : `${estimate.aiPieces} peças × ${formatUsd(estimate.perPieceUsd, 3)}${estimate.planUsd ? ` + pauta ${formatUsd(estimate.planUsd, 3)}` : ""} · ${estimate.basis === "measured" ? "média do histórico" : "pela tarifa"}`
+            }
+          />
+        ) : null}
       </StatGroup>
       {delivered.length ? (
         <Alert
@@ -550,7 +552,7 @@ async function EditorialTab({
           </a>
         </Alert>
       ) : null}
-      {estimate.totalUsd !== null ? (
+      {estimate.totalUsd !== null && can(auth.role, "costs.view") ? (
         <p className="-mt-3 text-sm text-muted">
           {estimate.note} Gasto de IA do cliente neste mês: {formatUsd(overview.monthSpendUsd, 2)}.
         </p>
@@ -592,7 +594,18 @@ async function EditorialTab({
         {plan && plan.items.length ? <EditorialItems items={plan.items} month={month} canEdit={canEdit} /> : null}
         {plan && canEdit ? (
           <div className="border-t border-line px-5 py-4">
-            <ApproveForm planId={plan.id} approved={plan.status === "approved"} pending={pendingPieces} blank={blank} />
+            {plan.status === "approved" || can(auth.role, "content.approve") ? (
+              <ApproveForm
+                planId={plan.id}
+                approved={plan.status === "approved"}
+                pending={pendingPieces}
+                blank={blank}
+              />
+            ) : (
+              <p className="text-base text-muted">
+                Quem aprova libera a linha editorial. As peças são criadas depois disso.
+              </p>
+            )}
           </div>
         ) : null}
         {canEdit && (!plan || plan.status === "draft") ? (

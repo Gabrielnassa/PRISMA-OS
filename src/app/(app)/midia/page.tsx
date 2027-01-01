@@ -4,6 +4,7 @@ import { pageParam } from "@/lib/page-param";
 import { requireAuth } from "@/server/auth/next";
 import { listMedia, MEDIA_KINDS, MEDIA_KIND_LABELS, type MediaKind } from "@/server/services/media";
 import { listClients } from "@/server/services/clients";
+import { env } from "@/server/env";
 import { can } from "@/server/authz/permissions";
 import { Card, CardHeader, Input, PageHeader, Select } from "@/components/ui";
 import { FilterForm } from "@/components/filter-form";
@@ -51,7 +52,7 @@ export default async function MediaPage({
       {clientId && can(auth.role, "media.upload") ? (
         <Card className="mb-6">
           <CardHeader title={`Enviar para ${clients.find((c) => c.id === clientId)?.name}`} />
-          <MediaUploader clientId={clientId} />
+          <MediaUploader clientId={clientId} maxMb={env().MAX_UPLOAD_MB} />
         </Card>
       ) : can(auth.role, "media.upload") ? (
         <p className="mb-4 text-base text-muted">Para enviar arquivos, escolha um cliente no filtro.</p>

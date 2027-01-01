@@ -523,7 +523,7 @@ describe("investimento nos resultados", () => {
 
     const blank = Object.fromEntries(MONTHLY_FIELDS.map((f) => [f, null])) as MonthlyNumbers;
     await saveMonthlyNumbers(owner, clientId, now, { ...blank, adSpend: 9_000 });
-    expect((await spend()).get(now)).toEqual({ amount: 9_000, source: "manual" });
+    expect((await spend()).get(now)).toMatchObject({ amount: 9_000, source: "manual" });
     await saveMonthlyNumbers(owner, clientId, now, blank);
     // Conta em outra moeda não entra como se fosse real.
     await sys("UPDATE ad_accounts SET currency = 'USD' WHERE id = $1", [accountId]);

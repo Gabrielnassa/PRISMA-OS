@@ -7,7 +7,15 @@ import { Icon } from "./icons";
 
 type Result = { filename: string; id?: string; duplicate?: boolean; error?: string };
 
-export function MediaUploader({ clientId, defaultKind = "image" }: { clientId: string; defaultKind?: string }) {
+export function MediaUploader({
+  clientId,
+  maxMb,
+  defaultKind = "image",
+}: {
+  clientId: string;
+  maxMb: number;
+  defaultKind?: string;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +54,7 @@ export function MediaUploader({ clientId, defaultKind = "image" }: { clientId: s
   return (
     <form onSubmit={onSubmit} className="grid gap-4 p-5 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
       <input type="hidden" name="clientId" value={clientId} />
-      <Field label="Arquivos" htmlFor="files" hint="PNG, JPEG, GIF, SVG, PDF, MP4 ou MOV">
+      <Field label="Arquivos" htmlFor="files" hint={`PNG, JPEG, GIF, SVG, PDF, MP4 ou MOV, até ${maxMb} MB cada`}>
         {/* Área de soltar: arraste fotos e vídeos ou clique para escolher. */}
         <label
           onDragOver={(e) => {

@@ -117,11 +117,18 @@ export default async function DashboardPage({
       {!provider.configured && !steps ? (
         <div className="mb-8">
           <Alert tone="warning" title="IA não conectada">
-            Conecte uma chave em{" "}
-            <Link href="/integracoes" className="underline">
-              Integrações
-            </Link>{" "}
-            para gerar textos. Até lá, as peças podem ser montadas manualmente.
+            {can(auth.role, "integrations.manage") ? (
+              <>
+                Conecte uma chave em{" "}
+                <Link href="/integracoes" className="underline">
+                  Integrações
+                </Link>{" "}
+                para gerar textos.
+              </>
+            ) : (
+              "Para gerar textos, a administração precisa conectar uma."
+            )}{" "}
+            Até lá, as peças podem ser montadas manualmente.
           </Alert>
         </div>
       ) : provider.isDemo ? (
@@ -144,7 +151,11 @@ export default async function DashboardPage({
         steps ? null : (
           <EmptyState
             title="Nenhum cliente ainda"
-            description="Cadastre o primeiro cliente para começar."
+            description={
+              can(auth.role, "client.create")
+                ? "Cadastre o primeiro cliente para começar."
+                : "Peça à administração para liberar um cliente para você."
+            }
             action={
               can(auth.role, "client.create") ? <LinkButton href="/clientes">Cadastrar cliente</LinkButton> : undefined
             }
@@ -213,15 +224,17 @@ export default async function DashboardPage({
                   : DASHBOARD_PERIOD_LABELS[period]
               }
             />
-            <Stat
-              label="Consumo de IA"
-              value={formatUsd(data.ai.costUsd)}
-              hint={
-                data.ai.runs === 0
-                  ? DASHBOARD_PERIOD_LABELS[period]
-                  : `${DASHBOARD_PERIOD_LABELS[period]} · ${plural(data.ai.runs, "execução", "execuções")}${data.ai.unpriced ? ` · ${data.ai.unpriced} sem tarifa` : ""}`
-              }
-            />
+            {can(auth.role, "costs.view") ? (
+              <Stat
+                label="Consumo de IA"
+                value={formatUsd(data.ai.costUsd)}
+                hint={
+                  data.ai.runs === 0
+                    ? DASHBOARD_PERIOD_LABELS[period]
+                    : `${DASHBOARD_PERIOD_LABELS[period]} · ${plural(data.ai.runs, "execução", "execuções")}${data.ai.unpriced ? ` · ${data.ai.unpriced} sem tarifa` : ""}`
+                }
+              />
+            ) : null}
           </StatGroup>
 
           <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
@@ -389,7 +402,7 @@ export default async function DashboardPage({
                   <Th className="text-right">Conteúdos</Th>
                   <Th className="text-right">Aguardando aprovação</Th>
                   <Th className="text-right">Aprovados</Th>
-                  <Th className="text-right">Consumo de IA</Th>
+                  {can(auth.role, "costs.view") ? <Th className="text-right">Consumo de IA</Th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -406,7 +419,9 @@ export default async function DashboardPage({
                     <Td className="text-right">{c.contents}</Td>
                     <Td className="text-right">{c.pending}</Td>
                     <Td className="text-right">{c.approved}</Td>
-                    <Td className="tabular text-right text-sm">{formatUsd(c.costUsd)}</Td>
+                    {can(auth.role, "costs.view") ? (
+                      <Td className="tabular text-right text-sm">{formatUsd(c.costUsd)}</Td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>

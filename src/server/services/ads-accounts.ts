@@ -1,3 +1,4 @@
+import { parseDecimal } from "@/lib/decimal";
 import { z } from "zod";
 import { many, maybeOne, one, pgErrorCode, systemCtx, userCtx, withTx } from "../db";
 import type { AuthContext } from "../auth/types";
@@ -195,19 +196,11 @@ export async function getAdGoals(auth: AuthContext, clientId: string): Promise<C
   });
 }
 
-/** Aceita "1.234,56", "1234,56" e "1234.56"; vazio é "sem meta". */
+/** Mesmas escritas de `parseDecimal`; vazio é "sem valor" e o que não dá para ler vira NaN, nunca um palpite. */
 export function parseAmount(raw: string | number | null | undefined): number | null {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === "number") return raw;
-  const s = raw.replace(/[^\d.,-]/g, "");
-  if (!s) return null;
-  const normalized = s.includes(",")
-    ? s.replace(/\./g, "").replace(",", ".")
-    : /^\d{1,3}(\.\d{3})+$/.test(s)
-      ? s.replace(/\./g, "")
-      : s;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : NaN;
+  return raw.trim() ? (parseDecimal(raw) ?? NaN) : null;
 }
 
 const amount = (label: string, max: number) =>

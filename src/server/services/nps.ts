@@ -8,6 +8,7 @@ import { computeMetric, type MetricResult } from "@/lib/metrics";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
 import { publicBase } from "./integration-apps";
+import { notifyNpsAnswer } from "./notifications";
 import { hitRateLimit } from "./rate-limit";
 
 /**
@@ -309,4 +310,10 @@ export async function answerNps(
     ),
   );
   if (saved.rowCount === 0) throw new ConflictError("Esta pesquisa já foi respondida.");
+  await notifyNpsAnswer({
+    organizationId: s.organization_id,
+    clientId: s.client_id,
+    score: p.data.score,
+    comment: p.data.comment,
+  });
 }

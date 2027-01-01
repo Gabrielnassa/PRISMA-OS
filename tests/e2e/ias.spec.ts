@@ -24,14 +24,14 @@ test("IAs: conectar, escolher por tarefa e remover a chave", async ({ page }) =>
   await expect(gemini.getByRole("link", { name: "Abrir a página de chaves" })).toHaveAttribute("href", /^https:\/\//);
   await gemini.getByLabel("Chave da API do Gemini").fill(key);
   await gemini.getByRole("button", { name: "Salvar" }).click();
-  await expect(gemini.getByText("Conectado", { exact: true })).toBeVisible();
+  await expect(gemini.getByText("Chave salva, ainda sem teste")).toBeVisible();
   await expect(gemini.getByText("••••wxyz").first()).toBeVisible();
 
   const claude = card("Claude da Anthropic");
   await claude.getByText("Conectar o Claude").click();
   await claude.getByLabel("Chave da API do Claude").fill("sk-ant-teste-e2e-chave-ficticia-0000abcd");
   await claude.getByRole("button", { name: "Salvar" }).click();
-  await expect(claude.getByText("Conectado", { exact: true })).toBeVisible();
+  await expect(claude.getByText("Chave salva, ainda sem teste")).toBeVisible();
 
   // A chave não volta para o navegador, nem no HTML nem nos dados da página.
   const html = await (await page.request.get("/integracoes")).text();

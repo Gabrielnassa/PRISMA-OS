@@ -7,6 +7,7 @@ import { dateInTimeZone, shortDate } from "@/lib/ads/dates";
 import { chargeState, contractDue, formatBrl, type ChargeState } from "@/lib/finance";
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { plural } from "@/lib/text";
+import { parseInput } from "../validate";
 import { parseAmount } from "./ads-accounts";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -249,11 +250,16 @@ export const isoDate = (message: string) =>
       (v) => /^20\d{2}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v,
       message,
     );
+/** "2,500" tanto pode ser dois reais e meio quanto dois mil e quinhentos: melhor perguntar. */
+const ambiguous = (v: string | number) =>
+  typeof v === "string" && /,\d{3,}\s*$/.test(v) && !v.includes(".") && v.split(",").length === 2;
+
 export const money = (message: string) =>
   z
     .union([z.string(), z.number()])
+    .refine((v) => !ambiguous(v), "Use no máximo duas casas depois da vírgula, como 2.500,00.")
     .transform((v) => parseAmount(v))
-    .refine((v): v is number => v !== null && Number.isFinite(v) && v > 0 && v < 100_000_000, message)
+    .refine((v): v is number => v !== null && Number.isFinite(v) && v >= 0.01 && v < 100_000_000, message)
     .transform((v) => Math.round(v * 100) / 100);
 
 const ContractSchema = z
@@ -283,14 +289,6 @@ const ExpenseSchema = z.object({
   month: z.string().refine(isMonth, "Mês inválido."),
   monthly: z.boolean().default(false),
 });
-
-export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-  const p = schema.safeParse(input);
-  if (p.success) return p.data;
-  const fieldErrors: Record<string, string> = {};
-  for (const i of p.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
-  throw new ValidationError(p.error.issues[0]!.message, fieldErrors);
-}
 
 type ContractRow = {
   client_id: string;
@@ -332,7 +330,7 @@ export async function saveContract(
   clientId: string,
   raw: z.input<typeof ContractSchema>,
   now = new Date(),
-): Promise<void> {
+): Promise<{ firstDue: string | null; fee: number }> {
   assertCan(auth.role, "finance.manage");
   const c = parseInput(ContractSchema, raw);
   const day = today(now);
@@ -359,6 +357,9 @@ export async function saveContract(
       metadata: { fee: c.monthlyFee, dueDay: c.dueDay, startsOn: c.startsOn, endsOn: c.endsOn },
     });
   });
+  const from = (c.startsOn > day ? c.startsOn : day).slice(0, 7);
+  const dues = [from, shiftMonth(from, 1)].map((m) => contractDue(c, m));
+  return { firstDue: dues.find((d) => d !== null && d >= day) ?? null, fee: c.monthlyFee };
 }
 
 export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>): Promise<void> {

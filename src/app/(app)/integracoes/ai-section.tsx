@@ -113,7 +113,9 @@ function AiCard({ k }: { k: AiKeyStatus }) {
           {info.name} <span className="font-normal text-muted">da {info.company}</span>
         </h3>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-muted">
-          <Dot tone={k.connected ? "success" : "neutral"}>{k.connected ? "Conectado" : "Não conectado"}</Dot>
+          <Dot tone={k.confirmed ? "success" : "neutral"}>
+            {k.confirmed ? "Conectado" : k.connected ? "Chave salva, ainda sem teste" : "Não conectado"}
+          </Dot>
           {k.connected ? <span>{aiModelLabel(k.model)}</span> : null}
           {k.keyHint ? <span className="font-mono text-sm">{k.keyHint}</span> : null}
           {k.updatedAt ? <span className="font-mono text-sm">{formatDateTime(k.updatedAt)}</span> : null}

@@ -154,6 +154,15 @@ const ScheduleSchema = z.object({
 });
 export type ScheduleInput = z.input<typeof ScheduleSchema>;
 
+function scheduledTime(iso: string): Date {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) throw new ValidationError("Data e hora inválidas.");
+  if (when.getTime() < Date.now() - 2 * 60_000) throw new ValidationError("Escolha um horário no futuro.");
+  if (when.getTime() > Date.now() + 180 * 86_400_000)
+    throw new ValidationError("Agende para no máximo 6 meses à frente.");
+  return when;
+}
+
 export async function schedulePublications(
   auth: AuthContext,
   raw: ScheduleInput,
@@ -164,11 +173,7 @@ export async function schedulePublications(
   const input = parsed.data;
   if (Boolean(input.contentId) === Boolean(input.mediaAssetId))
     throw new ValidationError("Escolha uma peça aprovada ou um vídeo.");
-  const when = input.when === "now" ? new Date() : new Date(input.when);
-  if (Number.isNaN(when.getTime())) throw new ValidationError("Data e hora inválidas.");
-  if (when.getTime() < Date.now() - 2 * 60_000) throw new ValidationError("Escolha um horário no futuro.");
-  if (when.getTime() > Date.now() + 180 * 86_400_000)
-    throw new ValidationError("Agende para no máximo 6 meses à frente.");
+  const when = input.when === "now" ? new Date() : scheduledTime(input.when);
 
   return withTx(userCtx(auth.userId), async (tx) => {
     let clientId: string;
@@ -269,6 +274,17 @@ export async function schedulePublications(
         { rights },
       );
 
+    const already = await many<{ account_label: string }>(
+      tx,
+      `SELECT DISTINCT account_label FROM publications WHERE social_account_id = ANY($1::uuid[]) AND status IN ('scheduled', 'publishing')
+         AND (content_item_id = $2 OR media_asset_id = $3)`,
+      [input.accountIds, input.contentId ?? null, input.mediaAssetId ?? null],
+    );
+    if (already.length)
+      throw new ConflictError(
+        `Já está na fila para ${already.map((a) => a.account_label).join(", ")}. Para trocar o horário, use Reagendar na lista de publicações.`,
+      );
+
     const ids: string[] = [];
     for (const a of accounts) {
       const options: Record<string, unknown> = { allowComments: input.allowComments };
@@ -355,6 +371,56 @@ export async function cancelPublication(auth: AuthContext, publicationId: string
       action: "publication.cancelled",
       entityType: "publication",
       entityId: publicationId,
+    });
+  });
+}
+
+/** Troca o horário de uma publicação que ainda não saiu. */
+export async function reschedulePublication(auth: AuthContext, publicationId: string, iso: string): Promise<void> {
+  assertCan(auth.role, "social.publish");
+  if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
+  const when = scheduledTime(iso);
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const p = await maybeOne<{
+      status: PublicationStatus;
+      client_id: string;
+      content_item_id: string | null;
+      content_version_id: string | null;
+      media_asset_id: string | null;
+      options: { rightsConfirmed?: boolean };
+    }>(
+      tx,
+      "SELECT status, client_id, content_item_id, content_version_id, media_asset_id, options FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+      [publicationId, auth.organizationId],
+    );
+    if (!p) throw new NotFoundError("Publicação não encontrada.");
+    if (p.status !== "scheduled") throw new ConflictError("Só dá para trocar o horário do que ainda não saiu.");
+    const rights = rightsText(
+      await peopleShown(
+        tx,
+        p.client_id,
+        p.content_item_id
+          ? { contentId: p.content_item_id, versionId: p.content_version_id }
+          : { mediaAssetId: p.media_asset_id! },
+        "organico",
+        when,
+      ),
+    );
+    if (rights && !p.options.rightsConfirmed)
+      throw new ValidationError(`Falta autorização de uso na nova data. ${rights}`);
+    const moved = await tx.query(
+      "UPDATE jobs SET run_after = $3 WHERE organization_id = $1 AND idempotency_key LIKE $2 AND status = 'queued'",
+      [auth.organizationId, `publish:${publicationId}%`, when.toISOString()],
+    );
+    if (!moved.rowCount) throw new ConflictError("A publicação já está saindo.");
+    await tx.query("UPDATE publications SET scheduled_at = $2 WHERE id = $1", [publicationId, when.toISOString()]);
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: p.client_id,
+      action: "publication.rescheduled",
+      entityType: "publication",
+      entityId: publicationId,
+      metadata: { scheduledAt: when.toISOString(), contentId: p.content_item_id },
     });
   });
 }

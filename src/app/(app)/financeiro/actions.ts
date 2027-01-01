@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { requireAuth } from "@/server/auth/next";
+import { formatBrl } from "@/lib/finance";
 import { bool, runAction, str, type ActionState } from "@/server/actions";
 import {
   addCharge,
@@ -16,7 +17,7 @@ import {
 export async function saveContractAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const auth = await requireAuth();
   return runAction(async () => {
-    await saveContract(auth, str(form, "clientId"), {
+    const { firstDue, fee } = await saveContract(auth, str(form, "clientId"), {
       monthlyFee: str(form, "monthlyFee"),
       dueDay: str(form, "dueDay"),
       startsOn: str(form, "startsOn"),
@@ -24,7 +25,11 @@ export async function saveContractAction(_prev: ActionState, form: FormData): Pr
       notes: str(form, "notes"),
     });
     refresh();
-    return { message: "Contrato salvo. As próximas mensalidades seguem estes valores." };
+    return {
+      message: firstDue
+        ? `Contrato salvo. A próxima cobrança é de ${formatBrl(fee)}, em ${firstDue.split("-").reverse().join("/")}.`
+        : "Contrato salvo. Com essas datas, nenhuma cobrança será criada.",
+    };
   });
 }
 

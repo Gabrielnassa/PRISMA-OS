@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/server/auth/next";
-import { runAction, str, type ActionState } from "@/server/actions";
+import { bool, runAction, str, type ActionState } from "@/server/actions";
 import {
   addComment,
   archiveContent,
@@ -48,6 +48,7 @@ export async function submitApprovalAction(_prev: ActionState, form: FormData): 
     await submitForApproval(auth, str(form, "contentId"), {
       versionId: str(form, "versionId"),
       note: str(form, "note"),
+      noteForClient: bool(form, "noteForClient"),
     });
     refresh();
     return { message: "Enviado para aprovação." };

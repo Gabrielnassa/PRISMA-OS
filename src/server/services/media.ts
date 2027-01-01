@@ -89,12 +89,17 @@ export async function uploadMedia(
 
   return withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
-    const existing = await maybeOne<{ id: string }>(
+    const existing = await maybeOne<{ id: string; kind: string }>(
       tx,
-      "SELECT id FROM media_assets WHERE client_id = $1 AND sha256 = $2 AND deleted_at IS NULL",
+      "SELECT id, kind FROM media_assets WHERE client_id = $1 AND sha256 = $2 AND deleted_at IS NULL",
       [clientId, sha256],
     );
-    if (existing) return { id: existing.id, duplicate: true };
+    if (existing) {
+      // Mandar de novo como logotipo é o jeito de corrigir um arquivo que entrou como imagem.
+      if (kind === "logo" && existing.kind === "image")
+        await tx.query("UPDATE media_assets SET kind = 'logo' WHERE id = $1", [existing.id]);
+      return { id: existing.id, duplicate: true };
+    }
     const id = crypto.randomUUID();
     const key = `org/${auth.organizationId}/client/${clientId}/${id}.${type.ext}`;
     await storage().put(key, file.data);
@@ -196,7 +201,7 @@ export async function listMedia(
       "m.deleted_at IS NULL",
       "($2::uuid IS NULL OR m.client_id = $2)",
       "($3::text IS NULL OR m.kind = $3)",
-      "($4::text IS NULL OR m.filename ILIKE '%' || $4 || '%' OR m.alt_text ILIKE '%' || $4 || '%' OR $4 = ANY (m.tags))",
+      "($4::text IS NULL OR app_plain(m.filename) LIKE '%' || app_plain($4) || '%' OR app_plain(m.alt_text) LIKE '%' || app_plain($4) || '%' OR $4 = ANY (m.tags))",
       "(NOT $5::boolean OR m.mime_type LIKE 'image/%')",
     ].join(" AND ");
     const params = [

@@ -115,14 +115,22 @@ export async function login(input: LoginInput): Promise<LoginResult | LoginChall
   type Outcome = { ok: true; result: LoginResult | LoginChallenge } | { ok: false; message?: string };
   const res = await withTx(systemCtx("auth.login"), async (tx): Promise<Outcome> => {
     await assertAttemptsLeft(tx, emailHash, ip);
-    const user = await maybeOne<{ id: string; password_hash: string; is_active: boolean; temp_expired: boolean }>(
+    const user = await maybeOne<{
+      id: string;
+      password_hash: string;
+      is_active: boolean;
+      must_change_password: boolean;
+      temp_expired: boolean;
+    }>(
       tx,
-      `SELECT id, password_hash, is_active,
+      `SELECT id, password_hash, is_active, must_change_password,
               (must_change_password AND password_set_at < now() - make_interval(days => $2)) AS temp_expired
        FROM users WHERE email = $1`,
       [email, TEMP_PASSWORD_DAYS],
     );
-    const ok = await verifyPassword(input.password, user?.password_hash ?? (await getDummyHash()));
+    // A senha temporária costuma vir colada de uma mensagem, com espaço sobrando.
+    const typed = user?.must_change_password ? input.password.trim() : input.password;
+    const ok = await verifyPassword(typed, user?.password_hash ?? (await getDummyHash()));
     const membership = user && ok ? await activeMembership(tx, user.id) : null;
     const success = Boolean(user && user.is_active && ok && membership && !user.temp_expired);
     // A tentativa é registrada mesmo quando falha: não lançamos dentro da transação para o commit acontecer.

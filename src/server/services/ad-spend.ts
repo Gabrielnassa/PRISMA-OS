@@ -8,6 +8,8 @@ import { many, type Queryable } from "../db";
 export interface AdSpend {
   amount: number;
   source: "manual" | "synced";
+  /** Gasto lido das contas no mesmo mês, quando vale o digitado e os dois não batem. */
+  read?: number;
 }
 
 export const adSpendKey = (clientId: string, month: string) => `${clientId}:${month}`;
@@ -40,7 +42,16 @@ export async function adSpendForMonth(
      GROUP BY m.client_id, to_char(m.date, 'YYYY-MM')`,
     params,
   );
-  const entries = (rows: Row[], source: AdSpend["source"]) =>
-    rows.map((r): [string, AdSpend] => [adSpendKey(r.client_id, r.month), { amount: Number(r.amount), source }]);
-  return new Map([...entries(read, "synced"), ...entries(typed, "manual")]);
+  const key = (r: Row) => adSpendKey(r.client_id, r.month);
+  const out = new Map(read.map((r): [string, AdSpend] => [key(r), { amount: Number(r.amount), source: "synced" }]));
+  for (const r of typed) {
+    const amount = Number(r.amount);
+    const synced = out.get(key(r))?.amount;
+    out.set(key(r), {
+      amount,
+      source: "manual",
+      ...(synced !== undefined && Math.abs(synced - amount) > Math.max(1, amount * 0.01) ? { read: synced } : {}),
+    });
+  }
+  return out;
 }

@@ -6,6 +6,7 @@ import { bool, runAction, str, type ActionState } from "@/server/actions";
 import {
   cancelPublication,
   refreshMetrics,
+  reschedulePublication,
   retryPublication,
   schedulePublications,
 } from "@/server/services/publications";
@@ -55,6 +56,7 @@ export async function publicationOpAction(_prev: ActionState, form: FormData): P
     const id = str(form, "publicationId");
     const op = str(form, "op");
     if (op === "cancel") await cancelPublication(auth, id);
+    else if (op === "reschedule") await reschedulePublication(auth, id, brasiliaToIso(str(form, "scheduledAt")));
     else if (op === "retry") await retryPublication(auth, id);
     else await refreshMetrics(auth, id);
     refresh();
@@ -62,9 +64,11 @@ export async function publicationOpAction(_prev: ActionState, form: FormData): P
       message:
         op === "cancel"
           ? "Publicação cancelada."
-          : op === "retry"
-            ? "Nova tentativa na fila."
-            : "Métricas atualizadas.",
+          : op === "reschedule"
+            ? "Horário trocado."
+            : op === "retry"
+              ? "Nova tentativa na fila."
+              : "Métricas atualizadas.",
     };
   });
 }

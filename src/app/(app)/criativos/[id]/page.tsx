@@ -15,6 +15,7 @@ import { launchOptions, listAdLaunches } from "@/server/services/ads-launches";
 import { listMedia } from "@/server/services/media";
 import { decideCreativeAction } from "../actions";
 import { TextForm } from "./text-form";
+import { UnsavedProvider, WhenSaved } from "./unsaved";
 import { LaunchForm } from "./launch-form";
 import { ImageForm, VideoForm } from "./media-forms";
 
@@ -52,7 +53,7 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
     k.media.some((m) => m.status === "pending" || m.status === "running") ||
     launches.some((l) => l.status === "running");
   return (
-    <>
+    <UnsavedProvider>
       <PageHeader
         eyebrow={
           <Link href="/criativos" className="hover:text-fg">
@@ -174,7 +175,7 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           ) : null}
         </section>
       ) : null}
-    </>
+    </UnsavedProvider>
   );
 }
 
@@ -205,17 +206,19 @@ function Decision({
         />
       ) : null}
       {canApprove ? (
-        <InlineAction
-          action={decideCreativeAction}
-          fields={{ id: k.id, status: "approved" }}
-          label="Aprovar"
-          asButton
-          confirmMessage={
-            k.toCheck.length
-              ? `Aprovar com ${k.toCheck.join(", ")}? Confirme que o cliente pratica esses números.`
-              : undefined
-          }
-        />
+        <WhenSaved>
+          <InlineAction
+            action={decideCreativeAction}
+            fields={{ id: k.id, status: "approved" }}
+            label="Aprovar"
+            asButton
+            confirmMessage={
+              k.toCheck.length
+                ? `Aprovar com ${k.toCheck.join(", ")}? Confirme que o cliente pratica esses números.`
+                : undefined
+            }
+          />
+        </WhenSaved>
       ) : null}
     </div>
   );

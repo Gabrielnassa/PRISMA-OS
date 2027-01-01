@@ -11,6 +11,7 @@ import type { Sort } from "@/lib/sort";
 import { computeMetric, type MetricResult } from "@/lib/metrics";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
+import { notifyLeadsAssigned } from "./notifications";
 import { emitEvent } from "./webhooks";
 
 /**
@@ -143,12 +144,12 @@ function where(auth: AuthContext, raw: LeadFilters): { sql: string; params: unkn
   if (f.search) {
     const like = `%${f.search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     // Quem só vê o contato mascarado também não pode descobri-lo pela busca.
-    if (!can(auth.role, "leads.contact")) add((n) => `l.name ILIKE ${n}`, like);
+    if (!can(auth.role, "leads.contact")) add((n) => `app_plain(l.name) LIKE app_plain(${n})`, like);
     else {
       const digits = f.search.replace(/\D/g, "");
       params.push(like, digits.length >= 4 ? `%${digits}%` : null);
       const [t, d] = [`$${params.length - 1}`, `$${params.length}`];
-      sql.push(`(l.name ILIKE ${t} OR l.email ILIKE ${t} OR l.phone LIKE ${d}::text)`);
+      sql.push(`(app_plain(l.name) LIKE app_plain(${t}) OR l.email ILIKE ${t} OR l.phone LIKE ${d}::text)`);
     }
   }
   return { sql: sql.join(" AND "), params };
@@ -506,6 +507,7 @@ export async function createLead(auth: AuthContext, raw: CreateLeadInput): Promi
     clientId: d.clientId,
     landingPageId: d.landingPageId,
   });
+  await notifyLeadsAssigned(auth, d.ownerId, [r.id]);
   return r;
 }
 
@@ -550,7 +552,7 @@ const assertEditable = (l: Current) => {
 export async function updateLead(auth: AuthContext, leadId: string, raw: UpdateLeadInput): Promise<void> {
   assertCan(auth.role, "leads.manage");
   const d = parse(EditSchema, raw);
-  await withTx(userCtx(auth.userId), async (tx) => {
+  const assigned = await withTx(userCtx(auth.userId), async (tx) => {
     const l = await lockLead(tx, auth, leadId);
     assertEditable(l);
     if (d.ownerId && d.ownerId !== l.owner_id) await assertOwner(tx, auth, l.client_id, d.ownerId);
@@ -566,7 +568,7 @@ export async function updateLead(auth: AuthContext, leadId: string, raw: UpdateL
     })
       .filter(([, c]) => c)
       .map(([k]) => k);
-    if (changed.length === 0) return;
+    if (changed.length === 0) return false;
     if (changed.includes("email") || changed.includes("phone")) {
       await lockClientLeads(tx, l.client_id);
       await assertNewContact(tx, l.client_id, d.email, d.phone, leadId);
@@ -593,7 +595,9 @@ export async function updateLead(auth: AuthContext, leadId: string, raw: UpdateL
       entityId: leadId,
       metadata: { fields: changed },
     });
+    return changed.includes("owner");
   });
+  if (assigned) await notifyLeadsAssigned(auth, d.ownerId, [leadId]);
 }
 
 const StageSchema = z.object({
@@ -705,7 +709,8 @@ export async function bulkMoveLeads(
 export async function bulkAssignLeads(auth: AuthContext, ids: string[], ownerId: string | null): Promise<BulkResult> {
   assertCan(auth.role, "leads.manage");
   if (ownerId !== null && !z.string().uuid().safeParse(ownerId).success) throw new ValidationError("Pessoa inválida.");
-  return withTx(userCtx(auth.userId), async (tx) => {
+  const given: string[] = [];
+  const result = await withTx(userCtx(auth.userId), async (tx) => {
     let changed = 0;
     let skipped = 0;
     const allowed = new Map<string, boolean>();
@@ -740,10 +745,13 @@ export async function bulkAssignLeads(auth: AuthContext, ids: string[], ownerId:
         entityId: id,
         metadata: { fields: ["owner"] },
       });
+      given.push(id);
       changed++;
     }
     return { changed, skipped };
   });
+  await notifyLeadsAssigned(auth, ownerId, given);
+  return result;
 }
 
 /** Apaga vários leads e o histórico deles. Na auditoria ficam só os ids. */

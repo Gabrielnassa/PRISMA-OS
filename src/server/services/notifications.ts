@@ -1,4 +1,5 @@
 import { many, systemCtx, withTx } from "../db";
+import type { AuthContext } from "../auth/types";
 import { publicBase } from "./integration-apps";
 import { queueEmail } from "./email";
 import { approversOf, notifyUsers } from "./inbox";
@@ -202,5 +203,96 @@ export async function notifyProposalDecided(o: {
       subject: title,
       text: `${body}\n\nVer a proposta: ${link(href)}`,
     });
+  });
+}
+
+/** Quem cuida do cliente: administração e criação com acesso, menos `except`. */
+async function keepersOf(organizationId: string, clientId: string, except?: string): Promise<string[]> {
+  const rows = await withTx(systemCtx("notify.keepers"), (tx) =>
+    many<{ user_id: string }>(
+      tx,
+      `SELECT m.user_id FROM memberships m WHERE m.organization_id = $1 AND m.deactivated_at IS NULL AND ($3::uuid IS NULL OR m.user_id <> $3)
+         AND (m.role IN ('owner', 'admin') OR (m.role = 'editor' AND EXISTS (SELECT 1 FROM client_access ca WHERE ca.client_id = $2 AND ca.user_id = m.user_id)))`,
+      [organizationId, clientId, except ?? null],
+    ),
+  );
+  return rows.map((r) => r.user_id);
+}
+
+const clientName = (clientId: string) =>
+  withTx(systemCtx("notify.client"), async (tx) => {
+    const [c] = await many<{ name: string }>(tx, "SELECT name FROM clients WHERE id = $1", [clientId]);
+    return c?.name ?? "";
+  });
+
+/** Lead que chegou pelo formulário: no sino, para alguém responder logo. */
+export async function notifyNewLead(o: {
+  organizationId: string;
+  clientId: string;
+  leadId: string;
+  name: string;
+}): Promise<void> {
+  await safe(async () =>
+    notifyUsers(o.organizationId, await keepersOf(o.organizationId, o.clientId), {
+      kind: "lead.created",
+      title: `Lead novo: ${o.name || "sem nome"}`,
+      body: await clientName(o.clientId),
+      href: `/leads/${o.leadId}`,
+    }),
+  );
+}
+
+export async function notifyLeadsAssigned(auth: AuthContext, ownerId: string | null, leadIds: string[]): Promise<void> {
+  if (!ownerId || ownerId === auth.userId || !leadIds.length) return;
+  await safe(() =>
+    notifyUsers(auth.organizationId, [ownerId], {
+      kind: "lead.assigned",
+      title: leadIds.length === 1 ? "Um lead agora é seu" : `${leadIds.length} leads agora são seus`,
+      body: `Passado por ${auth.userName}`,
+      href: leadIds.length === 1 ? `/leads/${leadIds[0]}` : `/leads?responsavel=${ownerId}`,
+    }),
+  );
+}
+
+/** Nota baixa ou comentário no NPS: pede atenção; as demais ficam só na tela. */
+export async function notifyNpsAnswer(o: {
+  organizationId: string;
+  clientId: string;
+  score: number;
+  comment: string;
+}): Promise<void> {
+  if (o.score > 6 && !o.comment) return;
+  await safe(async () =>
+    notifyUsers(o.organizationId, await keepersOf(o.organizationId, o.clientId), {
+      kind: "nps.answer",
+      title: `NPS de ${await clientName(o.clientId)}: nota ${o.score}`,
+      body: o.comment ? `“${o.comment.slice(0, 300)}”` : "Sem comentário.",
+      href: `/resultados/nps?cliente=${o.clientId}`,
+    }),
+  );
+}
+
+/** Comentário numa peça: avisa quem criou, o responsável e quem já comentou. */
+export async function notifyComment(auth: AuthContext, contentId: string, body: string): Promise<void> {
+  await safe(async () => {
+    const rows = await withTx(systemCtx("notify.comment"), (tx) =>
+      many<{ title: string; people: Array<string | null> }>(
+        tx,
+        `SELECT ci.title, ARRAY[ci.created_by, ci.assignee_id] || ARRAY(SELECT DISTINCT author_id FROM content_comments WHERE content_item_id = ci.id) AS people
+         FROM content_items ci WHERE ci.id = $1`,
+        [contentId],
+      ),
+    );
+    if (!rows[0]) return;
+    await notifyUsers(
+      auth.organizationId,
+      rows[0].people.filter((p) => p !== auth.userId),
+      {
+        kind: "content.commented",
+        title: `Comentário em ${rows[0].title}`,
+        body: `${auth.userName}: “${body.slice(0, 300)}”`,
+        href: `/conteudos/${contentId}`,
+      },
+    );
   });
 }

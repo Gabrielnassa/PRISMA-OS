@@ -58,10 +58,17 @@ export function composeDocument(opts: {
   imageIds: string[];
   copy: CopyOutput | null;
   fallbackTitle: string;
+  /** Sem IA, o que a pessoa já escreveu no pedido entra na peça. */
+  brief?: { keyMessages: string; cta: string };
   notes: string;
 }): ContentDocument {
   const { art, kinds } = opts;
   const images = assignImages(art.template, kinds, opts.imageIds);
+  const messages = (opts.brief?.keyMessages ?? "")
+    .split("\n")
+    .map((m) => m.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean);
+  const cta = opts.copy?.cta ?? opts.brief?.cta ?? "";
   const slides = kinds.map((kind, i) => {
     const source = opts.copy?.slides[i];
     const fields = Object.fromEntries(FIELD_KEYS.map((k) => [k, clipField(k, source?.[k] ?? "")])) as Record<
@@ -69,6 +76,8 @@ export function composeDocument(opts: {
       string
     >;
     if (!opts.copy && kind === "cover") fields.title = clipField("title", opts.fallbackTitle);
+    if (!opts.copy && kind === "content") fields.title = clipField("title", messages[i - 1] ?? "");
+    if (!opts.copy && kind === "cta") fields.title = clipField("title", cta);
     return {
       id: newSlideId(i),
       kind,
@@ -91,7 +100,7 @@ export function composeDocument(opts: {
     slides,
     caption: (opts.copy?.caption ?? "").slice(0, 2200),
     hashtags: (opts.copy?.hashtags ?? []).slice(0, 30),
-    cta: clipWords(opts.copy?.cta ?? "", 200),
+    cta: clipWords(cta, 200),
     notes: opts.notes.slice(0, 3000),
   });
 }

@@ -535,6 +535,18 @@ export interface AccountAccess {
   details: Record<string, unknown>;
 }
 
+/** Acesso que não abre (a chave do servidor mudou) pede novo login nesta conta, sem parar as outras. */
+function openToken(sealed: string, ctx: string): string {
+  try {
+    return open(sealed, ctx);
+  } catch (cause) {
+    throw new IntegrationError("O acesso salvo desta conta não abre mais. Conecte a conta de novo.", false, {
+      providerCode: "token_invalid",
+      cause,
+    });
+  }
+}
+
 /** Token válido da conta, renovado quando está para vencer (TikTok e YouTube). */
 export async function accountAccess(tx: Queryable, accountId: string): Promise<AccountAccess> {
   const row = await maybeOne<{
@@ -566,11 +578,11 @@ export async function accountAccess(tx: Queryable, accountId: string): Promise<A
       providerCode: "token_invalid",
     });
   const ctx = tokenContext(row.organization_id, row.client_id, row.network);
-  let token = open(row.access_sealed, ctx);
+  let token = openToken(row.access_sealed, ctx);
   if (row.expiring && row.refresh_sealed && (row.network === "tiktok" || row.network === "youtube")) {
     const creds = await appCredentials(row.organization_id, NETWORK_PROVIDER[row.network]);
     if (!creds) throw new IntegrationNotConfiguredError("As chaves do app foram removidas de Integrações.");
-    const refresh = open(row.refresh_sealed, ctx);
+    const refresh = openToken(row.refresh_sealed, ctx);
     const t =
       row.network === "tiktok"
         ? await refreshTikTok({ clientKey: creds.publicId, clientSecret: creds.secret, refreshToken: refresh })

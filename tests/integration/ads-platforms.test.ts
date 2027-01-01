@@ -269,7 +269,10 @@ describe("TikTok Ads", () => {
     expect(detail.adsets).toHaveLength(1);
     expect(detail.ads[0]!.creativeBody).toBe("Veja a coleção nova");
     // Nenhum relatório pede mais de 30 dias por dia.
-    for (const c of fake.calls.filter((x) => x.url.pathname.includes("/report/"))) {
+    for (const c of fake.calls.filter(
+      (x) =>
+        x.url.pathname.includes("/report/") && (x.url.searchParams.get("dimensions") ?? "").includes("stat_time_day"),
+    )) {
       const days =
         (Date.parse(c.url.searchParams.get("end_date")!) - Date.parse(c.url.searchParams.get("start_date")!)) /
         86_400_000;

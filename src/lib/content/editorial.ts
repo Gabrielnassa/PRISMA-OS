@@ -8,6 +8,14 @@ export const EDITORIAL_FORMAT_LABELS: Record<EditorialFormat, string> = {
   video: "Vídeo",
 };
 
+/** Singular e plural de cada formato, para contagens. */
+export const FORMAT_WORDS: Record<EditorialFormat, [string, string]> = {
+  post: ["post", "posts"],
+  carousel: ["carrossel", "carrosséis"],
+  story: ["story", "stories"],
+  video: ["vídeo", "vídeos"],
+};
+
 /** "2026-11" → "Novembro de 2026". */
 export function monthLabel(month: string): string {
   const [y, m] = month.split("-").map(Number) as [number, number];

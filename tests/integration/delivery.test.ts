@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { createClient } from "../../src/server/services/clients";
-import { createContent, getContent, submitForApproval } from "../../src/server/services/content";
+import { createContent, decideApproval, getContent, submitForApproval } from "../../src/server/services/content";
 import { uploadMedia } from "../../src/server/services/media";
 import {
   createApprovalLink,
@@ -53,6 +53,7 @@ async function pieceAwaitingApproval(owner: AuthContext, clientId: string) {
   const { approvalId } = await submitForApproval(owner, contentId, {
     versionId: piece.current!.id,
     note: "Confere o valor da cota",
+    noteForClient: true,
   });
   return { contentId, approvalId };
 }
@@ -88,7 +89,7 @@ describe("aprovação pelo cliente por link", () => {
     expect(piece.status).toBe("approved");
     expect(piece.approvals[0]).toMatchObject({
       status: "approved",
-      decidedByName: "Maria Coli (cliente)",
+      decidedByName: "Maria Coli (cliente, pelo link gerado por Pessoa Dona)",
       decisionNote: "Pode postar",
     });
     expect((await getPublicApproval(token))!.items[0]!.status).toBe("approved");
@@ -100,6 +101,27 @@ describe("aprovação pelo cliente por link", () => {
     // Outra organização não gera link para o pedido.
     const other = await newOrg("Outra");
     await expect(createApprovalLink(other.owner, approvalId)).rejects.toThrow();
+  });
+
+  it("o que é da equipe não sai no link: observação interna, nome e comentário de quem decidiu por dentro", async () => {
+    const { owner } = await newOrg();
+    const { id: clientId } = await createClient(owner, { name: "Coli Loterias" });
+    const { contentId, approvalId } = await pieceAwaitingApproval(owner, clientId);
+    const token = (await createClientApprovalLink(owner, clientId)).url.split("/").pop()!;
+    await decideApproval(owner, approvalId, { decision: "rejected", note: "NOTA INTERNA: redação fraca" });
+    const seen = (await getPublicApproval(token))!;
+    expect(seen.items[0]).toMatchObject({
+      status: "rejected",
+      byClient: false,
+      decidedByName: null,
+      decisionNote: null,
+    });
+
+    const piece = await getContent(owner, contentId);
+    await submitForApproval(owner, contentId, { versionId: piece.current!.id, note: "INTERNO: cliente difícil" });
+    const again = (await getPublicApproval(token))!;
+    expect(again.items.find((i) => i.status === "pending")).toMatchObject({ requestNote: "" });
+    expect(JSON.stringify(again)).not.toMatch(/INTERN|Pessoa Dona/);
   });
 
   it("pedido de ajuste do cliente reprova e vira sugestão na memória", async () => {

@@ -15,8 +15,8 @@ const js = (s: string) => JSON.stringify(s).replace(/</g, "\\u003c");
 export function formSnippet({ leadUrl, ctaText, consentText }: SnippetInput): string {
   return `<form id="prisma-lead" method="post" action="${esc(leadUrl)}">
   <label>Nome <input name="nome" autocomplete="name" required></label>
-  <label>E-mail <input name="email" type="email" autocomplete="email" required></label>
-  <label>Telefone <input name="telefone" type="tel" autocomplete="tel"></label>
+  <label>E-mail <input name="email" type="email" autocomplete="email"></label>
+  <label>Telefone com DDD <input name="telefone" type="tel" autocomplete="tel"></label>
   <!-- Armadilha para robôs: deixe escondida e vazia. -->
   <input name="empresa_site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
   <label><input name="consentimento" type="checkbox" value="sim" required> ${esc(consentText || "Aceito receber contato sobre este assunto.")}</label>

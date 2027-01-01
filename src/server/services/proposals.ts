@@ -17,7 +17,8 @@ import {
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { audit, userActor } from "./audit";
 import { createClient, requireClient } from "./clients";
-import { addCharge, isoDate, money, parseInput, saveContract } from "./finance";
+import { addCharge, isoDate, money, saveContract } from "./finance";
+import { parseInput } from "../validate";
 import { publicBase } from "./integration-apps";
 import { notifyProposalDecided } from "./notifications";
 import { hitRateLimit } from "./rate-limit";
