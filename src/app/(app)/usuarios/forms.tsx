@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { clearTwoFactorAction, inviteAction, resetPasswordAction, updateMemberAction } from "./actions";
@@ -38,7 +39,7 @@ function ClientChecks({ clients, checked = [] }: { clients: ClientOption[]; chec
 
 export function InviteForm({ roles, clients }: { roles: RoleOption[]; clients: ClientOption[] }) {
   const [role, setRole] = useState("editor");
-  const [state, action] = useActionState(inviteAction, { status: "idle" });
+  const [state, action] = useServerAction(inviteAction);
   return (
     <ActionForm
       action={action}
@@ -102,7 +103,7 @@ export function MemberForm({
   clients: ClientOption[];
   isSelf: boolean;
 }) {
-  const [state, action] = useActionState(updateMemberAction, { status: "idle" });
+  const [state, action] = useServerAction(updateMemberAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-3">
       <input type="hidden" name="userId" value={member.userId} />
@@ -144,7 +145,7 @@ export function MemberForm({
 
 /** Gera nova senha temporária (troca obrigatória no próximo acesso; sessões atuais são encerradas). */
 export function ResetPasswordForm({ userId, email }: { userId: string; email: string }) {
-  const [state, action] = useActionState(resetPasswordAction, { status: "idle" });
+  const [state, action] = useServerAction(resetPasswordAction);
   return (
     <ActionForm
       action={action}
@@ -178,7 +179,7 @@ export function ResetPasswordForm({ userId, email }: { userId: string; email: st
 
 /** Para quem perdeu o celular e os códigos de reserva. */
 export function ClearTwoFactorForm({ userId, email }: { userId: string; email: string }) {
-  const [state, action] = useActionState(clearTwoFactorAction, { status: "idle" });
+  const [state, action] = useServerAction(clearTwoFactorAction);
   return (
     <ActionForm
       action={action}

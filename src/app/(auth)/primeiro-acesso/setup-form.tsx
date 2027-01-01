@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { setupAction } from "./actions";
 
 export function SetupForm() {
-  const [state, action] = useActionState(setupAction, { status: "idle" });
+  const [state, action] = useServerAction(setupAction);
   const errors = state.status === "error" ? state.fieldErrors : undefined;
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-4">

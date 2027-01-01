@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Alert, Dot, Field, Input, Select, Table, Td, Th } from "@/components/ui";
 import { STAGE_LABELS } from "@/lib/leads/stages";
@@ -18,7 +19,7 @@ export function ImportForm({
   clientId: string;
   columns: string[];
 }) {
-  const [state, action] = useActionState(importLeadsAction, { status: "idle" } as ActionState<ImportPreview>);
+  const [state, action] = useServerAction(importLeadsAction);
   // A conferência vale para o arquivo e o cliente daquele envio; trocar um deles pede outra.
   const [changedAfter, setChangedAfter] = useState<ActionState<ImportPreview> | null>(null);
   const preview = state.status === "ok" && changedAfter !== state ? state.data : undefined;

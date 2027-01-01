@@ -2,6 +2,7 @@
 
 import { createContext, use, useActionState, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ActionState } from "@/server/actions";
+import { callAction } from "./server-action";
 import { cx } from "./ui";
 
 type Toast = { id: number; tone: "success" | "error"; text: string };
@@ -69,7 +70,7 @@ export function useToastAction<T>(serverAction: (prev: ActionState<T>, form: For
   const toast = useToast();
   return useActionState(
     async (prev: ActionState<T>, form: FormData) => {
-      const r = await serverAction(prev, form);
+      const r = await callAction(() => serverAction(prev, form));
       if (r.status === "ok" && r.message) toast("success", r.message);
       return r;
     },

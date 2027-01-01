@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Button, Field, Input, Textarea } from "@/components/ui";
 import { decideProposalAction } from "./actions";
 
 export function ProposalDecision({ token }: { token: string }) {
-  const [state, action] = useActionState(decideProposalAction, { status: "idle" });
+  const [state, action] = useServerAction(decideProposalAction);
   const [declining, setDeclining] = useState(false);
   const errors = state.status === "error" ? state.fieldErrors : undefined;
   return (

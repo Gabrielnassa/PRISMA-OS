@@ -191,7 +191,7 @@ export async function schedulePublications(
         title: string;
       }>(
         tx,
-        "SELECT client_id, format, status, approved_version_id, title FROM content_items WHERE id = $1 AND organization_id = $2",
+        "SELECT client_id, format, status, approved_version_id, title FROM content_items WHERE id = $1 AND organization_id = $2 FOR UPDATE",
         [input.contentId, auth.organizationId],
       );
       if (!item) throw new NotFoundError("Peça não encontrada.");
@@ -211,7 +211,7 @@ export async function schedulePublications(
     } else {
       const asset = await maybeOne<{ client_id: string; mime_type: string; filename: string }>(
         tx,
-        "SELECT client_id, mime_type, filename FROM media_assets WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL",
+        "SELECT client_id, mime_type, filename FROM media_assets WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL FOR UPDATE",
         [input.mediaAssetId, auth.organizationId],
       );
       if (!asset) throw new NotFoundError("Vídeo não encontrado.");
@@ -275,6 +275,8 @@ export async function schedulePublications(
         { rights },
       );
 
+    // A peça (ou o vídeo) está travada desde a leitura: dois pedidos ao mesmo tempo
+    // passam por aqui um de cada vez. O índice único da fila garante o mesmo no banco.
     const already = await many<{ account_label: string }>(
       tx,
       `SELECT DISTINCT account_label FROM publications WHERE social_account_id = ANY($1::uuid[]) AND status IN ('scheduled', 'publishing')
@@ -460,6 +462,15 @@ export async function retryPublication(auth: AuthContext, publicationId: string)
     );
     if (!p) throw new NotFoundError("Publicação não encontrada.");
     if (p.status !== "failed") throw new ConflictError("Só publicações que falharam podem ser tentadas de novo.");
+    // Alguém pode ter agendado a mesma peça de novo depois da falha.
+    const queued = await maybeOne(
+      tx,
+      `SELECT 1 FROM publications q JOIN publications p ON p.id = $1
+       WHERE q.id <> p.id AND q.social_account_id = p.social_account_id AND (q.status IN ('scheduled', 'publishing') OR (q.status = 'published' AND q.created_at > p.created_at))
+         AND (q.content_item_id = p.content_item_id OR q.media_asset_id = p.media_asset_id) LIMIT 1`,
+      [publicationId],
+    );
+    if (queued) throw new ConflictError("Esta peça já foi agendada de novo nesta conta. Veja a lista de publicações.");
     await tx.query("UPDATE publications SET status = 'scheduled', error = NULL, scheduled_at = now() WHERE id = $1", [
       publicationId,
     ]);

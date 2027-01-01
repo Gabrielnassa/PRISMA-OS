@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { Alert, Button, Card, CardHeader, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { SKILL_LIMITS, parseSkillMd } from "@/lib/skills/skill-md";
@@ -35,7 +36,7 @@ export function SkillForm({
   initial?: SkillFormValues;
   clients: Array<{ id: string; name: string }>;
 }) {
-  const [state, action] = useActionState(saveSkillAction, { status: "idle" });
+  const [state, action] = useServerAction(saveSkillAction);
   const [values, setValues] = useState<SkillFormValues>(
     initial ?? { name: "", description: "", instructions: "", effort: "medium", clientId: null, source: "manual" },
   );

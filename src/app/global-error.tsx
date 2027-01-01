@@ -30,11 +30,12 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
               color: "#e8e9eb",
             }}
           >
-            O PRISMA OS está temporariamente indisponível
+            Não foi possível abrir esta página
           </h1>
           <p style={{ fontSize: 13, lineHeight: "20px", color: "#9b9ea4", margin: 0 }}>
-            A falha foi registrada{error.digest ? ` (código ${error.digest})` : ""}. Tente novamente em instantes; se
-            persistir, avise o administrador.
+            {error.digest
+              ? `A falha foi registrada (código ${error.digest}). Tente novamente em instantes.`
+              : "Confira a internet e tente novamente em instantes."}
           </p>
           <button
             type="button"

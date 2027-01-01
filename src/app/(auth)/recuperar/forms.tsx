@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Field, Input } from "@/components/ui";
 import { finishResetAction, requestResetAction, serverCodeAction } from "./actions";
 
 export function RequestResetForm() {
-  const [state, action] = useActionState(requestResetAction, { status: "idle" });
+  const [state, action] = useServerAction(requestResetAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-5">
       <Field label="E-mail do login" htmlFor="email">
@@ -39,7 +39,7 @@ function NewPassword({ errors }: { errors?: Record<string, string> }) {
 }
 
 export function FinishResetForm({ token }: { token: string }) {
-  const [state, action] = useActionState(finishResetAction, { status: "idle" });
+  const [state, action] = useServerAction(finishResetAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-5">
       <input type="hidden" name="token" value={token} />
@@ -53,7 +53,7 @@ export function FinishResetForm({ token }: { token: string }) {
 }
 
 export function ServerCodeForm() {
-  const [state, action] = useActionState(serverCodeAction, { status: "idle" });
+  const [state, action] = useServerAction(serverCodeAction);
   const errors = state.status === "error" ? state.fieldErrors : undefined;
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-5">

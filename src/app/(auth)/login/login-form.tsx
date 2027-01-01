@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { loginAction, loginCodeAction } from "./actions";
 
 export function LoginForm({ next }: { next: string }) {
-  const [state, action] = useActionState(loginAction, { status: "idle" });
+  const [state, action] = useServerAction(loginAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
@@ -25,7 +25,7 @@ export function LoginForm({ next }: { next: string }) {
 }
 
 export function LoginCodeForm({ next }: { next: string }) {
-  const [state, action] = useActionState(loginCodeAction, { status: "idle" });
+  const [state, action] = useServerAction(loginCodeAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />

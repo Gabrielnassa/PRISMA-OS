@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/components/server-action";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ConsultantMessage, ConsultantView } from "@/server/services/consultant";
@@ -61,10 +62,7 @@ export function Conversation({
   function run(fn: () => Promise<ActionState<ConsultantView>>, after?: () => void) {
     setError(null);
     start(async () => {
-      const r = await fn().catch((): ActionState<ConsultantView> => ({
-        status: "error",
-        message: "Sem conexão. Tente de novo.",
-      }));
+      const r = await callAction(fn);
       if (r.status === "ok" && r.data) {
         onView(r.data);
         after?.();

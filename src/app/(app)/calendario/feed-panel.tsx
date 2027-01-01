@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
@@ -8,7 +8,7 @@ import { createFeedAction, revokeFeedAction } from "./actions";
 
 /** Endereço privado para assinar a agenda no Google Agenda, Apple Calendário ou Outlook. */
 export function FeedPanel({ active }: { active: boolean }) {
-  const [state, action] = useActionState(createFeedAction, { status: "idle" });
+  const [state, action] = useServerAction(createFeedAction);
   const url = state.status === "ok" ? state.data?.url : undefined;
   return (
     <details className="group mt-6 rounded-md border border-line bg-surface px-5 py-4 text-base">

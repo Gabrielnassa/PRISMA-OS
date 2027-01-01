@@ -1,3 +1,4 @@
+import { THIS_MONTH } from "./month-sql";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { many, maybeOne, one, pgErrorCode, userCtx, withTx, type Queryable } from "../db";
@@ -126,7 +127,7 @@ const SUMMARY_SELECT = `
   SELECT s.id, s.name, s.description, s.client_id, c.name AS client_name, s.effort, s.source, s.status, s.version, s.updated_at,
          (SELECT count(*)::int FROM ai_runs r
            WHERE r.organization_id = s.organization_id AND r.skill_id = 'custom:' || s.id::text
-             AND r.created_at >= date_trunc('month', now())) AS runs_this_month
+             AND r.created_at >= ${THIS_MONTH}) AS runs_this_month
   FROM custom_skills s
   LEFT JOIN clients c ON c.id = s.client_id`;
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
@@ -185,7 +186,7 @@ export function ProposalForm({
 
 /** Gera o link do cliente e mostra para copiar ou mandar pelo WhatsApp. */
 export function SendProposal({ id, clientName, again }: { id: string; clientName: string; again: boolean }) {
-  const [state, action] = useActionState(sendProposalAction, { status: "idle" });
+  const [state, action] = useServerAction(sendProposalAction);
   const url = state.status === "ok" ? state.data?.url : undefined;
   if (url)
     return (

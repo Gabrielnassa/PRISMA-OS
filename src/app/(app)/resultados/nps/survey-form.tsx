@@ -1,14 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { CopyButton } from "@/components/copy-button";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Alert, Field, Input, Select } from "@/components/ui";
-import type { ActionState } from "@/server/actions";
 import { createSurveyAction } from "../actions";
 
 export function SurveyForm({ clients, clientId }: { clients: Array<{ id: string; name: string }>; clientId: string }) {
-  const [state, action] = useActionState(createSurveyAction, { status: "idle" } as ActionState<{ url: string }>);
+  const [state, action] = useServerAction(createSurveyAction);
   const errors = state.status === "error" ? (state.fieldErrors ?? {}) : {};
   return (
     <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-4">

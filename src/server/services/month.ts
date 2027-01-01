@@ -1,3 +1,4 @@
+import { monthStart, monthStop } from "./month-sql";
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import type { Step } from "@/lib/steps";
 import { z } from "zod";
@@ -48,13 +49,13 @@ export async function monthByClient(auth: AuthContext, month: string): Promise<C
       approved: number;
     }>(
       tx,
-      `WITH mm AS (SELECT $2::date AS start, ($2::date + interval '1 month') AS stop)
+      `WITH mm AS (SELECT $2::date AS month, ${monthStart("$2")} AS start, ${monthStop("$2")} AS stop)
        SELECT c.id, c.name,
               coalesce(p.posts + p.carousels + p.stories + p.videos, 0) AS contracted,
               (SELECT count(*)::int FROM content_items ci, mm WHERE ci.client_id = c.id AND ci.status <> 'archived' AND ci.created_at >= mm.start AND ci.created_at < mm.stop) AS produced,
               (SELECT count(*)::int FROM editorial_items i JOIN editorial_plans pl ON pl.id = i.plan_id, mm
-                 WHERE i.client_id = c.id AND i.format = 'video' AND i.status = 'done' AND pl.month = mm.start) AS videos_done,
-              (SELECT pl.status FROM editorial_plans pl, mm WHERE pl.client_id = c.id AND pl.month = mm.start) AS plan,
+                 WHERE i.client_id = c.id AND i.format = 'video' AND i.status = 'done' AND pl.month = mm.month) AS videos_done,
+              (SELECT pl.status FROM editorial_plans pl, mm WHERE pl.client_id = c.id AND pl.month = mm.month) AS plan,
               (SELECT count(*)::int FROM approvals a WHERE a.client_id = c.id AND a.status = 'pending') AS awaiting,
               (SELECT count(*)::int FROM content_items ci WHERE ci.client_id = c.id AND ci.status IN ('in_review', 'draft', 'rejected')) AS in_review,
               (SELECT count(*)::int FROM content_items ci WHERE ci.client_id = c.id AND ci.status = 'generating') AS generating,
@@ -289,9 +290,9 @@ export async function approvedInMonth(
               (SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1) AS planned_date
        FROM content_items ci JOIN approvals a ON a.content_item_id = ci.id AND a.status = 'approved' AND a.content_version_id = ci.approved_version_id
        WHERE ci.client_id = $1 AND ci.approved_version_id IS NOT NULL AND ci.status <> 'archived'
-         AND a.decided_at >= $2::date AND a.decided_at < ($2::date + interval '1 month')
+         AND a.decided_at >= ${monthStart("$2")} AND a.decided_at < ${monthStop("$2")}
        GROUP BY ci.id
-       ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), max(a.decided_at)::date), ci.title`,
+       ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), (max(a.decided_at) AT TIME ZONE '${AGENCY_TIME_ZONE}')::date), ci.title`,
       [clientId, `${m}-01`],
     );
     return rows.map((r) => ({

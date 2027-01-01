@@ -1,11 +1,11 @@
 "use client";
 
+import { useServerAction } from "@/components/server-action";
 import Link from "next/link";
-import { useActionState } from "react";
+
 import { Alert, Badge, Card, CardHeader, Field, Select, Textarea, buttonClass, formatUsd } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { CopyButton } from "@/components/copy-button";
-import type { ActionState } from "@/server/actions";
 import { runSkillAction, type RunSkillData } from "../actions";
 
 export function RunPanel({
@@ -26,7 +26,7 @@ export function RunPanel({
   providerReady: boolean;
   canCreateContent: boolean;
 }) {
-  const [state, action] = useActionState<ActionState<RunSkillData>, FormData>(runSkillAction, { status: "idle" });
+  const [state, action] = useServerAction<RunSkillData>(runSkillAction);
   const fe = (k: string) => (state.status === "error" ? state.fieldErrors?.[k] : undefined);
   const result = state.status === "ok" ? state.data : undefined;
 

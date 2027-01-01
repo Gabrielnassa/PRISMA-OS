@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Field, Textarea } from "@/components/ui";
 import { answerNpsAction } from "./actions";
@@ -8,7 +8,7 @@ import { answerNpsAction } from "./actions";
 const SCORES = Array.from({ length: 11 }, (_, i) => i);
 
 export function AnswerForm({ token, clientName }: { token: string; clientName: string }) {
-  const [state, action] = useActionState(answerNpsAction, { status: "idle" });
+  const [state, action] = useServerAction(answerNpsAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-6">
       <input type="hidden" name="token" value={token} />

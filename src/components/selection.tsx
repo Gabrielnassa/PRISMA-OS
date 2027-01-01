@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/components/server-action";
 import { createContext, use, useState, useTransition, type ReactNode } from "react";
 import type { ActionState } from "@/server/actions";
 import { Button, cx, fieldClass } from "./ui";
@@ -140,7 +141,7 @@ export function BulkBar({
   const ask = groups.flatMap((g) => g.options).find((o) => o.value === op)?.ask;
   const run = (fn: () => Promise<ActionState<unknown>>) =>
     start(async () => {
-      const r = await fn();
+      const r = await callAction(fn);
       if (r.status === "error") {
         toast("error", r.message);
         setConfirming(false);

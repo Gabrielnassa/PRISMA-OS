@@ -644,7 +644,7 @@ function AccountRow({ a, growth, canConnect }: { a: SocialAccount; growth: Follo
   const g = growth.find((f) => f.network === a.network && f.label === name);
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {}
       {a.avatarUrl ? (
         <img src={a.avatarUrl} alt="" className="size-9 rounded-full object-cover ring-1 ring-line" />
       ) : (

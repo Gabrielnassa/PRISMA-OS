@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/server-action";
 import Link from "next/link";
-import { useActionState } from "react";
+
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { buttonClass, Field, Input, Select, Textarea } from "@/components/ui";
@@ -111,7 +112,7 @@ export function EditLeadForm({ leadId, values, owners }: { leadId: string; value
 }
 
 export function NewLeadForm({ clients, clientId, me }: { clients: Option[]; clientId: string; me: Option }) {
-  const [state, action] = useActionState(createLeadAction, { status: "idle" });
+  const [state, action] = useServerAction(createLeadAction);
   const errors = state.status === "error" ? (state.fieldErrors ?? {}) : {};
   return (
     <ActionForm action={action} state={state} className="grid max-w-3xl gap-4 sm:grid-cols-2">

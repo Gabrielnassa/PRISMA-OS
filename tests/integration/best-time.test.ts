@@ -142,6 +142,12 @@ describe("melhor horário do perfil", () => {
         { match: /media/, reply: () => ({ json: { data: [] } }) },
       ]).fn,
     );
+    // Lê poucas contas por vez: as de outros testes podem estar na frente.
+    await withTx(systemCtx("teste"), (tx) =>
+      tx.query("UPDATE social_accounts SET history_synced_at = now() WHERE id <> $1 AND history_synced_at IS NULL", [
+        id,
+      ]),
+    );
     await syncDuePostHistory(new Date());
     const row = await withTx(systemCtx("teste"), (tx) =>
       maybeOne<{ status: string; history_error: string | null }>(
@@ -160,6 +166,19 @@ describe("melhor horário do perfil", () => {
 });
 
 describe("agendar peças aprovadas", () => {
+  it("duas pessoas confirmando a mesma lista: cada peça é agendada uma vez", async () => {
+    const { owner } = await newOrg();
+    const { id: clientId } = await createClient(owner, { name: "Café" });
+    await account(owner, clientId, "facebook");
+    await approved(owner, clientId, "Pão de queijo às 16h");
+    await approved(owner, clientId, "Café da manhã");
+    const plan = (await schedulePlan(owner, clientId)).map((p) => ({ contentId: p.contentId, when: p.suggestion!.at }));
+    const both = await Promise.all([1, 2].map(() => scheduleApproved(owner, clientId, plan)));
+    expect(both[0]!.scheduled + both[1]!.scheduled).toBe(2);
+    expect(both[0]!.problems.length + both[1]!.problems.length).toBe(2);
+    expect((await listPublications(owner, {})).filter((p) => p.status === "scheduled")).toHaveLength(2);
+  });
+
   it("dá um dia livre a cada peça, agenda as escolhidas e não repete", async () => {
     const { owner } = await newOrg();
     const { id: clientId } = await createClient(owner, { name: "Café" });

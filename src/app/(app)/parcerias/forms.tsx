@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/server-action";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { buttonClass, Field, fieldClass, Input, Select, Textarea } from "@/components/ui";
@@ -123,7 +124,7 @@ function Fields({ values: v, state }: { values: PartnerValues; state: ActionStat
 }
 
 export function NewPartnerForm({ clients, clientId }: { clients: Option[]; clientId: string }) {
-  const [state, action] = useActionState(createPartnerAction, { status: "idle" });
+  const [state, action] = useServerAction(createPartnerAction);
   return (
     <ActionForm action={action} state={state} className="grid max-w-3xl gap-4 sm:grid-cols-2">
       <Field label="Cliente" htmlFor="p-client" className="sm:col-span-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/components/server-action";
 import { useState, useTransition, type ReactNode } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToast, useToastAction } from "@/components/toast";
@@ -99,7 +100,7 @@ export function DropDay({ day, className, children }: { day: string; className?:
         form.set("ids", move.ids);
         form.set("day", day);
         start(async () => {
-          const r = await moveEntryAction({ status: "idle" }, form);
+          const r = await callAction(() => moveEntryAction({ status: "idle" }, form));
           if (r.status !== "idle" && r.message) toast(r.status === "ok" ? "success" : "error", r.message);
         });
       }}

@@ -1,7 +1,8 @@
 "use client";
 
+import { useServerAction } from "@/components/server-action";
 import { useRouter } from "next/navigation";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import {
   CHANNEL_LABELS,
   CHANNELS,
@@ -51,8 +52,8 @@ export function CreateForm({
   initialTitle?: string;
 }) {
   const router = useRouter();
-  const [state, action] = useActionState(createContentAction, { status: "idle" });
-  const [ideasState, ideasAction, ideasPending] = useActionState(suggestIdeasAction, { status: "idle" });
+  const [state, action] = useServerAction(createContentAction);
+  const [ideasState, ideasAction, ideasPending] = useServerAction(suggestIdeasAction);
   const [requestId] = useState(() => uuid());
   const [format, setFormat] = useState<ContentFormat>("carousel");
   const [objective, setObjective] = useState<Objective>("education");

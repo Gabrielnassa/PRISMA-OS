@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 import type { BrandProfile } from "@/lib/brand";
 import { FAMILY_LABELS, TEMPLATE_FAMILIES } from "@/lib/brand";
@@ -52,7 +53,7 @@ export function BrandForm({
   canUpload: boolean;
   instagramReady: boolean;
 }) {
-  const [state, action] = useActionState(saveBrandAction, { status: "idle" });
+  const [state, action] = useServerAction(saveBrandAction);
   // O que mudou depois do último salvamento; `state` é outro objeto a cada envio.
   const [edited, setEdited] = useState<typeof state | null>(null);
   const dirty = edited !== null && (edited === state || state.status === "error");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { systemCtx, withTx } from "../../src/server/db";
 import { ForbiddenError } from "../../src/server/errors";
 import { createClient, getClient, updateBrandProfile } from "../../src/server/services/clients";
 import {
@@ -10,7 +11,12 @@ import {
 } from "../../src/server/services/content";
 import { uploadMedia } from "../../src/server/services/media";
 import { setPackage } from "../../src/server/services/packages";
-import { approveEditorialPlan, currentMonth, proposeEditorialPlan } from "../../src/server/services/editorial";
+import {
+  approveEditorialPlan,
+  currentMonth,
+  proposeEditorialPlan,
+  shiftMonth,
+} from "../../src/server/services/editorial";
 import { approvedInMonth, monthCalendar, clientChecklist, monthByClient } from "../../src/server/services/month";
 import { processNextJob } from "../../src/server/jobs/worker";
 import { addMember, newOrg, samplePng } from "./helpers";
@@ -76,6 +82,17 @@ describe("visão do mês", () => {
     expect(delivered[0]!.plannedDate).toMatch(new RegExp(`^${month}-`));
     rows = await monthByClient(owner, month);
     expect(rows.find((r) => r.clientId === a)).toMatchObject({ approvedThisMonth: 1, inReview: 1 });
+
+    // Aprovada às 22h do último dia (01h do dia 1 em UTC): é deste mês, como no relatório.
+    await withTx(systemCtx("teste"), (tx) =>
+      tx.query(
+        `UPDATE approvals SET decided_at = (($2::date + interval '1 month') AT TIME ZONE 'America/Sao_Paulo') - interval '2 hours' WHERE id = $1`,
+        [approvalId, `${month}-01`],
+      ),
+    );
+    expect((await approvedInMonth(owner, a, month)).map((d) => d.id)).toEqual([pieceId]);
+    expect(await approvedInMonth(owner, a, shiftMonth(month, 1))).toEqual([]);
+    expect((await monthByClient(owner, month)).find((r) => r.clientId === a)).toMatchObject({ approvedThisMonth: 1 });
 
     // Isolamento: outra organização não vê nada.
     const other = await newOrg("Outra");

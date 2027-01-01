@@ -2,7 +2,7 @@
 
 O site roda no plano de hospedagem com Node.js da Hostinger. O banco e os arquivos ficam no Supabase, porque esse plano
 não oferece PostgreSQL e troca a pasta do site a cada atualização. Quem prefere um servidor próprio usa o
-[kit para VPS](../servidor/LEIA-ME.md).
+kit para VPS (pasta `servidor/` do repositório).
 
 **Tempo:** cerca de uma hora, mais a espera do domínio.
 
@@ -36,7 +36,7 @@ npm run hospedar
 Ele pede os dados da parte 1 e o domínio. Depois cria os usuários e as tabelas no banco, cria a pasta privada de arquivos
 e, se você quiser, copia os clientes, as peças e os logins que já existem. Nada muda na instalação atual.
 
-No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ninguém e apague depois de usar:
+No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Guarde em lugar seguro, só com quem vai hospedar, e apague depois do primeiro acesso:
 
 | Arquivo | Uso |
 | --- | --- |
@@ -65,7 +65,7 @@ site liga.
 ## Parte 4: conferir
 
 1. Abra o domínio. Se você copiou os dados, entre com o login de sempre. Numa instalação nova, aparece **Primeiro
-   acesso**: use o código mostrado no fim da parte 2.
+   acesso**: use o código da linha `SETUP_CODE` de `variaveis.env`.
 2. Em **Integrações > Saúde do sistema**, todos os itens devem estar **OK**, menos a IA enquanto não houver chave:
 
 | Item | Se estiver em Atenção |
@@ -75,7 +75,8 @@ site liga.
 | Armazenamento | Confira `SUPABASE_URL` e `SUPABASE_SECRET_KEY`, e se a pasta continua privada |
 | Geração de artes | Os componentes de imagem não rodam nesse plano. Use o kit para VPS |
 
-3. Só depois de tudo OK, desligue o Codespace.
+3. Só depois de tudo OK, guarde `APP_SECRET_KEY` num gerenciador de senhas, apague os dois arquivos da pasta
+   `hospedagem/` e desligue o Codespace.
 
 ## Parte 5: cópia dos arquivos
 
@@ -93,7 +94,7 @@ O backup do Supabase não inclui fotos e vídeos. Para ter uma segunda cópia, e
 | `BACKUP_S3_KEY_ID` e `BACKUP_S3_SECRET` | A chave do passo 2 |
 
 A primeira cópia começa na próxima chamada do Cron Job. O andamento aparece em **Integrações > Saúde do sistema > Cópia
-dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.md), "Cópia dos arquivos".
+dos arquivos**. Para trazer arquivos de volta, veja "Cópia dos arquivos" em `docs/OPERATIONS.md`, no repositório.
 
 ## Como funciona sem um programa sempre ligado
 
@@ -131,8 +132,8 @@ no UptimeRobot, apontando para `https://SEU-DOMINIO/api/health`. O endereço res
 
 A Hostinger monta sites Next.js com a saída "standalone" e roda só essa pasta
 ([documentação](https://docs.hostinger.com/node.js/overview-1/next)). Essa montagem foi reproduzida a partir do zip, e todos
-os roteiros de navegador passaram nela, inclusive as tabelas criadas ao ligar e a geração das artes. Para repetir:
-`scripts/montar-standalone.sh`.
+os roteiros de navegador passaram nela, inclusive as tabelas criadas ao ligar e a geração das artes. Para repetir, no
+repositório: `scripts/montar-standalone.sh`.
 
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a
 API de arquivos do Supabase. A cópia, o primeiro acesso, o envio de imagens, o reinício do site e a tarefa agendada

@@ -554,7 +554,7 @@ export function Brandmark({
       w = h * ratio;
     }
     const left = align === "right" ? x + maxW - w : x;
-    // eslint-disable-next-line @next/next/no-img-element
+
     return (
       <img
         src={logo.dataUri}

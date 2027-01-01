@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { Field, Select, Textarea } from "@/components/ui";
@@ -27,7 +27,7 @@ export function CompareForm({
   objectives: Array<[string, string]>;
   groups: Array<{ ai: string; models: ModelOption[] }>;
 }) {
-  const [state, action] = useActionState(compareAction, { status: "idle" });
+  const [state, action] = useServerAction(compareAction);
   const err = (k: string) => (state.status === "error" ? state.fieldErrors?.[k] : undefined);
   return (
     <ActionForm action={action} state={state} className="grid gap-4 md:grid-cols-3">

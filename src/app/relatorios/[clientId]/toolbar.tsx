@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { CopyButton } from "@/components/copy-button";
 import { Button, buttonClass } from "@/components/ui";
 import { reportLinkAction } from "./actions";
@@ -28,7 +28,7 @@ export function ReportToolbar({
   hasSales: boolean;
   hasGrowth: boolean;
 }) {
-  const [link, create, creating] = useActionState(reportLinkAction, { status: "idle" });
+  const [link, create, creating] = useServerAction(reportLinkAction);
   const url = link.status === "ok" ? link.data?.url : undefined;
   return (
     <div className="sticky top-0 z-10 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur print:hidden">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Button, Field, Input } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useRouter } from "next/navigation";
@@ -34,8 +34,8 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
 }
 
 function Setup() {
-  const [setup, begin] = useActionState(beginTwoFactorAction, { status: "idle" });
-  const [done, confirm] = useActionState(confirmTwoFactorAction, { status: "idle" });
+  const [setup, begin] = useServerAction(beginTwoFactorAction);
+  const [done, confirm] = useServerAction(confirmTwoFactorAction);
   if (done.status === "ok" && done.data)
     return (
       <div className="grid gap-4 p-5">
@@ -81,7 +81,7 @@ function Setup() {
 }
 
 function Manage({ recoveryLeft }: { recoveryLeft: number }) {
-  const [state, action] = useActionState(manageTwoFactorAction, { status: "idle" });
+  const [state, action] = useServerAction(manageTwoFactorAction);
   if (state.status === "ok" && state.data)
     return (
       <div className="grid gap-4 p-5">

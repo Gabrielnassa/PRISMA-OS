@@ -1,11 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { CopyButton } from "@/components/copy-button";
 import { Field, Input } from "@/components/ui";
 import { useToastAction } from "@/components/toast";
-import type { ActionState } from "@/server/actions";
 import { createWebhookAction, saveAppAction, saveSmtpAction, testSmtpAction } from "./actions";
 
 export function AppKeysForm({
@@ -119,7 +118,7 @@ export function SmtpForm({
 }
 
 export function SmtpTestButton() {
-  const [state, action] = useActionState(testSmtpAction, { status: "idle" });
+  const [state, action] = useServerAction(testSmtpAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-2">
       <div>
@@ -133,9 +132,7 @@ export function SmtpTestButton() {
 }
 
 export function WebhookForm({ events }: { events: Array<[string, string]> }) {
-  const [state, action] = useActionState<ActionState<{ secret: string }>, FormData>(createWebhookAction, {
-    status: "idle",
-  });
+  const [state, action] = useServerAction<{ secret: string }>(createWebhookAction);
   const err = (k: string) => (state.status === "error" ? state.fieldErrors?.[k] : undefined);
   return (
     <ActionForm action={action} state={state} resetOnSuccess className="flex flex-col gap-3">

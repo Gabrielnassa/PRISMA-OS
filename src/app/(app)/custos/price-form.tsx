@@ -1,13 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { AI_IDS, AI_INFO } from "@/lib/ai-catalog";
 import { addPriceAction } from "./actions";
 
 export function PriceForm() {
-  const [state, action] = useActionState(addPriceAction, { status: "idle" });
+  const [state, action] = useServerAction(addPriceAction);
   return (
     <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-5 md:grid-cols-3">
       <Field label="IA" htmlFor="p-provider">

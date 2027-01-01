@@ -1,3 +1,4 @@
+import { THIS_MONTH, THIS_MONTH_DAY } from "./month-sql";
 import { z } from "zod";
 import { maybeOne, one, userCtx, withTx, type Queryable } from "../db";
 import { assertCan } from "../authz/permissions";
@@ -244,11 +245,11 @@ export async function getPackageOverview(auth: AuthContext, clientId: string): P
               count(*) FILTER (WHERE format = 'carousel')::int AS carousels,
               count(*) FILTER (WHERE format = 'story')::int AS stories,
               (SELECT count(*)::int FROM editorial_items i JOIN editorial_plans pl ON pl.id = i.plan_id
-                WHERE i.client_id = $1 AND i.format = 'video' AND i.status = 'done' AND pl.month = date_trunc('month', now())::date) AS videos,
+                WHERE i.client_id = $1 AND i.format = 'video' AND i.status = 'done' AND pl.month = ${THIS_MONTH_DAY}) AS videos,
               (SELECT coalesce(sum(coalesce(cost_usd, estimated_cost_usd)), 0)::text FROM ai_runs
-                WHERE client_id = $1 AND created_at >= date_trunc('month', now())) AS spend
+                WHERE client_id = $1 AND created_at >= ${THIS_MONTH}) AS spend
        FROM content_items
-       WHERE client_id = $1 AND status <> 'archived' AND created_at >= date_trunc('month', now())`,
+       WHERE client_id = $1 AND status <> 'archived' AND created_at >= ${THIS_MONTH}`,
       [clientId],
     );
     return {

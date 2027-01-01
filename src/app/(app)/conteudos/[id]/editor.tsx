@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/components/server-action";
 import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -221,7 +222,7 @@ export function ContentEditor({
   function save() {
     setSaveMessage(null);
     startSaving(async () => {
-      const res = await saveVersionAction(contentId, baseVersionId, doc, changeNote);
+      const res = await callAction(() => saveVersionAction(contentId, baseVersionId, doc, changeNote));
       if (res.status === "error") {
         setSaveMessage({ tone: "error", text: res.message });
         return;

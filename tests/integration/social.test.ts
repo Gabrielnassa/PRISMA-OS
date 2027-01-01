@@ -8,6 +8,7 @@ import {
   decideApproval,
   getContent,
   listContents,
+  saveVersion,
   submitForApproval,
 } from "../../src/server/services/content";
 import { appCredentials, listAppStatus, saveAppCredentials } from "../../src/server/services/integration-apps";
@@ -26,6 +27,7 @@ import {
   listPublications,
   readSignedFile,
   refreshMetrics,
+  retryPublication,
   schedulePublications,
 } from "../../src/server/services/publications";
 import { calendarFeedIcs, createCalendarFeed } from "../../src/server/services/calendar-feed";
@@ -393,6 +395,113 @@ describe("publicação", () => {
     expect(await refreshMetrics(owner, igPub.id)).toMatchObject({ likes: 12, comments: 3, reach: 340 });
     // Depois de publicado, o link das imagens não abre mais (arquivos removidos).
     expect(await readSignedFile(igPub.id, "1.jpg", String(Math.floor(Date.now() / 1000) + 60), "x")).toBeNull();
+  });
+
+  it("duas pessoas agendando juntas, ou repetindo depois de uma falha, não põem a peça duas vezes na fila", async () => {
+    const { owner } = await newOrg();
+    const { id: clientId } = await createClient(owner, { name: "Padaria" });
+    await connectMeta(owner, clientId, [PAGES[0]!]);
+    const accounts = await listAccounts(owner, clientId);
+    const accountIds = accounts.map((a) => a.id);
+    const ig = accounts.find((a) => a.network === "instagram")!;
+    const contentId = await approvedCarousel(owner, clientId);
+    const when = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    for (let round = 0; round < 3; round++) {
+      const tries = await Promise.allSettled(
+        [1, 2, 3].map(() => schedulePublications(owner, { contentId, accountIds, when, caption: "" })),
+      );
+      const lost = tries.filter((t) => t.status === "rejected");
+      expect(lost).toHaveLength(2);
+      for (const t of lost) expect(String(t.reason)).toMatch(/Já está na fila/);
+      const queued = (await listPublications(owner, { contentId })).filter((p) => p.status === "scheduled");
+      expect(queued).toHaveLength(accountIds.length);
+      if (round < 2) for (const p of queued) await cancelPublication(owner, p.id);
+    }
+    // O banco recusa mesmo se outro caminho esquecer a checagem.
+    const queued = (await listPublications(owner, { contentId })).find(
+      (p) => p.status === "scheduled" && p.network === "instagram",
+    );
+    await expect(
+      withTx(systemCtx("teste"), (tx) =>
+        tx.query(
+          `INSERT INTO publications (organization_id, client_id, content_item_id, content_version_id, social_account_id, network, account_label, kind, title, scheduled_at)
+           SELECT organization_id, client_id, content_item_id, content_version_id, social_account_id, network, account_label, kind, title, scheduled_at FROM publications WHERE id = $1`,
+          [queued!.id],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "23505" });
+    // Falhou, foi agendada de novo, e alguém clica em "Tentar de novo" na antiga.
+    await withTx(systemCtx("teste"), (tx) =>
+      tx.query("UPDATE publications SET status = 'failed' WHERE id = $1", [queued!.id]),
+    );
+    const again = await schedulePublications(owner, { contentId, accountIds: [ig.id], when, caption: "" });
+    await expect(retryPublication(owner, queued!.id)).rejects.toThrow(/já foi agendada de novo/);
+    await cancelPublication(owner, again.ids[0]!);
+    await retryPublication(owner, queued!.id);
+    expect((await listPublications(owner, { contentId })).find((p) => p.id === queued!.id)!.status).toBe("scheduled");
+  });
+
+  it("peça que mudou depois de aprovada não sai, e conta de outro cliente ou quem só lê não agenda nem move", async () => {
+    const { owner } = await newOrg();
+    const { id: clientId } = await createClient(owner, { name: "Padaria" });
+    const { id: otherId } = await createClient(owner, { name: "Oficina" });
+    await connectMeta(owner, clientId, [PAGES[0]!]);
+    await connectMeta(owner, otherId, [
+      {
+        name: "Oficina",
+        access_token: "page-token-333",
+        picture: { data: { url: "https://x.example/p.jpg" } },
+        id: "333",
+        instagram_business_account: {
+          id: "17841400000000003",
+          username: "oficina",
+          profile_picture_url: "https://x.example/o.jpg",
+        },
+      },
+    ]);
+    const mine = (await listAccounts(owner, clientId)).find((a) => a.network === "instagram")!;
+    const other = (await listAccounts(owner, otherId)).find((a) => a.network === "instagram")!;
+    const contentId = await approvedCarousel(owner, clientId);
+    // 22h em Brasília já é o dia seguinte em UTC: mover conta o dia de Brasília.
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000 - 3 * 3_600_000).toISOString().slice(0, 10);
+    await expect(
+      schedulePublications(owner, { contentId, accountIds: [other.id], when: `${day(3)}T22:00:00-03:00`, caption: "" }),
+    ).rejects.toThrow(/outro cliente/);
+    const { ids } = await schedulePublications(owner, {
+      contentId,
+      accountIds: [mine.id],
+      when: `${day(3)}T22:00:00-03:00`,
+      caption: "",
+    });
+    const viewer = await addMember(owner, "viewer");
+    await expect(movePublicationsToDay(viewer, ids, day(5))).rejects.toBeInstanceOf(ForbiddenError);
+    await movePublicationsToDay(owner, ids, day(5));
+    expect((await listPublications(owner, { contentId }))[0]!.scheduledAt).toBe(
+      new Date(`${day(5)}T22:00:00-03:00`).toISOString(),
+    );
+
+    // Alguém edita a peça depois de agendada.
+    const { current } = await getContent(owner, contentId);
+    const document = structuredClone(current!.document);
+    document.slides[0]!.fields.title = "Texto que ninguém aprovou";
+    const v2 = await saveVersion(owner, contentId, { document, baseVersionId: current!.id });
+    await expect(
+      schedulePublications(owner, { contentId, accountIds: [mine.id], when: "now", caption: "" }),
+    ).rejects.toThrow(/aprovadas/);
+    // Aprovada a versão nova, a antiga que estava na fila não sai mais.
+    const { approvalId } = await submitForApproval(owner, contentId, { versionId: v2.versionId });
+    await decideApproval(owner, approvalId, { decision: "approved", note: "Ok" });
+    const net = fakeFetch([]);
+    setSocialFetch(net.fn);
+    await withTx(systemCtx("teste"), (tx) =>
+      tx.query("UPDATE jobs SET run_after = now() WHERE idempotency_key = $1", [`publish:${ids[0]}`]),
+    );
+    await drain();
+    expect((await listPublications(owner, { contentId }))[0]).toMatchObject({
+      status: "failed",
+      error: expect.stringContaining("não é mais a aprovada"),
+    });
+    expect(net.calls).toHaveLength(0);
   });
 
   it("mudar a pauta de dia leva o prazo e a sugestão; agendada, a peça aparece no dia em que sai", async () => {
