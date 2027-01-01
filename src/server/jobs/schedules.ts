@@ -1,5 +1,6 @@
 import { maybeOne, systemCtx, withTx } from "../db";
 import { dailyAt, everyMinutes } from "@/lib/schedule-time";
+import { checkAlerts } from "../services/alerts";
 import { runMaintenance } from "../services/maintenance";
 import { enqueueDueAdsSyncs } from "../services/ads-sync";
 import { enqueueDueSeoSyncs } from "../services/seo";
@@ -42,6 +43,8 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
   { key: "copia-arquivos", next: everyMinutes(60), startNow: true, run: (now) => copyNewFiles(now) },
   { key: "financeiro", next: dailyAt(6, 40), startNow: true, run: (now) => runFinance(now) },
   { key: "resumo", next: dailyAt(7, 30), run: (now) => sendDigests(now) },
+  // Por último: vê também as falhas das tarefas desta rodada.
+  { key: "alertas", next: everyMinutes(15), startNow: true, run: (now) => checkAlerts(now) },
 ];
 
 /** Uma execução interrompida libera a tarefa depois deste prazo. */

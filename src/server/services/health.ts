@@ -13,7 +13,8 @@ export interface HealthCheck {
   detail: string;
 }
 
-const COPY_CHECK = "Cópia dos arquivos";
+export const COPY_CHECK = "Cópia dos arquivos";
+export const AI_CHECK = "Provedor de IA";
 
 let rendererOk: boolean | null = null;
 
@@ -99,6 +100,6 @@ export async function healthChecks(
   }
   checks.push(rendererCheck());
   const ai = await providerStatus(organizationId);
-  checks.push({ name: "Provedor de IA", ok: ai.configured && !ai.isDemo, detail: ai.detail });
-  return { ok: checks.filter((c) => c.name !== "Provedor de IA" && c.name !== COPY_CHECK).every((c) => c.ok), checks };
+  checks.push({ name: AI_CHECK, ok: ai.configured && !ai.isDemo, detail: ai.detail });
+  return { ok: checks.filter((c) => c.name !== AI_CHECK && c.name !== COPY_CHECK).every((c) => c.ok), checks };
 }
