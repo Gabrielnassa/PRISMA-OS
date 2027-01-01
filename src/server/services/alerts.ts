@@ -36,6 +36,7 @@ const TASK_LABELS: Record<string, string> = {
   campanhas: "Atualização das campanhas",
   seo: "Atualização da busca do Google",
   "historico-posts": "Leitura dos perfis",
+  seguidores: "Leitura dos seguidores",
   concorrentes: "Leitura dos concorrentes",
   "copia-arquivos": "Cópia dos arquivos",
   financeiro: "Mensalidades e vencimentos",

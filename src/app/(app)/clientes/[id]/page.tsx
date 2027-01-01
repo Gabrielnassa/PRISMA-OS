@@ -12,6 +12,7 @@ import { getClientDeletionSummary } from "@/server/services/deletion";
 import { getPackageOverview } from "@/server/services/packages";
 import { currentMonth, getEditorialPlan, shiftMonth } from "@/server/services/editorial";
 import { getDriveLink } from "@/server/services/drive";
+import { StepsCard } from "@/components/steps-card";
 import { approvedInMonth, clientChecklist } from "@/server/services/month";
 import { driveStatus } from "@/server/integrations/google-drive";
 import { providerStatus } from "@/server/ai/gateway";
@@ -54,6 +55,7 @@ import { BrandForm } from "./brand-form";
 import { AddMemoryForm } from "./memory-panel";
 import { BudgetForm, ClientSettingsForm } from "./settings-forms";
 import { ChoosePageForm } from "./redes-panel";
+import { recentFollowers, type FollowerGrowth } from "@/server/services/followers";
 import { clientBestTimes } from "@/server/services/best-time";
 import { BestTimesCard } from "@/components/best-times";
 import { TrafficTab } from "./trafego-tab";
@@ -194,44 +196,7 @@ async function Overview({
   const myCosts = costs?.byClient.find((c) => c.clientId === client.id);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-3">
-      {pendingSteps > 0 && client.status !== "archived" ? (
-        <Card className="lg:col-span-3">
-          <CardHeader
-            title="Primeiros passos"
-            description={`${steps.length - pendingSteps} de ${steps.length} concluídos`}
-          />
-          <ol className="grid gap-px bg-surface-2 sm:grid-cols-2 xl:grid-cols-3 [&>*]:bg-surface">
-            {steps.map((st) => (
-              <li key={st.id}>
-                <Link
-                  href={st.href}
-                  className="flex h-full items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface"
-                >
-                  <span
-                    aria-hidden
-                    className={
-                      st.done
-                        ? "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok/15 text-xs text-ok"
-                        : "mt-0.5 size-5 shrink-0 rounded-full border border-control"
-                    }
-                  >
-                    {st.done ? "✓" : null}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={st.done ? "block text-base text-muted" : "block text-base font-medium text-fg"}>
-                      {st.label}
-                    </span>
-                    <span className="block text-sm text-muted">
-                      <span className="sr-only">{st.done ? "Pronto: " : "Pendente: "}</span>
-                      {st.hint}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      ) : null}
+      {pendingSteps > 0 && client.status !== "archived" ? <StepsCard steps={steps} className="lg:col-span-3" /> : null}
       <Card className="lg:col-span-2">
         <CardHeader
           title="Perfil da marca"
@@ -668,7 +633,9 @@ const PROVIDER_GROUPS: Array<{ provider: SocialAppProvider; title: string; netwo
   },
 ];
 
-function AccountRow({ a, canConnect }: { a: SocialAccount; canConnect: boolean }) {
+function AccountRow({ a, growth, canConnect }: { a: SocialAccount; growth: FollowerGrowth[]; canConnect: boolean }) {
+  const name = a.username ? `@${a.username.replace(/^@/, "")}` : a.displayName;
+  const g = growth.find((f) => f.network === a.network && f.label === name);
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -685,13 +652,19 @@ function AccountRow({ a, canConnect }: { a: SocialAccount; canConnect: boolean }
         <div className="truncate text-sm text-muted">
           {a.profileUrl ? (
             <a href={a.profileUrl} target="_blank" rel="noreferrer" className="hover:text-fg hover:underline">
-              {a.username ? `@${a.username.replace(/^@/, "")}` : a.displayName}
+              {name}
             </a>
           ) : (
-            a.displayName
+            name
           )}
           {a.connectedByName ? ` · conectada por ${a.connectedByName} ${formatRelative(a.connectedAt)}` : ""}
         </div>
+        {g ? (
+          <div className="text-sm text-muted">
+            {g.followers.toLocaleString("pt-BR")} {g.network === "youtube" ? "inscritos" : "seguidores"}
+            {g.change ? `, ${g.change > 0 ? "+" : ""}${g.change.toLocaleString("pt-BR")} em 30 dias` : ""}
+          </div>
+        ) : null}
         {a.status !== "active" && a.lastError ? <div className="mt-0.5 text-sm text-danger">{a.lastError}</div> : null}
       </div>
       {canConnect ? (
@@ -723,7 +696,8 @@ async function RedesTab({
   archived: boolean;
 }) {
   const canConnect = can(auth.role, "social.connect") && !archived;
-  const [accounts, ready, pubs, pending, feed, times] = await Promise.all([
+  const [growth, accounts, ready, pubs, pending, feed, times] = await Promise.all([
+    recentFollowers(auth, clientId),
     listAccounts(auth, clientId),
     Promise.all(
       SOCIAL_APP_PROVIDERS.map(
@@ -755,7 +729,7 @@ async function RedesTab({
               {mine.length ? (
                 <ul className="divide-y divide-line">
                   {mine.map((a) => (
-                    <AccountRow key={a.id} a={a} canConnect={canConnect} />
+                    <AccountRow key={a.id} a={a} growth={growth} canConnect={canConnect} />
                   ))}
                 </ul>
               ) : (

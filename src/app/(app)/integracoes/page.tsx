@@ -211,7 +211,9 @@ export default async function IntegrationsPage({
         </Link>
       </p>
 
-      <SectionTitle className="mt-10">Redes sociais</SectionTitle>
+      <div id="redes" className="mt-10 scroll-mt-16">
+        <SectionTitle>Redes sociais</SectionTitle>
+      </div>
       {apps ? (
         <div className="grid gap-6 lg:grid-cols-3">
           {apps

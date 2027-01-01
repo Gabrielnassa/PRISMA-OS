@@ -79,3 +79,51 @@ test("concorrentes: cadastro sem conta conectada diz o que falta; anúncio visto
   await expect(ad).toContainText("fora do ar em");
   await sound(page);
 });
+
+test("proposta: monta, o cliente aceita pelo link e vira contrato", async ({ page, browser }) => {
+  await login(page);
+  await page.goto("/financeiro");
+  await page.getByRole("link", { name: "Propostas" }).click();
+  await page.getByRole("link", { name: "Nova proposta" }).first().click();
+  await page.getByLabel("Nome na proposta").fill("Loja da Proposta");
+  await page.getByLabel("Item 1: o que é").fill("12 posts por mês");
+  await page.getByLabel("Item 1: valor em reais").fill("1.500,00");
+  await page.getByRole("button", { name: "Incluir item" }).click();
+  await page.getByLabel("Item 2: o que é").fill("Ensaio de fotos");
+  await page.getByLabel("Item 2: valor em reais").fill("abc");
+  await page.getByLabel("Item 2: cobrança").selectOption("unico");
+  await page.getByRole("button", { name: "Criar proposta" }).click();
+  // Um erro não apaga o que foi digitado.
+  await expect(page.getByText("Informe o valor de cada item.")).toBeVisible();
+  await expect(page.getByLabel("Item 1: o que é")).toHaveValue("12 posts por mês");
+  await expect(page.getByLabel("Item 2: cobrança")).toHaveValue("unico");
+  await page.getByLabel("Item 2: valor em reais").fill("900");
+  await page.getByRole("button", { name: "Criar proposta" }).click();
+  await expect(page).toHaveURL(/\/financeiro\/propostas\/[0-9a-f-]{36}$/);
+  await sound(page);
+  await page.getByRole("button", { name: "Gerar link para o cliente" }).click();
+  const link = await page.getByText(/\/proposta\/[A-Za-z0-9_-]{20,}/).innerText();
+
+  const visitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phone = await visitor.newPage();
+  await phone.goto(link);
+  await expect(phone.getByRole("heading", { name: "Proposta e contrato" })).toBeVisible();
+  await sound(phone);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await phone.getByLabel("Seu nome completo").fill("Maria Souza");
+  await phone.getByLabel("CPF ou CNPJ").fill("111.111.111-11");
+  await phone.getByLabel("Li a proposta").check();
+  await phone.getByRole("button", { name: "Aceitar a proposta" }).click();
+  await expect(phone.getByText("CPF ou CNPJ inválido.")).toBeVisible();
+  await phone.getByLabel("CPF ou CNPJ").fill("529.982.247-25");
+  await phone.getByLabel("Li a proposta").check();
+  await phone.getByRole("button", { name: "Aceitar a proposta" }).click();
+  await expect(phone.getByText("Proposta aceita.")).toBeVisible();
+  await visitor.close();
+
+  await page.reload();
+  await expect(page.getByText("Maria Souza, em")).toBeVisible();
+  await page.getByRole("button", { name: "Criar contrato" }).click();
+  await page.getByRole("link", { name: "Ver o contrato no Financeiro" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Loja da Proposta" })).toContainText("1.500,00, todo dia");
+});

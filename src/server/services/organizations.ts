@@ -10,6 +10,8 @@ import { audit, userActor } from "./audit";
 
 export const OrgSettingsSchema = z.object({
   requireDistinctApprover: z.boolean().default(false),
+  /** A administração escondeu o guia de primeiros passos do Início. */
+  firstStepsHidden: z.boolean().default(false),
 });
 export type OrgSettings = z.infer<typeof OrgSettingsSchema>;
 

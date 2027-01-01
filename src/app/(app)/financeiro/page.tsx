@@ -119,7 +119,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Financeiro"
         description="Controle interno. O PRISMA não cobra o cliente nem recebe pagamento: marque aqui o que entrou."
-        actions={<LinkButton href="/financeiro/contratos">Contratos</LinkButton>}
+        actions={
+          <>
+            <LinkButton href="/financeiro/propostas" variant="secondary">
+              Propostas
+            </LinkButton>
+            <LinkButton href="/financeiro/contratos">Contratos</LinkButton>
+          </>
+        }
       />
       <nav aria-label="Mês" className="mb-5 flex items-center gap-4 text-base">
         <Link href={href(shiftMonth(month, -1))} className="text-accent hover:underline">

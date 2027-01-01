@@ -26,6 +26,8 @@ test("interface utilizável no celular, sem rolagem horizontal", async ({ page }
     "/concorrentes",
     "/financeiro",
     "/financeiro/contratos",
+    "/financeiro/propostas",
+    "/financeiro/propostas/nova",
     "/leads",
     "/leads/novo",
     "/leads/importar",

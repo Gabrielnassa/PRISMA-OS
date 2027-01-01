@@ -241,7 +241,7 @@ export async function listContracts(auth: AuthContext): Promise<Contract[]> {
   }));
 }
 
-const isoDate = (message: string) =>
+export const isoDate = (message: string) =>
   z
     .string()
     .trim()
@@ -249,7 +249,7 @@ const isoDate = (message: string) =>
       (v) => /^20\d{2}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v,
       message,
     );
-const money = (message: string) =>
+export const money = (message: string) =>
   z
     .union([z.string(), z.number()])
     .transform((v) => parseAmount(v))
@@ -284,7 +284,7 @@ const ExpenseSchema = z.object({
   monthly: z.boolean().default(false),
 });
 
-function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
+export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
   const p = schema.safeParse(input);
   if (p.success) return p.data;
   const fieldErrors: Record<string, string> = {};
@@ -334,7 +334,7 @@ export async function saveContract(
   now = new Date(),
 ): Promise<void> {
   assertCan(auth.role, "finance.manage");
-  const c = parse(ContractSchema, raw);
+  const c = parseInput(ContractSchema, raw);
   const day = today(now);
   await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
@@ -363,7 +363,7 @@ export async function saveContract(
 
 export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>): Promise<void> {
   assertCan(auth.role, "finance.manage");
-  const c = parse(ChargeSchema, raw);
+  const c = parseInput(ChargeSchema, raw);
   await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, c.clientId);
     const row = await one<{ id: string }>(
@@ -395,7 +395,7 @@ export async function changeCharge(
   assertCan(auth.role, "finance.manage");
   const paidOn =
     op === "pagar"
-      ? parse(z.object({ paidOn: isoDate("Data inválida.") }), { paidOn: opts.paidOn || today(now) }).paidOn
+      ? parseInput(z.object({ paidOn: isoDate("Data inválida.") }), { paidOn: opts.paidOn || today(now) }).paidOn
       : null;
   if (paidOn && paidOn > today(now))
     throw new ValidationError("A data do pagamento não pode ser no futuro.", { paidOn: "Use hoje ou antes." });
@@ -430,7 +430,7 @@ export async function changeCharge(
 
 export async function addExpense(auth: AuthContext, raw: z.input<typeof ExpenseSchema>): Promise<void> {
   assertCan(auth.role, "finance.manage");
-  const x = parse(ExpenseSchema, raw);
+  const x = parseInput(ExpenseSchema, raw);
   await withTx(userCtx(auth.userId), async (tx) => {
     if (x.clientId) await requireClient(tx, auth, x.clientId);
     const row = await one<{ id: string }>(

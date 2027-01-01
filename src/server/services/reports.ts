@@ -10,6 +10,8 @@ import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { renderSlide, svgToPng } from "../render/engine";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
+import { shiftMonth } from "./editorial";
+import { followerGrowth, type FollowerGrowth } from "./followers";
 import { loadImagesForRender } from "./media";
 import { publicBase } from "./integration-apps";
 import type { PartnerKind } from "@/lib/partners";
@@ -64,6 +66,8 @@ export interface MonthlyReport {
     views: number;
     withMetrics: number;
   };
+  /** Seguidores dos perfis ligados; vazio sem leitura no mês. */
+  followers: FollowerGrowth[];
   approvals: { approved: number; adjustments: number; avgHours: number | null; byClient: number };
   editorial: { planned: number; done: number; approved: boolean };
   /** Anúncios e leads do mês; `null` quando não entram (sem dados, sem permissão ou link sem eles). */
@@ -257,6 +261,7 @@ async function buildReport(
      FROM editorial_plans pl LEFT JOIN editorial_items i ON i.plan_id = pl.id WHERE pl.client_id = $1 AND pl.month = $2::date GROUP BY pl.status`,
     [clientId, start],
   );
+  const followers = await followerGrowth(tx, clientId, start, `${shiftMonth(month, 1)}-01`);
   const sales = show.ads || show.leads ? await salesOf(tx, clientId, start) : { ads: null, leads: null };
   const growth = show.seo || show.partners ? await growthOf(tx, clientId, start) : { seo: null, partners: null };
   const totals = { likes: 0, comments: 0, shares: 0, saves: 0, reach: 0, views: 0, withMetrics: 0 };
@@ -296,6 +301,7 @@ async function buildReport(
       metrics: p.metrics,
     })),
     totals,
+    followers,
     approvals: {
       approved: ap.approved,
       adjustments: ap.adjustments,

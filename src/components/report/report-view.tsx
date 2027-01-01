@@ -37,6 +37,14 @@ function versus(now: number, before: number | undefined): string {
   return `${fmt(now)} (${fmt(Math.abs(change))}% a ${change > 0 ? "mais" : "menos"} que no mês anterior)`;
 }
 
+/** " (120 a mais desde 30/12)". */
+function followersChange(f: MonthlyReport["followers"][number]): string {
+  if (f.change === null || !f.since) return "";
+  const since = date(`${f.since}T12:00:00Z`);
+  if (f.change === 0) return ` (igual a ${since})`;
+  return ` (${fmt(Math.abs(f.change))} a ${f.change > 0 ? "mais" : "menos"} desde ${since})`;
+}
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-line py-2">
@@ -178,6 +186,21 @@ export function ReportView({
           <p className="mt-2 text-base text-muted">Nenhuma publicação feita pelo sistema neste mês.</p>
         )}
       </section>
+
+      {r.followers.length ? (
+        <section data-dia className="mt-10 break-inside-avoid">
+          <h2 className="text-md font-semibold text-fg">Crescimento dos perfis</h2>
+          <dl className="mt-3 border-t border-line text-base">
+            {r.followers.map((f) => (
+              <Row
+                key={`${f.network}-${f.label}`}
+                label={`${NETWORK_LABELS[f.network]}${f.label ? `, ${f.label}` : ""}`}
+                value={`${fmt(f.followers)} ${f.network === "youtube" ? "inscritos" : "seguidores"}${followersChange(f)}`}
+              />
+            ))}
+          </dl>
+        </section>
+      ) : null}
 
       <section className="mt-10 grid break-inside-avoid gap-3 sm:grid-cols-3">
         <Kpi

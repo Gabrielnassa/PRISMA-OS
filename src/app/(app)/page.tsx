@@ -32,6 +32,10 @@ import {
   formatUsd,
 } from "@/components/ui";
 import { FilterForm } from "@/components/filter-form";
+import { InlineAction } from "@/components/inline-action";
+import { StepsCard } from "@/components/steps-card";
+import { firstSteps } from "@/server/services/first-steps";
+import { hideFirstStepsAction } from "./actions";
 import { NeedsYou } from "@/components/needs-you";
 import { assessAll } from "@/server/services/consultant";
 import { badFindings } from "@/server/services/digest";
@@ -89,7 +93,8 @@ export default async function DashboardPage({
   const channel = oneOf<Channel>(CHANNELS, sp.canal);
   const status = oneOf<ContentStatus>(CONTENT_STATUSES, sp.status);
   const month = currentMonth();
-  const [assessments, data, months, tasks, upcoming, failedPubs] = await Promise.all([
+  const [steps, assessments, data, months, tasks, upcoming, failedPubs] = await Promise.all([
+    firstSteps(auth),
     assessAll(auth),
     getDashboard(auth, { clientId, period, channel, status }),
     monthByClient(auth, month),
@@ -109,7 +114,7 @@ export default async function DashboardPage({
         actions={can(auth.role, "content.create") ? <LinkButton href="/criar">Criar conteúdo</LinkButton> : null}
       />
 
-      {!provider.configured ? (
+      {!provider.configured && !steps ? (
         <div className="mb-8">
           <Alert tone="warning" title="IA não conectada">
             Conecte uma chave em{" "}
@@ -127,14 +132,24 @@ export default async function DashboardPage({
         </div>
       ) : null}
 
-      {clients.length === 0 ? (
-        <EmptyState
-          title="Nenhum cliente ainda"
-          description="Cadastre o primeiro cliente para começar."
-          action={
-            can(auth.role, "client.create") ? <LinkButton href="/clientes">Cadastrar cliente</LinkButton> : undefined
-          }
+      {steps ? (
+        <StepsCard
+          steps={steps}
+          className="mb-10"
+          actions={<InlineAction action={hideFirstStepsAction} fields={{}} label="Esconder" />}
         />
+      ) : null}
+
+      {clients.length === 0 ? (
+        steps ? null : (
+          <EmptyState
+            title="Nenhum cliente ainda"
+            description="Cadastre o primeiro cliente para começar."
+            action={
+              can(auth.role, "client.create") ? <LinkButton href="/clientes">Cadastrar cliente</LinkButton> : undefined
+            }
+          />
+        )
       ) : (
         <>
           <NeedsYou items={badFindings(assessments).filter((a) => !clientId || a.client.clientId === clientId)} />

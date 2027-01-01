@@ -8,6 +8,7 @@ import { sendDigests } from "../services/digest";
 import { syncDueCompetitors } from "../services/competitors";
 import { runFinance } from "../services/finance";
 import { copyNewFiles } from "../services/file-copies";
+import { syncFollowers } from "../services/followers";
 import { syncDuePostHistory } from "../services/best-time";
 
 /**
@@ -39,6 +40,7 @@ export const SCHEDULED_TASKS: ScheduledTask[] = [
     run: async (now) => ({ enqueued: await enqueueDueSeoSyncs(now) }),
   },
   { key: "historico-posts", next: everyMinutes(60), startNow: true, run: (now) => syncDuePostHistory(now) },
+  { key: "seguidores", next: everyMinutes(60), startNow: true, run: (now) => syncFollowers(now) },
   { key: "concorrentes", next: everyMinutes(60), startNow: true, run: (now) => syncDueCompetitors(now) },
   { key: "copia-arquivos", next: everyMinutes(60), startNow: true, run: (now) => copyNewFiles(now) },
   { key: "financeiro", next: dailyAt(6, 40), startNow: true, run: (now) => runFinance(now) },

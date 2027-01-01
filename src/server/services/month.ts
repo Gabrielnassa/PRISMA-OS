@@ -1,3 +1,4 @@
+import type { Step } from "@/lib/steps";
 import { z } from "zod";
 import { many, one, userCtx, withTx } from "../db";
 import type { AuthContext } from "../auth/types";
@@ -131,21 +132,13 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
   });
 }
 
-export interface ChecklistStep {
-  id: "brand" | "logo" | "photos" | "package" | "editorial" | "ai";
-  label: string;
-  done: boolean;
-  hint: string;
-  href: string;
-}
-
 /** O que falta para o cliente começar a produzir sem atrito (exibido até tudo estar pronto). */
 export async function clientChecklist(
   auth: AuthContext,
   clientId: string,
   month: string,
   brandPercent: number,
-): Promise<ChecklistStep[]> {
+): Promise<Step[]> {
   const m = MonthSchema.parse(month);
   const r = await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);

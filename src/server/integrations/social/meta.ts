@@ -333,6 +333,16 @@ export async function instagramMetrics(o: { mediaId: string; token: string; vers
   return m;
 }
 
+/** Seguidores do perfil do Instagram ou da Página; nulo quando a Meta não informa. */
+export async function metaFollowers(o: { id: string; token: string; version: string }): Promise<number | null> {
+  const r = await call<{ followers_count?: number }>(
+    `${graph(o.version, o.id)}?fields=followers_count`,
+    { headers: { Authorization: `Bearer ${o.token}` } },
+    "ler os seguidores",
+  );
+  return typeof r.followers_count === "number" ? r.followers_count : null;
+}
+
 /** Um post já publicado no perfil, com o que basta para comparar horários. */
 export interface HistoryPost {
   externalId: string;

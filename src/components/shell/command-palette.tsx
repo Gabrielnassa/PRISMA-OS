@@ -36,6 +36,7 @@ const PAGES: Hit[] = [
   ["Integrações", "/integracoes"],
   ["Financeiro", "/financeiro"],
   ["Contratos e mensalidades", "/financeiro/contratos"],
+  ["Propostas", "/financeiro/propostas"],
   ["Custos", "/custos"],
   ["Equipe", "/usuarios"],
   ["Atividade", "/historico"],

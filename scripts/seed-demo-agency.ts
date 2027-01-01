@@ -2,6 +2,7 @@ import { addDays, dateInTimeZone } from "../src/lib/ads/dates";
 import type { AuthContext } from "../src/server/auth/types";
 import { systemCtx, withTx } from "../src/server/db";
 import { addCompetitorAd, createCompetitor } from "../src/server/services/competitors";
+import { blankProposal, saveProposal, sendProposal } from "../src/server/services/proposals";
 import { addCharge, addExpense, changeCharge, getFinanceMonth, saveContract } from "../src/server/services/finance";
 
 /**
@@ -76,4 +77,40 @@ export async function seedDemoCompetitors(auth: AuthContext, clients: Map<string
         seenOn: addDays(today, -4),
       });
   }
+}
+
+/** Seguidores por dia dos últimos dois meses, para o relatório mostrar o crescimento. */
+export async function seedDemoFollowers(auth: AuthContext, clients: Map<string, string>): Promise<void> {
+  const profiles: Array<[string, string, number, number]> = [
+    ["instagram", "@clinicabemviver", 4820, 7],
+    ["facebook", "Clínica Bem Viver", 2310, 1],
+  ];
+  await withTx(systemCtx("seed.followers"), async (tx) => {
+    for (const [network, label, followers, perDay] of profiles)
+      await tx.query(
+        `INSERT INTO follower_days (organization_id, client_id, network, external_id, day, label, followers)
+         SELECT $1, $2, $3, 'demo', $4::date - n, $5, $6 - n * $7 FROM generate_series(0, 60) n`,
+        [auth.organizationId, clients.get("Clínica Bem Viver")!, network, day(), label, followers, perDay],
+      );
+  });
+}
+
+/** Uma proposta com o cliente e um rascunho. */
+export async function seedDemoProposals(auth: AuthContext): Promise<void> {
+  const create = async (clientName: string, items: Array<[string, string, boolean]>) => {
+    const blank = await blankProposal(auth);
+    return saveProposal(auth, null, {
+      ...blank.content,
+      clientName,
+      validUntil: blank.validUntil,
+      items: items.map(([description, amount, monthly]) => ({ description, amount, monthly })),
+    });
+  };
+  const { id } = await create("Escola Arco-Íris (exemplo)", [
+    ["12 posts e 8 stories por mês no Instagram", "1900", true],
+    ["Gestão de anúncios na Meta", "900", true],
+    ["Ensaio de fotos na escola", "1200", false],
+  ]);
+  await sendProposal(auth, id);
+  await create("Pet Shop Exemplo", [["8 posts por mês", "1100", true]]);
 }

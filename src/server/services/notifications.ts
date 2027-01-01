@@ -172,3 +172,35 @@ export async function notifyAdActionDecided(o: {
     }),
   );
 }
+
+/** Resposta do cliente a uma proposta: avisa a administração. */
+export async function notifyProposalDecided(o: {
+  organizationId: string;
+  proposalId: string;
+  clientName: string;
+  accepted: boolean;
+  by: string;
+  note: string;
+}): Promise<void> {
+  await safe(async () => {
+    const admins = await withTx(systemCtx("notify.admins"), (tx) =>
+      many<{ user_id: string }>(
+        tx,
+        "SELECT user_id FROM memberships WHERE organization_id = $1 AND deactivated_at IS NULL AND role IN ('owner', 'admin')",
+        [o.organizationId],
+      ),
+    );
+    const ids = admins.map((a) => a.user_id);
+    const title = `Proposta ${o.accepted ? "aceita" : "recusada"}: ${o.clientName}`;
+    const body = o.accepted
+      ? `Aceita por ${o.by}. Falta criar o contrato no Financeiro.`
+      : `Recusada por ${o.by}.${o.note ? ` Motivo: ${o.note}` : ""}`;
+    const href = `/financeiro/propostas/${o.proposalId}`;
+    await notifyUsers(o.organizationId, ids, { kind: "proposal.decided", title, body, href });
+    await queueEmail(o.organizationId, {
+      to: await emailsOf(o.organizationId, ids),
+      subject: title,
+      text: `${body}\n\nVer a proposta: ${link(href)}`,
+    });
+  });
+}
