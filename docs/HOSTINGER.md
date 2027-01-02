@@ -6,6 +6,9 @@ kit para VPS (pasta `servidor/` do repositório).
 
 **Tempo:** cerca de uma hora, mais a espera do domínio.
 
+**O caminho mais simples está no próprio zip:** abra o `COMECE-AQUI.html` com dois cliques. Ele mostra o passo a passo, gera
+o arquivo de configuração e dispensa terminal. As partes abaixo são a referência completa.
+
 ## Parte 1: Supabase
 
 1. Crie uma conta em supabase.com e um projeto. Em **Region**, escolha **South America (São Paulo)**: não dá para trocar
@@ -26,22 +29,28 @@ sócio.
 
 ## Parte 2: preparar
 
-No Terminal do Codespace, com o PRISMA atualizado (este passo não está no zip: quem tem só o arquivo pede a quem cuida do
-repositório para rodar e mandar os dois arquivos por um canal seguro):
+### Instalação nova (pelo zip)
+
+1. Abra o `COMECE-AQUI.html`, que está dentro do zip, e preencha com os dados da parte 1 e o domínio. A página funciona
+   sem internet: nada do que é digitado sai do computador.
+2. Baixe o `variaveis.env`. Ele contém senhas: guarde uma cópia num gerenciador de senhas.
+3. Copie da página o comando do Cron Job e o código do primeiro acesso. Os dois também ficam dentro do arquivo.
+
+Quando o site liga pela primeira vez, ele usa `SUPABASE_ADMIN_URL` para criar os usuários do banco, as tabelas e a pasta
+privada de arquivos. Depois do primeiro acesso, apague essa variável: o site não precisa mais dela.
+
+### Levar os dados de uma instalação atual
+
+Para copiar os clientes, as peças e os logins do Codespace, use o comando abaixo no Terminal dele, com o PRISMA atualizado.
+Este passo não está no zip:
 
 ```
 npm run hospedar
 ```
 
-Ele pede os dados da parte 1 e o domínio. Depois cria os usuários e as tabelas no banco, cria a pasta privada de arquivos
-e, se você quiser, copia os clientes, as peças e os logins que já existem. Nada muda na instalação atual.
-
-No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Guarde em lugar seguro, só com quem vai hospedar, e apague depois do primeiro acesso:
-
-| Arquivo | Uso |
-| --- | --- |
-| `variaveis.env` | Configuração do site |
-| `tarefa-agendada.txt` | Comando do Cron Job |
+Ele pede os mesmos dados, prepara o banco e faz a cópia. Nada muda na instalação atual. No fim, a pasta `hospedagem/` tem
+dois arquivos com senhas: `variaveis.env` (configuração do site) e `tarefa-agendada.txt` (comando do Cron Job). Passe os
+dois por um canal seguro e apague depois do primeiro acesso.
 
 ## Parte 3: Hostinger
 
@@ -56,8 +65,8 @@ No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Guarde em lugar segu
    ligar.
 4. Publique. Na primeira vez, o build leva alguns minutos.
 5. Conecte o domínio e espere o HTTPS ficar ativo.
-6. Em **Avançado > Cron Jobs**, crie uma tarefa personalizada com o comando de `tarefa-agendada.txt`, no menor intervalo
-   que o plano permitir (o ideal é a cada 5 minutos ou menos).
+6. Em **Avançado > Cron Jobs**, crie uma tarefa personalizada com o comando da parte 2, no menor intervalo que o
+   plano permitir (o ideal é a cada 5 minutos ou menos).
 
 Para atualizar com o zip, envie o arquivo novo no mesmo site e publique. Pelo Git, com a atualização automática ligada, cada mudança aprovada no `main` vai para o ar sozinha. O banco é atualizado quando o
 site liga.
@@ -70,13 +79,13 @@ site liga.
 
 | Item | Se estiver em Atenção |
 | --- | --- |
-| Atualização do banco | Confira `MIGRATION_DATABASE_URL`. O detalhe do erro aparece ali |
+| Atualização do banco | O detalhe do erro aparece ali e em **Runtime Logs**, na Hostinger, na linha `startup.database` |
 | Worker de tarefas | O Cron Job não está chamando o site. Confira o comando e o domínio |
 | Armazenamento | Confira `SUPABASE_URL` e `SUPABASE_SECRET_KEY`, e se a pasta continua privada |
 | Geração de artes | Os componentes de imagem não rodam nesse plano. Use o kit para VPS |
 
-3. Só depois de tudo OK, guarde `APP_SECRET_KEY` num gerenciador de senhas, apague os dois arquivos da pasta
-   `hospedagem/` e desligue o Codespace.
+3. Só depois de tudo OK, apague `SUPABASE_ADMIN_URL` das variáveis (se existir), confira se `APP_SECRET_KEY` está num
+   gerenciador de senhas e apague os arquivos com senhas. Se os dados vieram do Codespace, desligue-o.
 
 ## Parte 5: cópia dos arquivos
 
@@ -133,7 +142,7 @@ no UptimeRobot, apontando para `https://SEU-DOMINIO/api/health`. O endereço res
 A Hostinger monta sites Next.js com a saída "standalone" e roda só essa pasta
 ([documentação](https://docs.hostinger.com/node.js/overview-1/next)). Essa montagem foi reproduzida a partir do zip, e todos
 os roteiros de navegador passaram nela, inclusive as tabelas criadas ao ligar e a geração das artes. Para repetir, no
-repositório: `scripts/montar-standalone.sh`.
+repositório: `scripts/montar-zip.sh` e `scripts/montar-standalone.sh`.
 
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a
 API de arquivos do Supabase. A cópia, o primeiro acesso, o envio de imagens, o reinício do site e a tarefa agendada

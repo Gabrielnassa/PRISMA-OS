@@ -29,6 +29,8 @@ next-env.d.ts
 
 # Hospedagem sem VPS (senhas)
 /hospedagem/
+variaveis.env
+/prisma-hostinger.zip
 /.e2e-storage*/
 
 # Cópias de trabalho de sessões paralelas

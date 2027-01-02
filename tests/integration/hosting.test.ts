@@ -7,6 +7,8 @@ import { waitForWorkerRun } from "../../src/server/jobs/kick";
 import { enqueueJob } from "../../src/server/jobs/queue";
 import { runDueTasks, type ScheduledTask } from "../../src/server/jobs/schedules";
 import { copyDatabase, copyFiles } from "../../src/server/ops/copy-installation";
+import { ensureRoles, withUser } from "../../src/server/ops/managed-database";
+import { prepareDatabase, startupState } from "../../src/server/ops/startup";
 import { healthChecks } from "../../src/server/services/health";
 import { resetSetupCache, runSetup, setupAvailable } from "../../src/server/services/setup";
 import { createClient } from "../../src/server/services/clients";
@@ -211,6 +213,95 @@ describe("mudança de servidor", () => {
     } finally {
       await c.end();
     }
+  });
+});
+
+describe("instalação pelo zip, sem terminal", () => {
+  const OWNER = "prisma_teste_zip_dono";
+  const APP = "prisma_teste_zip_site";
+  const ownerUrl = withUser(COPY_MIGRATION_URL, OWNER, "dono-1");
+  const appUrl = withUser(COPY_MIGRATION_URL, APP, "site-1");
+  const asAdmin = async (run: (c: pg.Client) => Promise<unknown>) => {
+    const c = new pg.Client({ connectionString: COPY_MIGRATION_URL });
+    await c.connect();
+    await run(c).finally(() => c.end());
+  };
+  const dropRoles = () =>
+    asAdmin(async (c) => {
+      for (const role of [OWNER, APP])
+        if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role])).rowCount) {
+          await c.query(`GRANT ${role} TO CURRENT_USER`);
+          await c.query(`DROP OWNED BY ${role} CASCADE`);
+          await c.query(`DROP ROLE ${role}`);
+        }
+    });
+
+  it("o site cria os usuários e as tabelas ao ligar, e ligar de novo não muda nada", async () => {
+    await dropRoles();
+    await emptyDatabase(COPY_MIGRATION_URL);
+    try {
+      const opts = { adminUrl: COPY_MIGRATION_URL, ownerUrl, appUrl };
+      // Dois processos ligando juntos: só um cria, e nenhum falha.
+      expect((await Promise.all([ensureRoles(opts), ensureRoles(opts)])).sort()).toEqual([false, true]);
+      expect(await ensureRoles(opts)).toBe(false);
+      // Variáveis geradas de novo: as senhas novas passam a valer.
+      const again = { ...opts, ownerUrl: withUser(ownerUrl, OWNER, "dono-2"), appUrl: withUser(appUrl, APP, "site-2") };
+      expect(await ensureRoles(again)).toBe(true);
+      await expect(ensureRoles({ ...opts, appUrl: ownerUrl })).rejects.toThrow(/usuários diferentes/);
+
+      // Neste servidor de testes o papel prisma_app já existe e é de outro usuário.
+      await asAdmin((c) => c.query(`GRANT prisma_app TO ${OWNER} WITH ADMIN OPTION`));
+      const fake = fakeSupabaseStorage({ secretKey: "sb_secret_chave-de-teste-0123456789" });
+      vi.stubGlobal("fetch", fake.fetch);
+      setEnv({
+        MIGRATE_ON_START: "true",
+        SUPABASE_ADMIN_URL: COPY_MIGRATION_URL,
+        MIGRATION_DATABASE_URL: again.ownerUrl,
+        DATABASE_URL: again.appUrl,
+        STORAGE_DRIVER: "supabase",
+        SUPABASE_URL: "https://projeto.supabase.co",
+        SUPABASE_SECRET_KEY: "sb_secret_chave-de-teste-0123456789",
+      });
+      await prepareDatabase();
+      expect(startupState()).toMatchObject({ status: "ok" });
+      expect(startupState()?.detail).toMatch(/Banco atualizado agora.*apague SUPABASE_ADMIN_URL/);
+      expect(fake.calls).toContain("POST /bucket");
+
+      // O site entra com o usuário sem posse das tabelas e não enxerga nada de outra agência.
+      const app = new pg.Client({ connectionString: again.appUrl });
+      await app.connect();
+      try {
+        expect((await app.query("SELECT 1 FROM organizations")).rowCount).toBe(0);
+        await expect(app.query("DROP TABLE clients")).rejects.toThrow(/must be owner/);
+      } finally {
+        await app.end();
+      }
+
+      // Depois do preparo, a variável sai e o site continua ligando.
+      delete process.env.SUPABASE_ADMIN_URL;
+      await prepareDatabase();
+      expect(startupState()?.detail).toMatch(/^Banco em dia \(\d+ atualizações aplicadas\)\.$/);
+    } finally {
+      vi.unstubAllGlobals();
+      await dropRoles();
+      await emptyDatabase(COPY_MIGRATION_URL);
+    }
+  });
+
+  it("senha do banco errada: o site liga e o registro diz o que conferir", async () => {
+    setEnv({
+      MIGRATE_ON_START: "true",
+      SUPABASE_ADMIN_URL: withUser(
+        COPY_MIGRATION_URL,
+        decodeURIComponent(new URL(COPY_MIGRATION_URL).username),
+        "errada",
+      ),
+      MIGRATION_DATABASE_URL: ownerUrl,
+      DATABASE_URL: appUrl,
+    });
+    await prepareDatabase();
+    expect(startupState()).toMatchObject({ status: "failed" });
+    expect(startupState()?.detail).toMatch(/Confira a senha do banco/);
   });
 });
 

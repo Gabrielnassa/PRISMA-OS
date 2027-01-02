@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Sem rede: nada do que é digitado aqui sai deste computador. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Comece aqui · PRISMA OS</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --surface: #f6f6f7;
+        --line: #e2e3e6;
+        --control: #878a91;
+        --fg: #17181a;
+        --muted: #5d6067;
+        --accent: #2f56b0;
+        --on-accent: #ffffff;
+        --danger: #c62f36;
+        --warn: #8f5f00;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1011;
+          --surface: #151618;
+          --line: #26282c;
+          --control: #62656c;
+          --fg: #e8e9eb;
+          --muted: #9b9ea4;
+          --accent: #8fb0ee;
+          --on-accent: #0f1011;
+          --danger: #f2686c;
+          --warn: #e2a336;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.6 "IBM Plex Sans",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 40px 20px 80px;
+      }
+      h1 {
+        font-size: 24px;
+        line-height: 32px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 17px;
+        line-height: 26px;
+        margin: 0 0 12px;
+      }
+      section {
+        border-top: 1px solid var(--line);
+        margin-top: 32px;
+        padding-top: 24px;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      ol,
+      ul {
+        margin: 0 0 12px;
+        padding-left: 22px;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      a {
+        color: var(--accent);
+      }
+      code,
+      pre,
+      input[type="text"],
+      input[type="password"] {
+        font-family: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+        font-size: 13px;
+      }
+      pre {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 12px;
+        margin: 0 0 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .muted,
+      .hint {
+        color: var(--muted);
+      }
+      .hint {
+        font-size: 13px;
+        line-height: 20px;
+        margin: 4px 0 0;
+      }
+      .field {
+        margin-bottom: 20px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      input[type="text"],
+      input[type="password"] {
+        width: 100%;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--control);
+        border-radius: 4px;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      input[aria-invalid="true"] {
+        border-color: var(--danger);
+      }
+      button {
+        min-height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--control);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--fg);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .error {
+        color: var(--danger);
+        font-size: 13px;
+        line-height: 20px;
+        margin: 4px 0 0;
+      }
+      .warn {
+        color: var(--warn);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 8px 10px 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Colocar o PRISMA OS no ar</h1>
+      <p>
+        Siga os cinco passos na ordem. Uma pessoa só consegue fazer tudo, em cerca de uma hora. Não precisa de terminal
+        nem instalar nada.
+      </p>
+      <p class="muted">
+        Esta página funciona sem internet: o que você digita não é enviado a ninguém. Só vai para o arquivo que você
+        baixar.
+      </p>
+
+      <section>
+        <h2>1. Criar o banco no Supabase</h2>
+        <ol>
+          <li>Entre em <b>supabase.com</b>, crie uma conta e clique em <b>New project</b>.</li>
+          <li>Crie uma senha para o banco e <b>guarde</b>: ela não aparece de novo.</li>
+          <li>Em <b>Region</b>, escolha <b>South America (São Paulo)</b>. Não dá para trocar depois.</li>
+          <li>Espere o projeto ficar pronto e deixe essa aba aberta.</li>
+        </ol>
+        <p class="muted">
+          O plano gratuito serve para testar: não faz backup e pausa depois de uma semana parado. Para clientes reais,
+          use o Pro.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. Escolher o endereço do site</h2>
+        <p>
+          Decida onde o PRISMA vai abrir, por exemplo <code>app.suaagencia.com.br</code>. Sem domínio ainda, comece o
+          passo 4 na Hostinger, escolha <b>Use temporary domain</b> e copie o endereço que aparecer.
+        </p>
+      </section>
+
+      <section>
+        <h2>3. Gerar a configuração</h2>
+        <form id="form" novalidate autocomplete="off">
+          <div class="field">
+            <label for="pooler">Endereço do Session pooler</label>
+            <input id="pooler" type="text" spellcheck="false" aria-describedby="pooler-dica pooler-erro" />
+            <p class="hint" id="pooler-dica">
+              No Supabase, botão <b>Connect</b>, opção <b>Session pooler</b>. Começa com <code>postgresql://</code> e
+              tem <code>:5432</code>. Copie a linha inteira.
+            </p>
+            <p class="error" id="pooler-erro" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="senha">Senha do banco</label>
+            <input id="senha" type="password" autocomplete="off" aria-describedby="senha-dica senha-erro" />
+            <p class="hint" id="senha-dica">A que você criou no passo 1.</p>
+            <p class="error" id="senha-erro" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="chave">Chave secreta do projeto</label>
+            <input id="chave" type="password" autocomplete="off" aria-describedby="chave-dica chave-erro" />
+            <p class="hint" id="chave-dica">
+              No Supabase, <b>Settings &gt; API Keys</b>, a que começa com <code>sb_secret_</code>.
+            </p>
+            <p class="error" id="chave-erro" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="dominio">Endereço do PRISMA</label>
+            <input id="dominio" type="text" spellcheck="false" aria-describedby="dominio-dica dominio-erro" />
+            <p class="hint" id="dominio-dica">O do passo 2, por exemplo <code>app.suaagencia.com.br</code>.</p>
+            <p class="error" id="dominio-erro" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="certificado">Certificado do banco (opcional)</label>
+            <input id="certificado" type="file" aria-describedby="certificado-dica certificado-erro" />
+            <p class="hint" id="certificado-dica">
+              No Supabase, <b>Database &gt; Settings &gt; SSL Configuration</b>. Com ele, o PRISMA confere que está
+              falando com o banco certo.
+            </p>
+            <p class="error" id="certificado-erro" role="alert"></p>
+          </div>
+          <button class="primary" type="submit">Baixar variaveis.env</button>
+        </form>
+        <div id="pronto" tabindex="-1" hidden>
+          <p style="margin-top: 20px"><b>Arquivo gerado.</b> Ele está na pasta de downloads e será usado no passo 4.</p>
+          <p class="warn">
+            Ele contém senhas: não mande por WhatsApp nem por e-mail. Guarde uma cópia num gerenciador de senhas e não
+            gere outro depois que o PRISMA estiver em uso, porque a chave que protege as conexões salvas mudaria.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2>4. Publicar na Hostinger</h2>
+        <ol>
+          <li>
+            No hPanel, abra <b>Websites &gt; Add Website &gt; Push your code, we host it &gt; Upload your files</b> e
+            escolha o endereço do passo 2.
+          </li>
+          <li>
+            Envie o <code>prisma-hostinger.zip</code> inteiro, <b>sem descompactar</b>. No Mac, o Safari pode
+            descompactar sozinho; nesse caso, o zip original fica na Lixeira.
+          </li>
+          <li>
+            Confira: framework <b>Next.js</b>, Node <b>22</b>, build <code>build</code>, saída <code>.next</code>.
+          </li>
+          <li>
+            Em <b>Environment Variables</b>, clique em <b>Import .env</b> e envie o <code>variaveis.env</code> do passo
+            3.
+          </li>
+          <li>Clique em <b>Deploy</b> e espere alguns minutos. As tabelas do banco são criadas quando o site liga.</li>
+          <li>Se o domínio foi comprado em outro lugar, conecte-o e espere o cadeado (HTTPS) aparecer.</li>
+          <li>
+            No painel do site, abra <b>Advanced &gt; Cron Jobs</b>, escolha <b>Custom</b>, cole o comando abaixo e
+            agende a cada 5 minutos. Sem isso, nada agendado é publicado.
+          </li>
+        </ol>
+        <pre id="cron">O comando aparece aqui depois do passo 3.</pre>
+        <button type="button" data-copiar="cron" hidden>Copiar comando</button>
+      </section>
+
+      <section>
+        <h2>5. Primeiro acesso</h2>
+        <ol>
+          <li>
+            Abra o endereço do PRISMA. Aparece a tela <b>Primeiro acesso</b>, que pede o código abaixo. Quem preencher
+            vira a pessoa proprietária da agência: se não for você, mande só o endereço e o código a ela.
+          </li>
+          <li>Em <b>Usuários</b>, convide as outras pessoas.</li>
+          <li>
+            Depois de 5 minutos, abra <b>Integrações &gt; Saúde do sistema</b>. Tudo deve estar <b>OK</b>, menos a IA
+            (ainda sem chave) e a cópia dos arquivos (opcional).
+          </li>
+          <li>
+            Na Hostinger, em <b>Environment variables</b>, apague a linha <code>SUPABASE_ADMIN_URL</code> e salve. Ela
+            só serve para a primeira vez.
+          </li>
+          <li>Apague o <code>variaveis.env</code> da pasta de downloads, com a cópia já guardada.</li>
+        </ol>
+        <pre id="codigo">O código aparece aqui depois do passo 3.</pre>
+        <button type="button" data-copiar="codigo" hidden>Copiar código</button>
+      </section>
+
+      <section>
+        <h2>Se algo não funcionar</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">O que aparece</th>
+              <th scope="col">O que fazer</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>“Não foi possível abrir esta página”</td>
+              <td>
+                Na Hostinger, abra <b>Runtime Logs</b> e procure <code>startup.database</code>: a linha diz o que
+                falhou. O mais comum é a senha do banco errada. Corrija em <code>SUPABASE_ADMIN_URL</code> e salve, ou
+                recarregue esta página, gere outro arquivo e troque todas as variáveis.
+              </td>
+            </tr>
+            <tr>
+              <td>Botão <b>Deploy</b> apagado</td>
+              <td>Há uma variável vazia. Importe o <code>variaveis.env</code> ou remova o campo vazio.</td>
+            </tr>
+            <tr>
+              <td>“Worker de tarefas” em Atenção</td>
+              <td>O Cron Job não está chamando o site. Confira o comando e o endereço.</td>
+            </tr>
+            <tr>
+              <td>“Armazenamento” em Atenção</td>
+              <td>Confira <code>SUPABASE_SECRET_KEY</code>.</td>
+            </tr>
+            <tr>
+              <td>Mudou o endereço do site</td>
+              <td>Troque <code>APP_URL</code> nas variáveis e o endereço no comando do Cron Job.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <b>Para atualizar o PRISMA:</b> envie o zip novo no mesmo site e publique. As variáveis continuam as mesmas e
+          os dados ficam no Supabase. O guia completo está em <code>docs/HOSTINGER.md</code>, dentro do zip.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+      const el = (id) => document.getElementById(id);
+      const aleatorio = (bytes) =>
+        Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+      // Sorteados uma vez por abertura da página: baixar de novo para corrigir um campo mantém as mesmas chaves.
+      const segredos = {
+        dono: aleatorio(24),
+        aplicacao: aleatorio(24),
+        tarefas: aleatorio(32),
+        chave: aleatorio(32),
+        codigo: aleatorio(9),
+      };
+
+      function lerPooler(valor) {
+        const m = valor.trim().match(/^postgres(?:ql)?:\/\/([^:@/\s]+)(?::.*)?@([^:@/\s]+):(\d+)\/([^?\s]+)/);
+        if (!m) return { erro: "Copie a linha inteira, começando com postgresql://" };
+        const [, usuario, servidor, porta, banco] = m;
+        const projeto = usuario.match(/\.([a-z0-9]{20})$/)?.[1];
+        if (porta === "6543")
+          return { erro: "Esse é o Transaction pooler (porta 6543). Copie o Session pooler (porta 5432)." };
+        if (!projeto) return { erro: "Esse não é o endereço do Session pooler. Em Connect, escolha Session pooler." };
+        return { usuario, servidor, porta, banco, projeto };
+      }
+
+      function erroDaChave(valor) {
+        if (!valor) return "Cole a chave secreta.";
+        if (valor.startsWith("sb_publishable_")) return "Essa é a chave pública. Copie a que começa com sb_secret_";
+        if (/^sb_secret_\S{10,}$/.test(valor)) return "";
+        return "A chave secreta começa com sb_secret_";
+      }
+
+      const limparDominio = (valor) =>
+        valor
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, "")
+          .replace(/[/?#].*$/, "");
+
+      function mostrarErro(id, texto) {
+        el(`${id}-erro`).textContent = texto;
+        el(id).setAttribute("aria-invalid", texto ? "true" : "false");
+        return texto ? id : null;
+      }
+
+      async function lerCertificado() {
+        const arquivo = el("certificado").files[0];
+        if (!arquivo) return { texto: "" };
+        const texto = (await arquivo.text()).trim();
+        return /^[\x09\x0a\x0d\x20-\x7e]+$/.test(texto) && texto.includes("-----BEGIN CERTIFICATE-----")
+          ? { texto }
+          : { erro: "Esse arquivo não é o certificado. Baixe de novo no Supabase ou deixe em branco." };
+      }
+
+      function montar({ banco, senha, chave, dominio, certificado }) {
+        // Sem o certificado, a conexão é criptografada, mas a identidade do servidor não é conferida.
+        const fim = `@${banco.servidor}:${banco.porta}/${banco.banco}${certificado ? "" : "?sslmode=no-verify"}`;
+        const endereco = (papel, s) => `postgresql://${papel}.${banco.projeto}:${s}${fim}`;
+        const cron = `curl -s -X POST -H "Authorization: Bearer ${segredos.tarefas}" https://${dominio}/api/tarefas`;
+        const vars = {
+          APP_URL: `https://${dominio}`,
+          DATABASE_URL: endereco("prisma_app_login", segredos.aplicacao),
+          MIGRATION_DATABASE_URL: endereco("prisma_owner", segredos.dono),
+          SUPABASE_ADMIN_URL: `postgresql://${banco.usuario}:${encodeURIComponent(senha)}${fim}`,
+          MIGRATE_ON_START: "true",
+          DATABASE_POOL_MAX: "5",
+          ...(certificado ? { DATABASE_CA_CERT: btoa(certificado) } : {}),
+          STORAGE_DRIVER: "supabase",
+          SUPABASE_URL: `https://${banco.projeto}.supabase.co`,
+          SUPABASE_SECRET_KEY: chave,
+          SUPABASE_BUCKET: "prisma",
+          WORKER_MODE: "agendado",
+          TASKS_SECRET: segredos.tarefas,
+          APP_SECRET_KEY: segredos.chave,
+          TRUST_PROXY: "true",
+          TZ: "America/Sao_Paulo",
+          SETUP_CODE: segredos.codigo,
+        };
+        const texto = [
+          "# PRISMA OS: contém senhas. Guarde num gerenciador de senhas.",
+          "# Código do primeiro acesso: o valor de SETUP_CODE.",
+          "# Comando do Cron Job, a cada 5 minutos:",
+          `# ${cron}`,
+          ...Object.entries(vars).map(([k, v]) => `${k}=${v}`),
+          "",
+        ].join("\n");
+        return { texto, cron };
+      }
+
+      el("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const banco = lerPooler(el("pooler").value);
+        const senha = el("senha").value;
+        const chave = el("chave").value.trim();
+        const dominio = limparDominio(el("dominio").value);
+        const certificado = await lerCertificado();
+        const comErro = [
+          mostrarErro("pooler", banco.erro ?? ""),
+          mostrarErro("senha", senha ? "" : "Digite a senha do banco."),
+          mostrarErro("chave", erroDaChave(chave)),
+          mostrarErro(
+            "dominio",
+            /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(dominio)
+              ? ""
+              : "Digite só o endereço, como app.suaagencia.com.br",
+          ),
+          mostrarErro("certificado", certificado.erro ?? ""),
+        ].filter(Boolean);
+        if (comErro.length) return el(comErro[0]).focus();
+
+        const { texto, cron } = montar({ banco, senha, chave, dominio, certificado: certificado.texto });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([texto], { type: "application/octet-stream" }));
+        link.download = "variaveis.env";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+
+        el("cron").textContent = cron;
+        el("codigo").textContent = segredos.codigo;
+        for (const b of document.querySelectorAll("[data-copiar]")) b.hidden = false;
+        el("pronto").hidden = false;
+        el("pronto").focus();
+      });
+
+      for (const botao of document.querySelectorAll("[data-copiar]")) {
+        const original = botao.textContent;
+        botao.addEventListener("click", async () => {
+          const alvo = el(botao.dataset.copiar);
+          try {
+            await navigator.clipboard.writeText(alvo.textContent);
+          } catch {
+            // Aberta como arquivo, a página pode não ter acesso à área de transferência.
+            getSelection().selectAllChildren(alvo);
+            document.execCommand("copy");
+          }
+          botao.textContent = "Copiado";
+          setTimeout(() => (botao.textContent = original), 2_000);
+        });
+      }
+    </script>
+  </body>
+</html>
