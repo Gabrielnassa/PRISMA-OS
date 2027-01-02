@@ -4,7 +4,7 @@ import { BudgetExceededError, IntegrationError, ProviderNotConfiguredError } fro
 import { setProviderOverride } from "../../src/server/ai/gateway";
 import { addMemory, createClient, getClient, updateBrandProfile } from "../../src/server/services/clients";
 import { createContent, getContent, retryGeneration } from "../../src/server/services/content";
-import { getCostSummary, setClientBudget, addPrice } from "../../src/server/services/costs";
+import { getCostSummary, monthToDateSpend, setClientBudget, addPrice } from "../../src/server/services/costs";
 import { claimNextJob, completeJob, failJob } from "../../src/server/jobs/queue";
 import { processNextJob, recoverStale } from "../../src/server/jobs/worker";
 import { AiRunInProgressError, runAiSkill } from "../../src/server/orchestrator";
@@ -51,6 +51,28 @@ describe("fila, recuperação de falhas e custos", () => {
     const summary = await getCostSummary(owner);
     expect(summary.totals.costUsd).toBeCloseTo(0.0144, 6);
     expect(summary.byClient.find((c) => c.clientId === clientId)?.runs).toBe(1);
+  });
+
+  it("o mês do teto vira à meia-noite de Brasília, não às 21h", async () => {
+    const { owner, clientId } = await setup();
+    const fake = new FakeProvider();
+    setProviderOverride(fake);
+    await createContent(owner, request(clientId));
+    await runJobsUntilIdle();
+    const at = (expr: string) =>
+      withTx(systemCtx("teste"), (tx) =>
+        tx.query(
+          `UPDATE ai_runs SET created_at = (date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo') ${expr}) AT TIME ZONE 'America/Sao_Paulo' WHERE client_id = $1`,
+          [clientId],
+        ),
+      );
+    const spend = () => withTx(systemCtx("teste"), (tx) => monthToDateSpend(tx, clientId));
+    await at("- interval '1 minute'"); // 23h59 do último dia
+    expect(await spend()).toBe(0);
+    expect((await getCostSummary(owner)).totals.costUsd).toBe(0);
+    await at("+ interval '1 minute'"); // 00h01 do dia 1
+    expect(await spend()).toBeCloseTo(0.0144, 6);
+    expect((await getCostSummary(owner)).totals.costUsd).toBeCloseTo(0.0144, 6);
   });
 
   it("tarifa nova cadastrada pelo administrador passa a valer", async () => {

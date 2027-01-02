@@ -5,6 +5,7 @@ import { NETWORK_LABELS } from "@/server/services/social-accounts";
 import { publicationOpAction } from "@/app/(app)/publicacoes/actions";
 import { Badge, formatDateTime } from "./ui";
 import { InlineAction } from "./inline-action";
+import { RescheduleForm } from "./reschedule-form";
 
 const TONE = {
   scheduled: "info",
@@ -106,6 +107,14 @@ export function PublicationList({
                   action={publicationOpAction}
                   fields={{ publicationId: p.id, op: "retry" }}
                   label="Tentar de novo"
+                />
+              ) : null}
+              {canAct && p.status === "scheduled" ? (
+                <RescheduleForm
+                  key={p.scheduledAt}
+                  id={p.id}
+                  value={new Date(new Date(p.scheduledAt).getTime() - 3 * 3_600_000).toISOString().slice(0, 16)}
+                  label={p.contentTitle ?? p.title}
                 />
               ) : null}
               {canAct && (p.status === "scheduled" || p.status === "failed") ? (

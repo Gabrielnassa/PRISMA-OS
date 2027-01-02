@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { Field, Input, LinkButton, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/server/actions";
-import type { IntakeUrls } from "@/server/services/landing-pages";
 import { createPageAction, rotateTokenAction, updatePageAction } from "../actions";
 import { Instructions } from "./instructions";
 
@@ -71,9 +71,7 @@ function PageFields({ values: v, state }: { values: PageValues; state: ActionSta
 }
 
 export function NewPageForm({ clients, clientId }: { clients: Array<{ id: string; name: string }>; clientId: string }) {
-  const [state, action] = useActionState(createPageAction, { status: "idle" } as ActionState<
-    IntakeUrls & { id: string }
-  >);
+  const [state, action] = useServerAction(createPageAction);
   // Textos do envio, para já saírem no exemplo de formulário.
   const [sent, setSent] = useState({ ctaText: "", consentText: "" });
   if (state.status === "ok" && state.data)

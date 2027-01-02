@@ -143,7 +143,7 @@ export async function listPartners(
   const search = f.search?.trim() ? `%${f.search.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
   const where = `WHERE p.organization_id = $1 AND ($2::uuid IS NULL OR p.client_id = $2) AND ($2::uuid IS NOT NULL OR c.status <> 'archived')
     AND ($3::text IS NULL OR p.kind = $3) AND ($4::text IS NULL OR p.stage = $4)
-    AND ($5::text IS NULL OR p.name ILIKE $5 OR p.handle ILIKE $5 OR p.topic ILIKE $5)`;
+    AND ($5::text IS NULL OR app_plain(p.name) LIKE app_plain($5) OR p.handle ILIKE $5 OR app_plain(p.topic) LIKE app_plain($5))`;
   const params = [auth.organizationId, f.clientId ?? null, f.kind ?? null, f.stage ?? null, search];
   return withTx(userCtx(auth.userId), async (tx) => {
     const { n } = await one<{ n: number }>(tx, `SELECT count(*)::int AS n ${FROM} ${where}`, params);

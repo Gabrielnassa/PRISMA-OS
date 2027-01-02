@@ -1,11 +1,23 @@
 import sharp from "sharp";
 import { z } from "zod";
-import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
+import {
+  many,
+  maybeOne,
+  one,
+  pgErrorCode,
+  systemCtx,
+  userCtx,
+  withTx,
+  type DbContext,
+  type Queryable,
+  type Tx,
+} from "../db";
 import type { AuthContext } from "../auth/types";
 import { assertCan } from "../authz/permissions";
 import { ConflictError, IntegrationError, NotFoundError, ValidationError } from "../errors";
 import { env } from "../env";
 import { storage } from "../storage";
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { sign, verifySignature } from "../crypto/secrets";
 import { enqueueJob, type Job } from "../jobs/queue";
 import { peopleShown, rightsText } from "./appearances";
@@ -154,6 +166,26 @@ const ScheduleSchema = z.object({
 });
 export type ScheduleInput = z.input<typeof ScheduleSchema>;
 
+function scheduledTime(iso: string): Date {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) throw new ValidationError("Data e hora inválidas.");
+  if (when.getTime() < Date.now() - 2 * 60_000) throw new ValidationError("Escolha um horário no futuro.");
+  if (when.getTime() > Date.now() + 180 * 86_400_000)
+    throw new ValidationError("Agende para no máximo 6 meses à frente.");
+  return when;
+}
+
+/** Transação que põe na fila. A mesma peça duas vezes (índice único) vira um aviso comum. */
+async function withQueue<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  try {
+    return await withTx(ctx, fn);
+  } catch (err) {
+    if (pgErrorCode(err) === "23505")
+      throw new ConflictError("Alguém acabou de agendar esta peça nesta conta. Veja a lista de publicações.");
+    throw err;
+  }
+}
+
 export async function schedulePublications(
   auth: AuthContext,
   raw: ScheduleInput,
@@ -164,13 +196,9 @@ export async function schedulePublications(
   const input = parsed.data;
   if (Boolean(input.contentId) === Boolean(input.mediaAssetId))
     throw new ValidationError("Escolha uma peça aprovada ou um vídeo.");
-  const when = input.when === "now" ? new Date() : new Date(input.when);
-  if (Number.isNaN(when.getTime())) throw new ValidationError("Data e hora inválidas.");
-  if (when.getTime() < Date.now() - 2 * 60_000) throw new ValidationError("Escolha um horário no futuro.");
-  if (when.getTime() > Date.now() + 180 * 86_400_000)
-    throw new ValidationError("Agende para no máximo 6 meses à frente.");
+  const when = input.when === "now" ? new Date() : scheduledTime(input.when);
 
-  return withTx(userCtx(auth.userId), async (tx) => {
+  return withQueue(userCtx(auth.userId), async (tx) => {
     let clientId: string;
     let kind: PublicationKind;
     let aspect: Aspect | null = null;
@@ -185,7 +213,7 @@ export async function schedulePublications(
         title: string;
       }>(
         tx,
-        "SELECT client_id, format, status, approved_version_id, title FROM content_items WHERE id = $1 AND organization_id = $2",
+        "SELECT client_id, format, status, approved_version_id, title FROM content_items WHERE id = $1 AND organization_id = $2 FOR UPDATE",
         [input.contentId, auth.organizationId],
       );
       if (!item) throw new NotFoundError("Peça não encontrada.");
@@ -205,7 +233,7 @@ export async function schedulePublications(
     } else {
       const asset = await maybeOne<{ client_id: string; mime_type: string; filename: string }>(
         tx,
-        "SELECT client_id, mime_type, filename FROM media_assets WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL",
+        "SELECT client_id, mime_type, filename FROM media_assets WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL FOR UPDATE",
         [input.mediaAssetId, auth.organizationId],
       );
       if (!asset) throw new NotFoundError("Vídeo não encontrado.");
@@ -267,6 +295,19 @@ export async function schedulePublications(
       throw new ValidationError(
         `Falta autorização de uso na data da publicação. ${rights} Registre a autorização em Parcerias ou, na tela da peça ou do vídeo, confirme que quer publicar assim mesmo.`,
         { rights },
+      );
+
+    // A peça (ou o vídeo) está travada desde a leitura: dois pedidos ao mesmo tempo
+    // passam por aqui um de cada vez. O índice único da fila garante o mesmo no banco.
+    const already = await many<{ account_label: string }>(
+      tx,
+      `SELECT DISTINCT account_label FROM publications WHERE social_account_id = ANY($1::uuid[]) AND status IN ('scheduled', 'publishing')
+         AND (content_item_id = $2 OR media_asset_id = $3)`,
+      [input.accountIds, input.contentId ?? null, input.mediaAssetId ?? null],
+    );
+    if (already.length)
+      throw new ConflictError(
+        `Já está na fila para ${already.map((a) => a.account_label).join(", ")}. Para trocar o horário, use Reagendar na lista de publicações.`,
       );
 
     const ids: string[] = [];
@@ -359,11 +400,83 @@ export async function cancelPublication(auth: AuthContext, publicationId: string
   });
 }
 
+/** Troca o horário de uma publicação que ainda não saiu. */
+export async function reschedulePublication(auth: AuthContext, publicationId: string, iso: string): Promise<void> {
+  assertCan(auth.role, "social.publish");
+  const when = scheduledTime(iso);
+  await withTx(userCtx(auth.userId), (tx) => moveTo(tx, auth, publicationId, when));
+}
+
+/** Leva publicações agendadas para outro dia, no mesmo horário. Ou vão todas, ou nenhuma. */
+export async function movePublicationsToDay(auth: AuthContext, ids: string[], day: string): Promise<void> {
+  assertCan(auth.role, "social.publish");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`)))
+    throw new ValidationError("Data inválida.");
+  const list = z.array(z.string().uuid()).min(1).max(20).safeParse(ids);
+  if (!list.success) throw new NotFoundError("Publicação não encontrada.");
+  await withTx(userCtx(auth.userId), async (tx) => {
+    for (const id of list.data) {
+      const p = await maybeOne<{ at: Date }>(
+        tx,
+        `SELECT ($3::date + (scheduled_at AT TIME ZONE $4)::time) AT TIME ZONE $4 AS at FROM publications WHERE id = $1 AND organization_id = $2`,
+        [id, auth.organizationId, day, AGENCY_TIME_ZONE],
+      );
+      if (!p) throw new NotFoundError("Publicação não encontrada.");
+      await moveTo(tx, auth, id, scheduledTime(p.at.toISOString()));
+    }
+  });
+}
+
+async function moveTo(tx: Queryable, auth: AuthContext, publicationId: string, when: Date): Promise<void> {
+  if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
+  const p = await maybeOne<{
+    status: PublicationStatus;
+    client_id: string;
+    content_item_id: string | null;
+    content_version_id: string | null;
+    media_asset_id: string | null;
+    options: { rightsConfirmed?: boolean };
+  }>(
+    tx,
+    "SELECT status, client_id, content_item_id, content_version_id, media_asset_id, options FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",
+    [publicationId, auth.organizationId],
+  );
+  if (!p) throw new NotFoundError("Publicação não encontrada.");
+  if (p.status !== "scheduled") throw new ConflictError("Só dá para trocar o horário do que ainda não saiu.");
+  const rights = rightsText(
+    await peopleShown(
+      tx,
+      p.client_id,
+      p.content_item_id
+        ? { contentId: p.content_item_id, versionId: p.content_version_id }
+        : { mediaAssetId: p.media_asset_id! },
+      "organico",
+      when,
+    ),
+  );
+  if (rights && !p.options.rightsConfirmed)
+    throw new ValidationError(`Falta autorização de uso na nova data. ${rights}`);
+  const moved = await tx.query(
+    "UPDATE jobs SET run_after = $3 WHERE organization_id = $1 AND idempotency_key LIKE $2 AND status = 'queued'",
+    [auth.organizationId, `publish:${publicationId}%`, when.toISOString()],
+  );
+  if (!moved.rowCount) throw new ConflictError("A publicação já está saindo.");
+  await tx.query("UPDATE publications SET scheduled_at = $2 WHERE id = $1", [publicationId, when.toISOString()]);
+  await audit(tx, userActor(auth), {
+    organizationId: auth.organizationId,
+    clientId: p.client_id,
+    action: "publication.rescheduled",
+    entityType: "publication",
+    entityId: publicationId,
+    metadata: { scheduledAt: when.toISOString(), contentId: p.content_item_id },
+  });
+}
+
 /** Nova tentativa de uma publicação que falhou (continua do ponto em que parou). */
 export async function retryPublication(auth: AuthContext, publicationId: string): Promise<void> {
   assertCan(auth.role, "social.publish");
   if (!z.string().uuid().safeParse(publicationId).success) throw new NotFoundError("Publicação não encontrada.");
-  await withTx(userCtx(auth.userId), async (tx) => {
+  await withQueue(userCtx(auth.userId), async (tx) => {
     const p = await maybeOne<{ status: PublicationStatus; client_id: string }>(
       tx,
       "SELECT status, client_id FROM publications WHERE id = $1 AND organization_id = $2 FOR UPDATE",
@@ -371,6 +484,15 @@ export async function retryPublication(auth: AuthContext, publicationId: string)
     );
     if (!p) throw new NotFoundError("Publicação não encontrada.");
     if (p.status !== "failed") throw new ConflictError("Só publicações que falharam podem ser tentadas de novo.");
+    // Alguém pode ter agendado a mesma peça de novo depois da falha.
+    const queued = await maybeOne(
+      tx,
+      `SELECT 1 FROM publications q JOIN publications p ON p.id = $1
+       WHERE q.id <> p.id AND q.social_account_id = p.social_account_id AND (q.status IN ('scheduled', 'publishing') OR (q.status = 'published' AND q.created_at > p.created_at))
+         AND (q.content_item_id = p.content_item_id OR q.media_asset_id = p.media_asset_id) LIMIT 1`,
+      [publicationId],
+    );
+    if (queued) throw new ConflictError("Esta peça já foi agendada de novo nesta conta. Veja a lista de publicações.");
     await tx.query("UPDATE publications SET status = 'scheduled', error = NULL, scheduled_at = now() WHERE id = $1", [
       publicationId,
     ]);

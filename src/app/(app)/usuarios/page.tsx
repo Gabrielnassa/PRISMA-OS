@@ -23,7 +23,10 @@ export default async function UsersPage() {
       <PageHeader title="Equipe" description="Acessos, papéis e clientes de cada pessoa" />
       <Card className="mb-6">
         <CardHeader title="Novo acesso" />
-        <InviteForm roles={roles} />
+        <InviteForm
+          roles={roles}
+          clients={clients.filter((c) => c.status !== "archived").map((c) => ({ id: c.id, name: c.name }))}
+        />
       </Card>
       <Card className="mb-6">
         <CardHeader title="Membros" description={members.length === 1 ? "1 pessoa" : `${members.length} pessoas`} />

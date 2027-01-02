@@ -16,7 +16,7 @@ test("integrações: chaves dos apps, redes do cliente, avisos e agenda", async 
   await meta.getByLabel("Chave secreta do app").fill("segredo-do-app-meta-123");
   await meta.getByRole("button", { name: "Salvar chaves" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Chaves da Meta salvas." })).toBeVisible();
-  await expect(meta.getByText("Conectado")).toBeVisible();
+  await expect(meta.getByText("Chaves salvas")).toBeVisible();
   await expect(meta.locator("code").filter({ hasText: "/api/conexoes/meta/retorno" })).toBeVisible();
   // A chave secreta nunca volta para a tela: só o final.
   await expect(meta.getByLabel("Chave secreta do app")).toHaveValue("");

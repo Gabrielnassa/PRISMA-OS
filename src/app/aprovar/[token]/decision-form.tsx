@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useEffect, useRef } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Field, Input, Textarea } from "@/components/ui";
 import { decideByLinkAction } from "./actions";
@@ -8,7 +9,7 @@ import { decideByLinkAction } from "./actions";
 const NAME_KEY = "prisma-aprovacao-nome";
 
 export function DecisionForm({ token, approvalId }: { token: string; approvalId: string }) {
-  const [state, action] = useActionState(decideByLinkAction, { status: "idle" });
+  const [state, action] = useServerAction(decideByLinkAction);
   const nameRef = useRef<HTMLInputElement>(null);
   // O nome digitado numa peça vale para as outras da mesma página.
   useEffect(() => {

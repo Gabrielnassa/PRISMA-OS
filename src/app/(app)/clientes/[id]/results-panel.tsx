@@ -59,6 +59,9 @@ export async function ResultsTab({
   if (focus.adSpend?.source === "synced")
     hints.adSpend = `Lido das plataformas de anúncios: ${brl.format(focus.adSpend.amount)}. Digite o total só se houver gasto fora delas.`;
 
+  if (focus.adSpend?.read !== undefined)
+    hints.adSpend = `As plataformas informam ${brl.format(focus.adSpend.read)}, e é esse valor que sai no relatório do cliente. Apague o digitado para usar o lido.`;
+
   const manage = can(auth.role, "results.manage") && !archived;
   return (
     <div className="flex flex-col gap-6">

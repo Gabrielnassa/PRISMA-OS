@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { createClientAction } from "./actions";
 
 export function CreateClientForm() {
-  const [state, action] = useActionState(createClientAction, { status: "idle" });
+  const [state, action] = useServerAction(createClientAction);
   return (
     <ActionForm
       action={action}

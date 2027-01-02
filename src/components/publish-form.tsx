@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useMemo, useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "./form";
 import { Field, Input, Select, Textarea, cx } from "./ui";
 import { useToastAction } from "./toast";
@@ -55,7 +56,7 @@ export function PublishForm({
   const [when, setWhen] = useState<"now" | "later">(suggestions.length ? "later" : "now");
   const [scheduledAt, setScheduledAt] = useState(suggestions[0] ? toLocalInput(suggestions[0].at) : nowLocal(60));
   const [caption, setCaption] = useState(defaultCaption);
-  const [tiktok, loadTikTok, loadingTikTok] = useActionState(tiktokOptionsAction, { status: "idle" });
+  const [tiktok, loadTikTok, loadingTikTok] = useServerAction(tiktokOptionsAction);
   const missingRights = (state.status === "error" && state.fieldErrors?.rights) || rights;
   const chosen = accounts.filter((a) => selected.includes(a.id));
   const tiktokAccount = chosen.find((a) => a.network === "tiktok");

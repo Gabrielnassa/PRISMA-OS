@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Select, Textarea } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { addMemoryAction } from "../actions";
 
 export function AddMemoryForm({ clientId }: { clientId: string }) {
-  const [state, action] = useActionState(addMemoryAction, { status: "idle" });
+  const [state, action] = useServerAction(addMemoryAction);
   return (
     <ActionForm
       action={action}

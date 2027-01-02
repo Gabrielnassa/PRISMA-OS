@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input, Textarea } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { emailAction, orgSettingsAction, passwordAction } from "./actions";
@@ -12,7 +12,7 @@ export function OrgSettingsForm({
   org: { name: string; globalContext: string; requireDistinctApprover: boolean };
   canEdit: boolean;
 }) {
-  const [state, action] = useActionState(orgSettingsAction, { status: "idle" });
+  const [state, action] = useServerAction(orgSettingsAction);
   return (
     <ActionForm action={action} state={state} className="grid gap-4 p-5">
       <fieldset disabled={!canEdit} className="grid gap-4">
@@ -56,7 +56,7 @@ export function OrgSettingsForm({
 }
 
 export function PasswordForm({ redirectTo, stacked = false }: { redirectTo?: string; stacked?: boolean }) {
-  const [state, action] = useActionState(passwordAction, { status: "idle" });
+  const [state, action] = useServerAction(passwordAction);
   return (
     <ActionForm
       action={action}
@@ -87,7 +87,7 @@ export function PasswordForm({ redirectTo, stacked = false }: { redirectTo?: str
 }
 
 export function EmailForm() {
-  const [state, action] = useActionState(emailAction, { status: "idle" });
+  const [state, action] = useServerAction(emailAction);
   return (
     <ActionForm action={action} state={state} resetOnSuccess className="grid gap-4 p-5 md:grid-cols-2">
       <Field label="Novo e-mail de login" htmlFor="em-new">

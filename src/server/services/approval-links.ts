@@ -121,6 +121,8 @@ export interface PublicApprovalItem {
   alts: string[];
   requestNote: string;
   status: "pending" | "approved" | "rejected" | "superseded" | "cancelled";
+  /** Respondida pelo cliente; falso quando a equipe decidiu por dentro. */
+  byClient: boolean;
   decidedByName: string | null;
   decidedAt: string | null;
   decisionNote: string | null;
@@ -174,7 +176,8 @@ type ApprovalRow = {
   version_number: number;
   request_note: string;
   decided_by_name: string | null;
-  team_name: string | null;
+  decided_via: string | null;
+  note_for_client: boolean;
   decided_at: Date | null;
   decision_note: string | null;
   title: string;
@@ -182,11 +185,13 @@ type ApprovalRow = {
 };
 
 const APPROVAL_SELECT = `SELECT a.id, a.status, a.client_id, a.content_item_id, a.content_version_id, v.document, a.document_hash, v.version_number, a.request_note,
-  a.decided_by_name, u.name AS team_name, a.decided_at, a.decision_note, ci.title, ci.format
-  FROM approvals a JOIN content_versions v ON v.id = a.content_version_id JOIN content_items ci ON ci.id = a.content_item_id LEFT JOIN users u ON u.id = a.decided_by`;
+  a.decided_by_name, a.decided_via, a.note_for_client, a.decided_at, a.decision_note, ci.title, ci.format
+  FROM approvals a JOIN content_versions v ON v.id = a.content_version_id JOIN content_items ci ON ci.id = a.content_item_id`;
 
 function toItem(r: ApprovalRow): PublicApprovalItem {
   const doc = ContentDocumentSchema.parse(r.document);
+  // O que a equipe decide por dentro é assunto dela: nem o nome nem o comentário saem no link.
+  const byClient = r.decided_via === "client_link";
   return {
     approvalId: r.id,
     title: r.title,
@@ -197,11 +202,12 @@ function toItem(r: ApprovalRow): PublicApprovalItem {
     caption: doc.caption,
     hashtags: doc.hashtags,
     alts: doc.slides.map((s) => s.alt),
-    requestNote: r.request_note,
+    requestNote: r.note_for_client ? r.request_note : "",
     status: r.status,
-    decidedByName: r.decided_by_name ?? r.team_name,
+    byClient,
+    decidedByName: byClient ? r.decided_by_name : null,
     decidedAt: r.decided_at?.toISOString() ?? null,
-    decisionNote: r.decision_note,
+    decisionNote: byClient ? r.decision_note : null,
   };
 }
 
@@ -323,8 +329,8 @@ export async function decideByLink(
       throw new ConflictError("A versão não confere com o pedido de aprovação. Peça um novo link à agência.");
     }
     await tx.query(
-      "UPDATE approvals SET status = $2, decided_at = now(), decided_via = 'client_link', decided_by_name = $3, decision_note = $4 WHERE id = $1",
-      [target.id, decision, name, note],
+      "UPDATE approvals SET status = $2, decided_at = now(), decided_via = 'client_link', decided_by_name = $3, decision_note = $4, decided_link_id = $5 WHERE id = $1",
+      [target.id, decision, name, note, link.link_id],
     );
     if (decision === "approved") {
       await tx.query("UPDATE content_items SET status = 'approved', approved_version_id = $2 WHERE id = $1", [

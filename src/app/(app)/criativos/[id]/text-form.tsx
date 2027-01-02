@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
 import { Field, Input, Textarea } from "@/components/ui";
 import { TEXT_LIMITS } from "@/lib/creatives";
 import { updateCreativeAction } from "../actions";
+import { useUnsaved } from "./unsaved";
 
 export function TextForm({
   creative: k,
@@ -20,6 +21,10 @@ export function TextForm({
   };
 }) {
   const [state, action] = useToastAction(updateCreativeAction);
+  const { setUnsaved } = useUnsaved();
+  useEffect(() => {
+    if (state.status === "ok") setUnsaved(false);
+  }, [state, setUnsaved]);
   const [headline, setHeadline] = useState(k.headline);
   const [primaryText, setPrimaryText] = useState(k.primaryText);
   const [description, setDescription] = useState(k.description);
@@ -28,7 +33,7 @@ export function TextForm({
       ? `${value.length} caracteres. Acima de ${max}, a Meta pode cortar.`
       : `${value.length} de ${max}`;
   return (
-    <ActionForm action={action} state={state} className="flex flex-col gap-4">
+    <ActionForm action={action} state={state} onInput={() => setUnsaved(true)} className="flex flex-col gap-4">
       <input type="hidden" name="id" value={k.id} />
       <Field label="Texto principal" htmlFor="primaryText" hint={count(primaryText, TEXT_LIMITS.primaryText)}>
         <Textarea

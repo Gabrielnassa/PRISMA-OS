@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { many, maybeOne, one, userCtx, withTx, pgErrorCode, type Queryable } from "../db";
+import { many, maybeOne, one, userCtx, withTx, joinTx, pgErrorCode, type Queryable, type Tx } from "../db";
 import { assertCan } from "../authz/permissions";
 import type { AuthContext } from "../auth/types";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
 import { BrandProfileSchema, emptyBrandProfile, type BrandProfile } from "@/lib/brand";
 import { slugify } from "@/lib/slug";
+import { parseInput } from "../validate";
 import { audit, userActor } from "./audit";
 
 export interface ClientSummary {
@@ -133,17 +134,22 @@ export async function loadBrandProfile(
 }
 
 export const CreateClientSchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome do cliente (mínimo 2 caracteres).").max(120),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Informe o nome do cliente (mínimo 2 caracteres).")
+    .max(120, "Use até 120 caracteres no nome."),
   segment: z.string().trim().max(200).default(""),
 });
 
 export async function createClient(
   auth: AuthContext,
   input: z.input<typeof CreateClientSchema>,
+  outer?: Tx,
 ): Promise<{ id: string }> {
   assertCan(auth.role, "client.create");
-  const data = CreateClientSchema.parse(input);
-  return withTx(userCtx(auth.userId), async (tx) => {
+  const data = parseInput(CreateClientSchema, input);
+  return joinTx(outer, userCtx(auth.userId), async (tx) => {
     const slug = slugify(data.name);
     try {
       const client = await one<{ id: string }>(
@@ -197,7 +203,7 @@ export async function updateClient(
   input: z.input<typeof UpdateClientSchema>,
 ): Promise<void> {
   assertCan(auth.role, "client.update");
-  const data = UpdateClientSchema.parse(input);
+  const data = parseInput(UpdateClientSchema, input);
   await withTx(userCtx(auth.userId), async (tx) => {
     const current = await requireClient(tx, auth, clientId);
     if (data.status !== current.status && data.status === "archived") assertCan(auth.role, "client.archive");
@@ -349,7 +355,7 @@ export async function addMemory(
   input: z.input<typeof AddMemorySchema>,
 ): Promise<void> {
   assertCan(auth.role, "memory.manage");
-  const data = AddMemorySchema.parse(input);
+  const data = parseInput(AddMemorySchema, input);
   await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
     const row = await one<{ id: string }>(

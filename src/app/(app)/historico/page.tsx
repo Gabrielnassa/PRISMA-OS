@@ -78,7 +78,12 @@ export default async function HistoryPage({
 }) {
   const auth = await requireAuth();
   if (!auth.isPrincipal)
-    return <EmptyState title="Acesso restrito" description="A atividade da equipe fica com a conta principal." />;
+    return (
+      <EmptyState
+        title="Página desligada"
+        description="A atividade da equipe só aparece para a conta que o servidor autorizar. Em agência nova, ninguém vê."
+      />
+    );
   const sp = await searchParams;
   const [clients, people] = await Promise.all([listClients(auth, { includeArchived: true }), teamActivity(auth)]);
   const personId = people.some((p) => p.userId === sp.pessoa) ? sp.pessoa : undefined;

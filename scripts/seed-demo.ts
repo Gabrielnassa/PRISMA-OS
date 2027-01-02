@@ -50,7 +50,8 @@ const { createCreatives, decideCreative } = await import("../src/server/services
 const { listCampaigns } = await import("../src/server/services/ads-campaigns");
 const { DEMO_ACCOUNTS, DEMO_MORE, seedDemoAccount } = await import("./seed-demo-ads");
 const { seedFunnel } = await import("./seed-funnel");
-const { seedDemoCompetitors, seedDemoFinance } = await import("./seed-demo-agency");
+const { seedDemoCompetitors, seedDemoFinance, seedDemoFollowers, seedDemoProposals } =
+  await import("./seed-demo-agency");
 const { seedDemoPartners, seedDemoSeo } = await import("./seed-demo-seo");
 type AuthContext = import("../src/server/auth/types").AuthContext;
 type AiProvider = import("../src/server/ai/types").AiProvider;
@@ -203,6 +204,10 @@ async function main() {
     password: DEMO_PASSWORD,
   });
   const owner = await authFor(DEMO_EMAIL, DEMO_PASSWORD);
+  // A demonstração mostra a página Atividade, que numa agência nova vem desligada.
+  await withTx(systemCtx("seed.principal"), (tx) =>
+    tx.query("UPDATE organizations SET principal_user_id = $2 WHERE id = $1", [owner.organizationId, owner.userId]),
+  );
   const ana = await inviteMember(owner, { name: "Ana Criação", email: "ana@prisma.local", role: "editor" });
   const bruno = await inviteMember(owner, { name: "Bruno Aprovação", email: "bruno@prisma.local", role: "reviewer" });
 
@@ -403,6 +408,8 @@ async function main() {
   await seedDemoPartners(owner, ids);
   await seedDemoCompetitors(owner, ids);
   await seedDemoFinance(owner, ids);
+  await seedDemoFollowers(owner, ids);
+  await seedDemoProposals(owner);
   await seedCreatives(owner, ids.get("Clínica Bem Viver")!);
   await seedFunnel({ organizationId: owner.organizationId, ownerId: owner.userId, editorId: ana.userId, month }, ids);
 

@@ -77,7 +77,7 @@ export default async function CreativesPage({
           description={
             filtered
               ? undefined
-              : "A IA escreve variações de anúncio a partir de uma campanha ou do seu pedido e cria a imagem e o vídeo de cada uma."
+              : "Escreva o anúncio à mão ou peça variações à IA, a partir de uma campanha ou do seu pedido."
           }
           action={!filtered && canCreate ? create : undefined}
         />

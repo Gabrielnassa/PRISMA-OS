@@ -202,7 +202,11 @@ async function deliver(cfg: SmtpConfig, msg: MailMessage): Promise<void> {
     throw new IntegrationError(
       auth
         ? "O servidor de e-mail recusou o usuário ou a senha."
-        : `Falha ao enviar o e-mail (${code ?? "erro de conexão"}).`,
+        : code === "EDNS" || code === "ENOTFOUND"
+          ? "Não encontramos esse servidor de e-mail. Confira o endereço SMTP."
+          : code === "ETIMEDOUT" || code === "ECONNECTION" || code === "ESOCKET" || code === "ECONNREFUSED"
+            ? "O servidor de e-mail não respondeu. Confira o endereço, a porta e a opção de conexão segura."
+            : `O servidor de e-mail recusou o envio (${code ?? "sem código"}). Confira o remetente e a configuração.`,
       !auth,
       { cause: err, providerCode: auth ? "smtp_auth" : "smtp" },
     );
@@ -221,6 +225,13 @@ export async function testSmtp(auth: AuthContext): Promise<void> {
     subject: "Teste de e-mail do PRISMA OS",
     text: `Olá, ${auth.userName}.\n\nO envio de e-mails do PRISMA OS está funcionando.`,
   });
+}
+
+/** Envio direto, fora da fila: o texto leva um link que não pode ficar guardado. */
+export async function sendMailNow(organizationId: string, msg: MailMessage): Promise<void> {
+  const cfg = await smtpConfig(organizationId);
+  if (!cfg) throw new IntegrationNotConfiguredError("O e-mail da agência não está configurado.");
+  await deliver(cfg, msg);
 }
 
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;

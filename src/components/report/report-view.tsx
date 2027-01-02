@@ -37,6 +37,14 @@ function versus(now: number, before: number | undefined): string {
   return `${fmt(now)} (${fmt(Math.abs(change))}% a ${change > 0 ? "mais" : "menos"} que no mês anterior)`;
 }
 
+/** " (120 a mais desde 30/12)". */
+function followersChange(f: MonthlyReport["followers"][number]): string {
+  if (f.change === null || !f.since) return "";
+  const since = date(`${f.since}T12:00:00Z`);
+  if (f.change === 0) return ` (igual a ${since})`;
+  return ` (${fmt(Math.abs(f.change))} a ${f.change > 0 ? "mais" : "menos"} desde ${since})`;
+}
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-line py-2">
@@ -128,22 +136,22 @@ export function ReportView({
         <h2 className="text-md font-semibold text-fg">Publicações</h2>
         {posted ? (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-base">
+            <table className="w-full text-left text-base sm:min-w-[560px]">
               <thead>
                 <tr className="border-b border-line text-sm text-muted">
                   <th className="py-2 pr-3 font-medium">Data</th>
-                  <th className="py-2 pr-3 font-medium">Rede</th>
+                  <th className="hidden py-2 pr-3 font-medium sm:table-cell">Rede</th>
                   <th className="py-2 pr-3 font-medium">Peça</th>
                   <th className="py-2 pr-3 text-right font-medium">Alcance</th>
-                  <th className="py-2 pr-3 text-right font-medium">Curtidas</th>
-                  <th className="py-2 text-right font-medium">Comentários</th>
+                  <th className="hidden py-2 pr-3 text-right font-medium sm:table-cell">Curtidas</th>
+                  <th className="hidden py-2 text-right font-medium sm:table-cell">Comentários</th>
                 </tr>
               </thead>
               <tbody>
                 {r.posts.map((p) => (
                   <tr key={p.id} className="border-b border-line">
                     <td className="tabular py-2 pr-3 text-muted">{date(p.publishedAt)}</td>
-                    <td className="py-2 pr-3">{NETWORK_LABELS[p.network]}</td>
+                    <td className="hidden py-2 pr-3 sm:table-cell">{NETWORK_LABELS[p.network]}</td>
                     <td className="py-2 pr-3">
                       {p.url ? (
                         <a
@@ -157,16 +165,25 @@ export function ReportView({
                       ) : (
                         p.title
                       )}
+                      <span className="block text-sm text-muted sm:hidden">
+                        {[
+                          NETWORK_LABELS[p.network],
+                          p.metrics?.likes !== undefined ? `${fmt(p.metrics.likes)} curtidas` : "",
+                          p.metrics?.comments !== undefined ? `${fmt(p.metrics.comments)} comentários` : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </span>
                     </td>
                     <td className="tabular py-2 pr-3 text-right">
                       {p.metrics?.reach !== undefined || p.metrics?.views !== undefined
                         ? fmt((p.metrics?.reach ?? 0) + (p.metrics?.views ?? 0))
                         : "—"}
                     </td>
-                    <td className="tabular py-2 pr-3 text-right">
+                    <td className="tabular hidden py-2 pr-3 text-right sm:table-cell">
                       {p.metrics?.likes !== undefined ? fmt(p.metrics.likes) : "—"}
                     </td>
-                    <td className="tabular py-2 text-right">
+                    <td className="tabular hidden py-2 text-right sm:table-cell">
                       {p.metrics?.comments !== undefined ? fmt(p.metrics.comments) : "—"}
                     </td>
                   </tr>
@@ -178,6 +195,21 @@ export function ReportView({
           <p className="mt-2 text-base text-muted">Nenhuma publicação feita pelo sistema neste mês.</p>
         )}
       </section>
+
+      {r.followers.length ? (
+        <section data-dia className="mt-10 break-inside-avoid">
+          <h2 className="text-md font-semibold text-fg">Crescimento dos perfis</h2>
+          <dl className="mt-3 border-t border-line text-base">
+            {r.followers.map((f) => (
+              <Row
+                key={`${f.network}-${f.label}`}
+                label={`${NETWORK_LABELS[f.network]}${f.label ? `, ${f.label}` : ""}`}
+                value={`${fmt(f.followers)} ${f.network === "youtube" ? "inscritos" : "seguidores"}${followersChange(f)}`}
+              />
+            ))}
+          </dl>
+        </section>
+      ) : null}
 
       <section className="mt-10 grid break-inside-avoid gap-3 sm:grid-cols-3">
         <Kpi
@@ -266,11 +298,11 @@ export function ReportView({
       {r.editorial.planned ? (
         <p className="mt-6 text-base text-muted">
           Linha editorial {r.editorial.approved ? "aprovada" : "em rascunho"}: {r.editorial.done} de{" "}
-          {r.editorial.planned} pautas produzidas.
+          {r.editorial.planned} pautas em produção ou prontas.
         </p>
       ) : null}
 
-      <footer className="mt-12 border-t border-line pt-4 text-xs leading-relaxed text-muted">
+      <footer className="mt-12 break-before-avoid border-t border-line pt-4 text-xs leading-relaxed text-muted">
         Gerado em{" "}
         {new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "America/Sao_Paulo" }).format(new Date())}.
         Métricas das publicações feitas pelo sistema, lidas nas APIs oficiais de cada rede.

@@ -36,6 +36,7 @@ const PAGES: Hit[] = [
   ["Integrações", "/integracoes"],
   ["Financeiro", "/financeiro"],
   ["Contratos e mensalidades", "/financeiro/contratos"],
+  ["Propostas", "/financeiro/propostas"],
   ["Custos", "/custos"],
   ["Equipe", "/usuarios"],
   ["Atividade", "/historico"],
@@ -46,7 +47,7 @@ const PAGES: Hit[] = [
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Busca rápida: Ctrl+K (ou ⌘K) em qualquer tela. */
-export function CommandPalette({ isPrincipal }: { isPrincipal: boolean }) {
+export function CommandPalette({ isPrincipal, isAdmin }: { isPrincipal: boolean; isAdmin: boolean }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -78,7 +79,9 @@ export function CommandPalette({ isPrincipal }: { isPrincipal: boolean }) {
   }, [open]);
 
   useEffect(() => {
-    const allowed = PAGES.filter((p) => isPrincipal || p.href !== "/historico");
+    const allowed = PAGES.filter(
+      (p) => (isPrincipal || p.href !== "/historico") && (isAdmin || !/^\/(financeiro|custos|usuarios)/.test(p.href)),
+    );
     const pages = q.trim() ? allowed.filter((p) => norm(p.title).includes(norm(q.trim()))) : allowed.slice(0, 7);
     if (q.trim().length < 2) {
       const t = setTimeout(() => {
@@ -102,7 +105,7 @@ export function CommandPalette({ isPrincipal }: { isPrincipal: boolean }) {
       clearTimeout(t);
       ctrl.abort();
     };
-  }, [q, isPrincipal]);
+  }, [q, isPrincipal, isAdmin]);
 
   function close() {
     ref.current?.close();

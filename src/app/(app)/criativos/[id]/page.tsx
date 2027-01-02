@@ -6,17 +6,18 @@ import { AdLaunchList } from "@/components/ads/launch-list";
 import { CopyButton } from "@/components/copy-button";
 import { InlineAction } from "@/components/inline-action";
 import { Alert, Badge, Dot, PageHeader, formatDateTime, formatRelative, formatUsd } from "@/components/ui";
-import { CREATIVE_STATUS_LABELS, IMAGE_MODELS, RATIO_LABELS, VIDEO_MODEL } from "@/lib/creatives";
+import { CREATIVE_STATUS_LABELS, IMAGE_MODELS, LIBRARY_MODEL, RATIO_LABELS, VIDEO_MODEL } from "@/lib/creatives";
 import { requireAuth } from "@/server/auth/next";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
 import { getCreative, mediaOptions, type CreativeDetail, type CreativeMedia } from "@/server/services/creatives";
 import { launchOptions, listAdLaunches } from "@/server/services/ads-launches";
 import { listMedia } from "@/server/services/media";
-import { decideCreativeAction } from "../actions";
+import { decideCreativeAction, detachImageAction } from "../actions";
 import { TextForm } from "./text-form";
+import { UnsavedProvider, WhenSaved } from "./unsaved";
 import { LaunchForm } from "./launch-form";
-import { ImageForm, VideoForm } from "./media-forms";
+import { AttachForm, ImageForm, VideoForm } from "./media-forms";
 
 export const metadata: Metadata = { title: "Criativo" };
 
@@ -25,6 +26,7 @@ const MODEL_LABELS: Record<string, string> = {
   ...Object.fromEntries(IMAGE_MODELS.map((m) => [m.model, m.label])),
   [VIDEO_MODEL.model]: VIDEO_MODEL.label,
   demo: "Demonstração",
+  [LIBRARY_MODEL]: "Da biblioteca do cliente",
 };
 
 export default async function CreativePage({ params }: { params: Promise<{ id: string }> }) {
@@ -39,11 +41,12 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
   const canGenerate = draft && can(auth.role, "content.create");
   const canApprove = can(auth.role, "content.approve");
   const options = await mediaOptions(auth.organizationId);
-  const photos = canGenerate
-    ? (await listMedia(auth, { clientId: k.clientId, imagesOnly: true, limit: 40 })).items.filter(
-        (i) => i.kind !== "logo" && (i.mimeType === "image/jpeg" || i.mimeType === "image/png"),
-      )
-    : [];
+  const photos =
+    canGenerate || canEdit
+      ? (await listMedia(auth, { clientId: k.clientId, imagesOnly: true, limit: 40 })).items.filter(
+          (i) => i.kind !== "logo" && (i.mimeType === "image/jpeg" || i.mimeType === "image/png"),
+        )
+      : [];
   const vertical = k.media.filter((m) => m.kind === "image" && m.ratio === "9:16" && m.status === "done" && m.assetId);
   const launches = can(auth.role, "ads.view") ? await listAdLaunches(auth, { creativeId: k.id }) : [];
   const launch =
@@ -52,7 +55,7 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
     k.media.some((m) => m.status === "pending" || m.status === "running") ||
     launches.some((l) => l.status === "running");
   return (
-    <>
+    <UnsavedProvider>
       <PageHeader
         eyebrow={
           <Link href="/criativos" className="hover:text-fg">
@@ -122,6 +125,15 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           <h2 id="arquivos" className="mb-3 text-base font-semibold text-fg">
             Imagens e vídeos
           </h2>
+          {canEdit ? (
+            <AttachForm
+              creativeId={k.id}
+              clientId={k.clientId}
+              photos={photos
+                .filter((p) => !k.media.some((m) => m.assetId === p.id))
+                .map((p) => ({ id: p.id, label: p.altText || p.filename }))}
+            />
+          ) : null}
           {canGenerate ? (
             <div className="mb-6 flex flex-col gap-6">
               <ImageForm
@@ -145,11 +157,16 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           {k.media.length ? (
             <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
               {k.media.map((m) => (
-                <MediaItem key={m.id} media={m} alt={k.visual} />
+                <MediaItem
+                  key={m.id}
+                  media={m}
+                  alt={k.visual}
+                  creativeId={canEdit && m.model === LIBRARY_MODEL ? k.id : undefined}
+                />
               ))}
             </ul>
           ) : canGenerate ? null : (
-            <p className="text-base text-muted">Nenhum arquivo gerado.</p>
+            <p className="text-base text-muted">Nenhum arquivo.</p>
           )}
         </section>
       </div>
@@ -174,7 +191,7 @@ export default async function CreativePage({ params }: { params: Promise<{ id: s
           ) : null}
         </section>
       ) : null}
-    </>
+    </UnsavedProvider>
   );
 }
 
@@ -205,17 +222,19 @@ function Decision({
         />
       ) : null}
       {canApprove ? (
-        <InlineAction
-          action={decideCreativeAction}
-          fields={{ id: k.id, status: "approved" }}
-          label="Aprovar"
-          asButton
-          confirmMessage={
-            k.toCheck.length
-              ? `Aprovar com ${k.toCheck.join(", ")}? Confirme que o cliente pratica esses números.`
-              : undefined
-          }
-        />
+        <WhenSaved>
+          <InlineAction
+            action={decideCreativeAction}
+            fields={{ id: k.id, status: "approved" }}
+            label="Aprovar"
+            asButton
+            confirmMessage={
+              k.toCheck.length
+                ? `Aprovar com ${k.toCheck.join(", ")}? Confirme que o cliente pratica esses números.`
+                : undefined
+            }
+          />
+        </WhenSaved>
       ) : null}
     </div>
   );
@@ -242,7 +261,16 @@ function TextView({ creative: k }: { creative: CreativeDetail }) {
   );
 }
 
-function MediaItem({ media: m, alt }: { media: CreativeMedia; alt: string }) {
+function MediaItem({
+  media: m,
+  alt,
+  creativeId,
+}: {
+  media: CreativeMedia;
+  alt: string;
+  /** Presente quando a imagem pode ser retirada. */
+  creativeId?: string;
+}) {
   const name = m.kind === "video" ? `Vídeo de ${m.seconds} segundos` : RATIO_LABELS[m.ratio];
   const url = m.assetId ? `/api/media/${m.assetId}` : null;
   return (
@@ -277,11 +305,16 @@ function MediaItem({ media: m, alt }: { media: CreativeMedia; alt: string }) {
             {m.costUsd ? `, ${formatUsd(m.costUsd)}` : ""}
           </p>
         </div>
-        {url ? (
-          <a href={`${url}?download=1`} className="shrink-0 text-sm text-accent hover:underline">
-            Baixar<span className="sr-only"> {name}</span>
-          </a>
-        ) : null}
+        <div className="flex shrink-0 items-start gap-3">
+          {creativeId ? (
+            <InlineAction action={detachImageAction} fields={{ id: creativeId, mediaId: m.id }} label="Tirar" />
+          ) : null}
+          {url ? (
+            <a href={`${url}?download=1`} className="text-sm text-accent hover:underline">
+              Baixar<span className="sr-only"> {name}</span>
+            </a>
+          ) : null}
+        </div>
       </div>
     </li>
   );

@@ -73,6 +73,8 @@ export const InviteSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome.").max(120),
   email: z.string().trim().toLowerCase().email("E-mail inválido."),
   role: z.enum(ROLES),
+  /** Clientes liberados já no convite (proprietários e administradores acessam todos). */
+  clientIds: z.array(z.string().uuid()).max(500).default([]),
 });
 
 function temporaryPassword(): string {
@@ -113,16 +115,26 @@ export async function inviteMember(
       user.id,
       data.role,
     ]);
+    const clients = data.role === "owner" || data.role === "admin" ? [] : data.clientIds;
+    await grantClients(tx, auth.organizationId, user.id, clients);
     await audit(tx, userActor(auth), {
       organizationId: auth.organizationId,
       action: "user.invited",
       entityType: "user",
       entityId: user.id,
-      metadata: { email: data.email, role: data.role },
+      metadata: { email: data.email, role: data.role, clients: clients.length },
     });
     return { userId: user.id, temporaryPassword: password };
   });
 }
+
+/** Só clientes da própria agência entram; os demais ids são ignorados. */
+const grantClients = (tx: Tx, organizationId: string, userId: string, clientIds: string[]) =>
+  tx.query(
+    `INSERT INTO client_access (organization_id, client_id, user_id)
+     SELECT organization_id, id, $2 FROM clients WHERE organization_id = $1 AND id = ANY($3::uuid[])`,
+    [organizationId, userId, clientIds],
+  );
 
 /** Quem pode recuperar o acesso de quem: ninguém mexe na conta principal nem na própria por aqui. */
 async function assertCanRecover(auth: AuthContext, userId: string): Promise<void> {
@@ -175,6 +187,7 @@ export async function resetTemporaryPassword(
       "UPDATE users SET password_hash = $2, must_change_password = true, password_set_at = now() WHERE id = $1",
       [userId, passwordHash],
     );
+    await tx.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [userId]);
     await audit(tx, userActor(auth), {
       organizationId: auth.organizationId,
       action: "user.password_reset",
@@ -233,20 +246,7 @@ export async function updateMember(
       auth.organizationId,
       userId,
     ]);
-    if (clientIds.length) {
-      const valid = await many<{ id: string }>(
-        tx,
-        "SELECT id FROM clients WHERE organization_id = $1 AND id = ANY($2::uuid[])",
-        [auth.organizationId, clientIds],
-      );
-      for (const c of valid) {
-        await tx.query("INSERT INTO client_access (organization_id, client_id, user_id) VALUES ($1, $2, $3)", [
-          auth.organizationId,
-          c.id,
-          userId,
-        ]);
-      }
-    }
+    await grantClients(tx, auth.organizationId, userId, clientIds);
     await audit(tx, userActor(auth), {
       organizationId: auth.organizationId,
       action: "user.updated",
@@ -272,6 +272,7 @@ export async function changeOwnPassword(auth: AuthContext, input: { current: str
       "UPDATE users SET password_hash = $2, must_change_password = false, password_set_at = now() WHERE id = $1",
       [auth.userId, await hashPassword(input.next)],
     );
+    await tx.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [auth.userId]);
     await audit(
       tx,
       { type: "system", userId: auth.userId },
@@ -303,6 +304,8 @@ export async function changeOwnEmail(auth: AuthContext, input: { email: string; 
     if (await maybeOne(tx, "SELECT 1 FROM users WHERE email = $1", [email]))
       throw new ConflictError("Este e-mail não pode ser usado. Escolha outro.");
     await tx.query("UPDATE users SET email = $2 WHERE id = $1", [auth.userId, email]);
+    // Um link já enviado foi para o endereço antigo.
+    await tx.query("DELETE FROM password_resets WHERE user_id = $1 AND used_at IS NULL", [auth.userId]);
     await audit(tx, userActor(auth), {
       organizationId: auth.organizationId,
       action: "user.email_changed",

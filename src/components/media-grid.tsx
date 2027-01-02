@@ -10,15 +10,22 @@ export function MediaGrid({
   showClient = false,
   deleteAction,
   people,
+  filtered = false,
 }: {
   items: MediaAsset[];
   showClient?: boolean;
   /** Parcerias do cliente e quem já está marcado em cada arquivo. */
   people?: { options: Array<{ id: string; name: string }>; byMedia: Record<string, string[]> };
+  /** A lista veio de uma busca ou de um tipo escolhido. */
+  filtered?: boolean;
   deleteAction?: (prev: ActionState, form: FormData) => Promise<ActionState>;
 }) {
   if (items.length === 0)
-    return <EmptyState title="Nenhum arquivo" description="Envie fotos, logotipos e documentos do cliente." />;
+    return filtered ? (
+      <EmptyState title="Nada encontrado" description="Nenhum arquivo com esse nome ou tipo. Tente outra busca." />
+    ) : (
+      <EmptyState title="Nenhum arquivo" description="Envie fotos, logotipos e documentos do cliente." />
+    );
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
       {items.map((m) => (

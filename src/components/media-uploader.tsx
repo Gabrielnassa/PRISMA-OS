@@ -7,7 +7,15 @@ import { Icon } from "./icons";
 
 type Result = { filename: string; id?: string; duplicate?: boolean; error?: string };
 
-export function MediaUploader({ clientId, defaultKind = "image" }: { clientId: string; defaultKind?: string }) {
+export function MediaUploader({
+  clientId,
+  maxMb,
+  defaultKind = "image",
+}: {
+  clientId: string;
+  maxMb: number;
+  defaultKind?: string;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -29,9 +37,16 @@ export function MediaUploader({ clientId, defaultKind = "image" }: { clientId: s
     setError(null);
     setResults([]);
     try {
-      const res = await fetch("/api/media", { method: "POST", body: form });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error?.message ?? "Falha no envio");
+      const res = await fetch("/api/media", { method: "POST", body: form }).catch(() => null);
+      if (!res) throw new Error("Sem resposta do servidor. Confira a internet e envie de novo.");
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json)
+        throw new Error(
+          json?.error?.message ??
+            (res.status === 413
+              ? "O envio passou do tamanho que a hospedagem aceita. Mande menos arquivos por vez."
+              : "O servidor não respondeu como esperado. Tente de novo em instantes."),
+        );
       setResults(json.results);
       if (inputRef.current) inputRef.current.value = "";
       setPicked([]);
@@ -46,7 +61,7 @@ export function MediaUploader({ clientId, defaultKind = "image" }: { clientId: s
   return (
     <form onSubmit={onSubmit} className="grid gap-4 p-5 md:grid-cols-[2fr_1fr_1fr_auto] md:items-end">
       <input type="hidden" name="clientId" value={clientId} />
-      <Field label="Arquivos" htmlFor="files" hint="PNG, JPEG, GIF, SVG, PDF, MP4 ou MOV">
+      <Field label="Arquivos" htmlFor="files" hint={`PNG, JPEG, GIF, SVG, PDF, MP4 ou MOV, até ${maxMb} MB cada`}>
         {/* Área de soltar: arraste fotos e vídeos ou clique para escolher. */}
         <label
           onDragOver={(e) => {

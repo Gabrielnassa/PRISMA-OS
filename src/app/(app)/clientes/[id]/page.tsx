@@ -12,10 +12,12 @@ import { getClientDeletionSummary } from "@/server/services/deletion";
 import { getPackageOverview } from "@/server/services/packages";
 import { currentMonth, getEditorialPlan, shiftMonth } from "@/server/services/editorial";
 import { getDriveLink } from "@/server/services/drive";
+import { StepsCard } from "@/components/steps-card";
 import { approvedInMonth, clientChecklist } from "@/server/services/month";
 import { driveStatus } from "@/server/integrations/google-drive";
 import { providerStatus } from "@/server/ai/gateway";
-import { EDITORIAL_FORMAT_LABELS, monthLabel } from "@/lib/content/editorial";
+import { FORMAT_WORDS, missingInItem, monthLabel } from "@/lib/content/editorial";
+import { env } from "@/server/env";
 import { can } from "@/server/authz/permissions";
 import { NotFoundError } from "@/server/errors";
 import { brandCompleteness } from "@/lib/brand";
@@ -54,6 +56,7 @@ import { BrandForm } from "./brand-form";
 import { AddMemoryForm } from "./memory-panel";
 import { BudgetForm, ClientSettingsForm } from "./settings-forms";
 import { ChoosePageForm } from "./redes-panel";
+import { recentFollowers, type FollowerGrowth } from "@/server/services/followers";
 import { clientBestTimes } from "@/server/services/best-time";
 import { BestTimesCard } from "@/components/best-times";
 import { TrafficTab } from "./trafego-tab";
@@ -194,44 +197,7 @@ async function Overview({
   const myCosts = costs?.byClient.find((c) => c.clientId === client.id);
   return (
     <div className="grid items-start gap-6 lg:grid-cols-3">
-      {pendingSteps > 0 && client.status !== "archived" ? (
-        <Card className="lg:col-span-3">
-          <CardHeader
-            title="Primeiros passos"
-            description={`${steps.length - pendingSteps} de ${steps.length} concluídos`}
-          />
-          <ol className="grid gap-px bg-surface-2 sm:grid-cols-2 xl:grid-cols-3 [&>*]:bg-surface">
-            {steps.map((st) => (
-              <li key={st.id}>
-                <Link
-                  href={st.href}
-                  className="flex h-full items-start gap-3 px-5 py-3.5 transition-colors hover:bg-surface"
-                >
-                  <span
-                    aria-hidden
-                    className={
-                      st.done
-                        ? "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ok/15 text-xs text-ok"
-                        : "mt-0.5 size-5 shrink-0 rounded-full border border-control"
-                    }
-                  >
-                    {st.done ? "✓" : null}
-                  </span>
-                  <span className="min-w-0">
-                    <span className={st.done ? "block text-base text-muted" : "block text-base font-medium text-fg"}>
-                      {st.label}
-                    </span>
-                    <span className="block text-sm text-muted">
-                      <span className="sr-only">{st.done ? "Pronto: " : "Pendente: "}</span>
-                      {st.hint}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      ) : null}
+      {pendingSteps > 0 && client.status !== "archived" ? <StepsCard steps={steps} className="lg:col-span-3" /> : null}
       <Card className="lg:col-span-2">
         <CardHeader
           title="Perfil da marca"
@@ -453,7 +419,7 @@ async function FilesTab({ auth, clientId }: { auth: Auth; clientId: string }) {
       {can(auth.role, "media.upload") ? (
         <Card>
           <CardHeader title="Enviar arquivos" />
-          <MediaUploader clientId={clientId} />
+          <MediaUploader clientId={clientId} maxMb={env().MAX_UPLOAD_MB} />
         </Card>
       ) : null}
       <MediaGrid
@@ -520,14 +486,7 @@ async function EditorialTab({
   const canEdit = can(auth.role, "content.create") && !archived;
   const isCurrent = month === currentMonth();
   const pendingPieces = plan ? plan.items.filter((i) => i.status === "planned" && i.format !== "video").length : 0;
-  const blank = plan
-    ? plan.items.filter(
-        (i) =>
-          i.status === "planned" &&
-          i.format !== "video" &&
-          (i.title === "Pauta a definir" || i.brief.trim().length < 10),
-      ).length
-    : 0;
+  const blank = plan ? plan.items.filter(missingInItem).length : 0;
   const href = (m: string) => `/clientes/${clientId}?aba=editorial&mes=${m}`;
   const counts: Array<[keyof typeof produced, string]> = [
     ["carousels", "carousel"],
@@ -545,12 +504,11 @@ async function EditorialTab({
             total
               ? counts
                   .filter(([k]) => pkg[k])
-                  .map(
-                    ([k, f]) =>
-                      `${pkg[k]} ${EDITORIAL_FORMAT_LABELS[f as "post"].toLowerCase()}${pkg[k] === 1 ? "" : "s"}`,
-                  )
+                  .map(([k, f]) => plural(pkg[k], ...FORMAT_WORDS[f as "post"]))
                   .join(" · ")
-              : "Defina o pacote abaixo."
+              : can(auth.role, "client.package")
+                ? "Defina o pacote abaixo."
+                : "A administração define o pacote."
           }
         />
         <Stat
@@ -560,16 +518,18 @@ async function EditorialTab({
           }
           hint="Inclui vídeos marcados como feitos"
         />
-        <Stat
-          label="Custo de IA estimado"
-          tone="iris"
-          value={estimate.totalUsd === null ? "—" : formatUsd(estimate.totalUsd, 2)}
-          hint={
-            estimate.totalUsd === null
-              ? estimate.note
-              : `${estimate.aiPieces} peças × ${formatUsd(estimate.perPieceUsd, 3)}${estimate.planUsd ? ` + pauta ${formatUsd(estimate.planUsd, 3)}` : ""} · ${estimate.basis === "measured" ? "média do histórico" : "pela tarifa"}`
-          }
-        />
+        {can(auth.role, "costs.view") ? (
+          <Stat
+            label="Custo de IA estimado"
+            tone="iris"
+            value={estimate.totalUsd === null ? "—" : formatUsd(estimate.totalUsd, 2)}
+            hint={
+              estimate.totalUsd === null
+                ? estimate.note
+                : `${estimate.aiPieces} peças × ${formatUsd(estimate.perPieceUsd, 3)}${estimate.planUsd ? ` + pauta ${formatUsd(estimate.planUsd, 3)}` : ""} · ${estimate.basis === "measured" ? "média do histórico" : "pela tarifa"}`
+            }
+          />
+        ) : null}
       </StatGroup>
       {delivered.length ? (
         <Alert
@@ -585,7 +545,7 @@ async function EditorialTab({
           </a>
         </Alert>
       ) : null}
-      {estimate.totalUsd !== null ? (
+      {estimate.totalUsd !== null && can(auth.role, "costs.view") ? (
         <p className="-mt-3 text-sm text-muted">
           {estimate.note} Gasto de IA do cliente neste mês: {formatUsd(overview.monthSpendUsd, 2)}.
         </p>
@@ -627,7 +587,18 @@ async function EditorialTab({
         {plan && plan.items.length ? <EditorialItems items={plan.items} month={month} canEdit={canEdit} /> : null}
         {plan && canEdit ? (
           <div className="border-t border-line px-5 py-4">
-            <ApproveForm planId={plan.id} approved={plan.status === "approved"} pending={pendingPieces} blank={blank} />
+            {plan.status === "approved" || can(auth.role, "content.approve") ? (
+              <ApproveForm
+                planId={plan.id}
+                approved={plan.status === "approved"}
+                pending={pendingPieces}
+                blank={blank}
+              />
+            ) : (
+              <p className="text-base text-muted">
+                Quem aprova libera a linha editorial. As peças são criadas depois disso.
+              </p>
+            )}
           </div>
         ) : null}
         {canEdit && (!plan || plan.status === "draft") ? (
@@ -668,10 +639,12 @@ const PROVIDER_GROUPS: Array<{ provider: SocialAppProvider; title: string; netwo
   },
 ];
 
-function AccountRow({ a, canConnect }: { a: SocialAccount; canConnect: boolean }) {
+function AccountRow({ a, growth, canConnect }: { a: SocialAccount; growth: FollowerGrowth[]; canConnect: boolean }) {
+  const name = a.username ? `@${a.username.replace(/^@/, "")}` : a.displayName;
+  const g = growth.find((f) => f.network === a.network && f.label === name);
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {}
       {a.avatarUrl ? (
         <img src={a.avatarUrl} alt="" className="size-9 rounded-full object-cover ring-1 ring-line" />
       ) : (
@@ -685,13 +658,19 @@ function AccountRow({ a, canConnect }: { a: SocialAccount; canConnect: boolean }
         <div className="truncate text-sm text-muted">
           {a.profileUrl ? (
             <a href={a.profileUrl} target="_blank" rel="noreferrer" className="hover:text-fg hover:underline">
-              {a.username ? `@${a.username.replace(/^@/, "")}` : a.displayName}
+              {name}
             </a>
           ) : (
-            a.displayName
+            name
           )}
           {a.connectedByName ? ` · conectada por ${a.connectedByName} ${formatRelative(a.connectedAt)}` : ""}
         </div>
+        {g ? (
+          <div className="text-sm text-muted">
+            {g.followers.toLocaleString("pt-BR")} {g.network === "youtube" ? "inscritos" : "seguidores"}
+            {g.change ? `, ${g.change > 0 ? "+" : ""}${g.change.toLocaleString("pt-BR")} em 30 dias` : ""}
+          </div>
+        ) : null}
         {a.status !== "active" && a.lastError ? <div className="mt-0.5 text-sm text-danger">{a.lastError}</div> : null}
       </div>
       {canConnect ? (
@@ -723,7 +702,8 @@ async function RedesTab({
   archived: boolean;
 }) {
   const canConnect = can(auth.role, "social.connect") && !archived;
-  const [accounts, ready, pubs, pending, feed, times] = await Promise.all([
+  const [growth, accounts, ready, pubs, pending, feed, times] = await Promise.all([
+    recentFollowers(auth, clientId),
     listAccounts(auth, clientId),
     Promise.all(
       SOCIAL_APP_PROVIDERS.map(
@@ -755,7 +735,7 @@ async function RedesTab({
               {mine.length ? (
                 <ul className="divide-y divide-line">
                   {mine.map((a) => (
-                    <AccountRow key={a.id} a={a} canConnect={canConnect} />
+                    <AccountRow key={a.id} a={a} growth={growth} canConnect={canConnect} />
                   ))}
                 </ul>
               ) : (

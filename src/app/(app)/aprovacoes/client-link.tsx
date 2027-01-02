@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { CopyButton } from "@/components/copy-button";
 import { Button, Input } from "@/components/ui";
@@ -16,8 +16,8 @@ export function ClientLinkPanel({
   clientName: string;
   pending: number;
 }) {
-  const [link, create, creating] = useActionState(clientLinkAction, { status: "idle" });
-  const [mail, send] = useActionState(emailClientLinkAction, { status: "idle" });
+  const [link, create, creating] = useServerAction(clientLinkAction);
+  const [mail, send] = useServerAction(emailClientLinkAction);
   const data = link.status === "ok" ? link.data : undefined;
   const message = data
     ? `Olá! Seguem ${data.pending === 1 ? "a peça" : `as ${data.pending} peças`} para aprovação. É só abrir o link, conferir e responder por lá: ${data.url}`

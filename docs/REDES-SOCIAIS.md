@@ -44,6 +44,17 @@ Depois disso, toda peça aprovada ganha o painel **Publicar** (agora ou agendado
 - Se a plataforma recusar o acesso (senha trocada, permissão removida), a conta fica marcada para **Reconectar** na aba Redes e quem pediu a publicação recebe e-mail (se o e-mail estiver configurado).
 - Cada publicação fica registrada: quem pediu, quando, em qual conta, o link do post e as métricas.
 
+## Seguidores
+
+Uma vez por dia o PRISMA lê os seguidores do Instagram, do Facebook e do YouTube conectados. A aba Redes mostra o número e
+a mudança em 30 dias, e o relatório do cliente mostra o crescimento do mês. A comparação aparece depois de uma semana de
+leituras. O TikTok fica de fora, porque o acesso pedido no login não inclui esse número.
+
+## Reagendar
+
+Em **Publicações**, **Reagendar** troca o horário do que ainda não saiu. A mesma peça não entra duas vezes na fila da mesma
+conta.
+
 ## Segurança
 
 - Chaves dos apps, tokens das contas e senha do e-mail ficam **criptografados** no banco com a chave `APP_SECRET_KEY`, que só existe na configuração do servidor. Guarde essa chave junto com o backup: sem ela, as chaves e conexões precisam ser cadastradas de novo.

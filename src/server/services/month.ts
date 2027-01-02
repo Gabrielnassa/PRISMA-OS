@@ -1,3 +1,6 @@
+import { monthStart, monthStop } from "./month-sql";
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
+import type { Step } from "@/lib/steps";
 import { z } from "zod";
 import { many, one, userCtx, withTx } from "../db";
 import type { AuthContext } from "../auth/types";
@@ -46,13 +49,13 @@ export async function monthByClient(auth: AuthContext, month: string): Promise<C
       approved: number;
     }>(
       tx,
-      `WITH mm AS (SELECT $2::date AS start, ($2::date + interval '1 month') AS stop)
+      `WITH mm AS (SELECT $2::date AS month, ${monthStart("$2")} AS start, ${monthStop("$2")} AS stop)
        SELECT c.id, c.name,
               coalesce(p.posts + p.carousels + p.stories + p.videos, 0) AS contracted,
               (SELECT count(*)::int FROM content_items ci, mm WHERE ci.client_id = c.id AND ci.status <> 'archived' AND ci.created_at >= mm.start AND ci.created_at < mm.stop) AS produced,
               (SELECT count(*)::int FROM editorial_items i JOIN editorial_plans pl ON pl.id = i.plan_id, mm
-                 WHERE i.client_id = c.id AND i.format = 'video' AND i.status = 'done' AND pl.month = mm.start) AS videos_done,
-              (SELECT pl.status FROM editorial_plans pl, mm WHERE pl.client_id = c.id AND pl.month = mm.start) AS plan,
+                 WHERE i.client_id = c.id AND i.format = 'video' AND i.status = 'done' AND pl.month = mm.month) AS videos_done,
+              (SELECT pl.status FROM editorial_plans pl, mm WHERE pl.client_id = c.id AND pl.month = mm.month) AS plan,
               (SELECT count(*)::int FROM approvals a WHERE a.client_id = c.id AND a.status = 'pending') AS awaiting,
               (SELECT count(*)::int FROM content_items ci WHERE ci.client_id = c.id AND ci.status IN ('in_review', 'draft', 'rejected')) AS in_review,
               (SELECT count(*)::int FROM content_items ci WHERE ci.client_id = c.id AND ci.status = 'generating') AS generating,
@@ -89,13 +92,62 @@ export interface CalendarEntry {
   contentItemId: string | null;
   contentStatus: ContentStatus | null;
   planApproved: boolean;
+  /** O que muda de dia ao arrastar; vazio no que já saiu ou tem horário em outro lugar. */
+  move: { kind: "pauta"; id: string } | { kind: "publicacao"; ids: string[] } | null;
+}
+
+/** Publicações agendadas ou feitas no mês, no dia em que saem (ou saíram). */
+async function publicationEntries(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
+  const m = MonthSchema.parse(month);
+  const rows = await withTx(userCtx(auth.userId), (tx) =>
+    many<{
+      day: string;
+      client_id: string;
+      client_name: string;
+      title: string;
+      kind: string;
+      content_item_id: string | null;
+      published: boolean;
+      movable: string[] | null;
+    }>(
+      tx,
+      `SELECT to_char(coalesce(p.published_at, p.scheduled_at) AT TIME ZONE $4, 'YYYY-MM-DD') AS day, p.client_id, c.name AS client_name,
+              coalesce(ci.title, min(p.title)) AS title, min(p.kind) AS kind, p.content_item_id, bool_or(p.status = 'published') AS published,
+              CASE WHEN bool_and(p.status = 'scheduled') THEN array_agg(p.id::text) END AS movable
+       FROM publications p JOIN clients c ON c.id = p.client_id AND c.status <> 'archived' LEFT JOIN content_items ci ON ci.id = p.content_item_id
+       WHERE p.organization_id = $1 AND p.status IN ('scheduled', 'publishing', 'published') AND ($3::uuid IS NULL OR p.client_id = $3)
+         AND coalesce(p.published_at, p.scheduled_at) >= $2::date::timestamp AT TIME ZONE $4
+         AND coalesce(p.published_at, p.scheduled_at) < ($2::date + interval '1 month') AT TIME ZONE $4
+       GROUP BY day, p.client_id, c.name, ci.title, p.content_item_id, p.media_asset_id
+       ORDER BY day, coalesce(p.content_item_id, p.media_asset_id)`,
+      [auth.organizationId, `${m}-01`, clientId ?? null, AGENCY_TIME_ZONE],
+    ),
+  );
+  return rows.map((r) => ({
+    date: r.day,
+    clientId: r.client_id,
+    clientName: r.client_name,
+    title: r.title,
+    format: r.kind === "carousel" || r.kind === "story" || r.kind === "video" ? r.kind : "post",
+    itemStatus: r.published ? "done" : "in_production",
+    contentItemId: r.content_item_id,
+    contentStatus: r.published ? "published" : "scheduled",
+    planApproved: true,
+    move: r.movable ? { kind: "publicacao", ids: r.movable } : null,
+  }));
 }
 
 /** Pautas das linhas editoriais do mês (todas as datas), de todos os clientes ou de um. */
-export async function calendarEntries(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
+async function plannedEntries(
+  auth: AuthContext,
+  month: string,
+  clientId?: string,
+): Promise<Array<CalendarEntry & { onQueue: boolean }>> {
   const m = MonthSchema.parse(month);
   return withTx(userCtx(auth.userId), async (tx) => {
     const rows = await many<{
+      id: string;
+      on_queue: boolean;
       planned_date: Date;
       client_id: string;
       client_name: string;
@@ -107,7 +159,9 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
       plan_status: string;
     }>(
       tx,
-      `SELECT i.planned_date, i.client_id, c.name AS client_name, i.title, i.format, i.status, i.content_item_id, ci.status AS content_status, pl.status AS plan_status
+      `SELECT i.id, i.planned_date, i.client_id,
+              EXISTS (SELECT 1 FROM publications p WHERE p.content_item_id = i.content_item_id AND p.status IN ('scheduled', 'publishing', 'published')) AS on_queue,
+               c.name AS client_name, i.title, i.format, i.status, i.content_item_id, ci.status AS content_status, pl.status AS plan_status
        FROM editorial_items i
        JOIN editorial_plans pl ON pl.id = i.plan_id
        JOIN clients c ON c.id = i.client_id
@@ -127,16 +181,22 @@ export async function calendarEntries(auth: AuthContext, month: string, clientId
       contentItemId: r.content_item_id,
       contentStatus: r.content_status,
       planApproved: r.plan_status === "approved",
+      onQueue: r.on_queue,
+      move: r.status === "done" || r.on_queue ? null : { kind: "pauta", id: r.id },
     }));
   });
 }
 
-export interface ChecklistStep {
-  id: "brand" | "logo" | "photos" | "package" | "editorial" | "ai";
-  label: string;
-  done: boolean;
-  hint: string;
-  href: string;
+/**
+ * O mês como ele acontece: a pauta fica no dia planejado até a peça ser agendada
+ * ou publicada; daí em diante vale o dia da publicação, que pode cair em outro mês.
+ */
+export async function monthCalendar(auth: AuthContext, month: string, clientId?: string): Promise<CalendarEntry[]> {
+  const [planned, publications] = await Promise.all([
+    plannedEntries(auth, month, clientId),
+    publicationEntries(auth, month, clientId),
+  ]);
+  return [...planned.filter((e) => !e.onQueue), ...publications].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** O que falta para o cliente começar a produzir sem atrito (exibido até tudo estar pronto). */
@@ -145,7 +205,7 @@ export async function clientChecklist(
   clientId: string,
   month: string,
   brandPercent: number,
-): Promise<ChecklistStep[]> {
+): Promise<Step[]> {
   const m = MonthSchema.parse(month);
   const r = await withTx(userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
@@ -230,9 +290,9 @@ export async function approvedInMonth(
               (SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1) AS planned_date
        FROM content_items ci JOIN approvals a ON a.content_item_id = ci.id AND a.status = 'approved' AND a.content_version_id = ci.approved_version_id
        WHERE ci.client_id = $1 AND ci.approved_version_id IS NOT NULL AND ci.status <> 'archived'
-         AND a.decided_at >= $2::date AND a.decided_at < ($2::date + interval '1 month')
+         AND a.decided_at >= ${monthStart("$2")} AND a.decided_at < ${monthStop("$2")}
        GROUP BY ci.id
-       ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), max(a.decided_at)::date), ci.title`,
+       ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), (max(a.decided_at) AT TIME ZONE '${AGENCY_TIME_ZONE}')::date), ci.title`,
       [clientId, `${m}-01`],
     );
     return rows.map((r) => ({

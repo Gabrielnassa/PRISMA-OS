@@ -129,6 +129,26 @@ describe("financeiro", () => {
     expect(feb.totals.overdue).toBe(2500);
   });
 
+  it("lê o valor como foi escrito ou recusa; nunca adivinha", async () => {
+    const { owner, clientId } = await setup();
+    const add = (amount: string) =>
+      addCharge(owner, { clientId, description: `Ensaio ${amount}`, amount, dueOn: "2027-01-20" });
+    await add("2,500.00");
+    await add("R$ 1.234,56");
+    for (const bad of ["2,500", "abc50", "2x1500", "10e3", "0,004"])
+      await expect(add(bad), bad).rejects.toThrow(ValidationError);
+    const { charges } = await getFinanceMonth(owner, "2027-01", NOW);
+    expect(charges.map((c) => c.amount).sort()).toEqual([1234.56, 2500]);
+    await saveUsdRate(owner, "5,40");
+    await expect(saveUsdRate(owner, "cinco e quarenta")).rejects.toThrow(ValidationError);
+    expect((await getFinanceMonth(owner, "2027-01", NOW)).usdBrl).toBe(5.4);
+    // Começou depois do dia de vencimento: a primeira cobrança é no mês seguinte.
+    expect(await saveContract(owner, clientId, { ...contract, startsOn: "2027-01-15" }, NOW)).toEqual({
+      firstDue: "2027-02-10",
+      fee: 2500,
+    });
+  });
+
   it("recusa valores e datas impossíveis", async () => {
     const { owner, clientId } = await setup();
     await expect(saveContract(owner, clientId, { ...contract, monthlyFee: "0" }, NOW)).rejects.toThrow(ValidationError);

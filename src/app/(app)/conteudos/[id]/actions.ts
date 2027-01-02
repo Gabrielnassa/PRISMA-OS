@@ -2,8 +2,10 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { dateInTimeZone } from "@/lib/ads/dates";
+import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { requireAuth } from "@/server/auth/next";
-import { runAction, str, type ActionState } from "@/server/actions";
+import { bool, runAction, str, type ActionState } from "@/server/actions";
 import {
   addComment,
   archiveContent,
@@ -48,6 +50,7 @@ export async function submitApprovalAction(_prev: ActionState, form: FormData): 
     await submitForApproval(auth, str(form, "contentId"), {
       versionId: str(form, "versionId"),
       note: str(form, "note"),
+      noteForClient: bool(form, "noteForClient"),
     });
     refresh();
     return { message: "Enviado para aprovação." };
@@ -185,11 +188,10 @@ export async function emailApprovalLinkAction(_prev: ActionState, form: FormData
 export async function assignAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const auth = await requireAuth();
   return runAction(async () => {
-    await setAssignment(auth, str(form, "contentId"), {
-      assigneeId: str(form, "assigneeId") || null,
-      dueDate: str(form, "dueDate") || null,
-    });
+    const dueDate = str(form, "dueDate") || null;
+    await setAssignment(auth, str(form, "contentId"), { assigneeId: str(form, "assigneeId") || null, dueDate });
     refresh();
-    return { message: "Responsável e prazo salvos." };
+    const late = dueDate !== null && dueDate < dateInTimeZone(new Date(), AGENCY_TIME_ZONE);
+    return { message: `Responsável e prazo salvos.${late ? " O prazo já passou: a peça aparece como atrasada." : ""}` };
   });
 }

@@ -47,6 +47,7 @@ import {
 } from "@/server/services/publications";
 import { listAccounts, NETWORK_LABELS } from "@/server/services/social-accounts";
 import { archiveAction, deleteContentAction, duplicateAction, restoreVersionAction } from "./actions";
+import { AUDIT_LABELS } from "@/lib/audit-labels";
 import { CopyButton } from "@/components/copy-button";
 
 export const metadata: Metadata = { title: "Conteúdo" };
@@ -57,6 +58,8 @@ const ACTION_LABELS: Record<string, string> = {
   "content.version_created": "Nova versão salva",
   "content.generation_retried": "Geração reenviada",
   "content.commented": "Comentário",
+  "content.assigned": "Responsável ou prazo alterado",
+  "content.duplicated": "Peça duplicada",
   "content.archived": "Arquivado",
   "content.exported": "Exportação da versão aprovada",
   "content.draft_downloaded": "Download de rascunho",
@@ -478,7 +481,7 @@ export default async function ContentPage({
               {history.map((h) => (
                 <li key={h.id} className="px-5 py-2.5 text-base">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-fg">{ACTION_LABELS[h.action] ?? h.action}</span>
+                    <span className="text-fg">{ACTION_LABELS[h.action] ?? AUDIT_LABELS[h.action] ?? h.action}</span>
                     <span className="text-sm text-muted">
                       {h.actorName ?? (h.actorType === "worker" ? "worker" : "sistema")} · {formatDateTime(h.createdAt)}
                     </span>
@@ -498,7 +501,7 @@ export default async function ContentPage({
             </ol>
           </Card>
 
-          {detail.aiRuns.length ? (
+          {detail.aiRuns.length && can(auth.role, "costs.view") ? (
             <Card>
               <CardHeader title="Execuções de IA" />
               <ul className="divide-y divide-line text-base">

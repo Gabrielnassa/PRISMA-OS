@@ -196,7 +196,7 @@ function deliveryOf(entity: AdEntityRow, all: AdEntityRow[], days: EntityDays, s
   const total = active.reduce((s, a) => s + spend(a), 0);
   const inLearning = learning.reduce((s, a) => s + spend(a), 0);
   const ads = all.filter((e) => e.level === "ad" && (e.id === entity.id || adsets.some((a) => a.id === e.parentId)));
-  const rejected = ads.filter((a) => a.effectiveStatus === "DISAPPROVED").length;
+  const rejected = ads.filter((a) => a.effectiveStatus === "DISAPPROVED").map((a) => a.name);
   const issues = [entity, ...adsets, ...ads].filter(
     (e, i, list) => e.effectiveStatus === "WITH_ISSUES" && list.findIndex((x) => x.id === e.id) === i,
   ).length;
@@ -209,7 +209,11 @@ function deliveryOf(entity: AdEntityRow, all: AdEntityRow[], days: EntityDays, s
       results: learning.length ? Math.max(...learning.map((a) => a.learningResults ?? 0)) : null,
     },
     issues: [
-      ...(rejected ? [rejected === 1 ? "1 anúncio recusado" : `${rejected} anúncios recusados`] : []),
+      ...(rejected.length
+        ? [
+            `${rejected.length === 1 ? "1 anúncio recusado" : `${rejected.length} anúncios recusados`} (${rejected.slice(0, 3).join(", ")}${rejected.length > 3 ? " e outros" : ""})`,
+          ]
+        : []),
       ...(issues ? [issues === 1 ? "1 item com problema de entrega" : `${issues} itens com problema de entrega`] : []),
     ],
   };

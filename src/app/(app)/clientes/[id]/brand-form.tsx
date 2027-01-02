@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
+import { useUnsavedGuard } from "@/components/use-unsaved-guard";
 import type { BrandProfile } from "@/lib/brand";
 import { FAMILY_LABELS, TEMPLATE_FAMILIES } from "@/lib/brand";
 import { FONT_CATALOG, FONT_IDS } from "@/lib/fonts";
@@ -51,7 +53,11 @@ export function BrandForm({
   canUpload: boolean;
   instagramReady: boolean;
 }) {
-  const [state, action] = useActionState(saveBrandAction, { status: "idle" });
+  const [state, action] = useServerAction(saveBrandAction);
+  // O que mudou depois do último salvamento; `state` é outro objeto a cada envio.
+  const [edited, setEdited] = useState<typeof state | null>(null);
+  const dirty = edited !== null && (edited === state || state.status === "error");
+  useUnsavedGuard(dirty, "O perfil da marca tem mudanças não salvas. Sair mesmo assim?");
   const [colors, setColors] = useState(brand.visual.colors);
   const [fonts, setFonts] = useState({ heading: brand.visual.headingFont, body: brand.visual.bodyFont });
   const [logoId, setLogoId] = useState(brand.visual.logoAssetId ?? "");
@@ -59,7 +65,7 @@ export function BrandForm({
   const textContrast = contrastRatio(colors.text, colors.background);
 
   return (
-    <ActionForm action={action} state={state} className="flex flex-col gap-6">
+    <ActionForm action={action} state={state} onInput={() => setEdited(state)} className="flex flex-col gap-6">
       <input type="hidden" name="clientId" value={clientId} />
       <input type="hidden" name="revision" value={revision} />
       <fieldset disabled={!canEdit} className="flex flex-col gap-6">

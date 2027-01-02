@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { choosePageAction } from "../actions";
 
@@ -12,7 +12,7 @@ export function ChoosePageForm({
   stateId: string;
   pages: Array<{ pageId: string; name: string; pictureUrl: string | null; instagram: string | null }>;
 }) {
-  const [state, action] = useActionState(choosePageAction, { status: "idle" });
+  const [state, action] = useServerAction(choosePageAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col gap-3 p-5">
       <input type="hidden" name="stateId" value={stateId} />
@@ -26,7 +26,7 @@ export function ChoosePageForm({
             className="flex cursor-pointer items-center gap-3 rounded-md border border-line px-3 py-2.5 has-[:checked]:border-accent has-[:checked]:bg-accent/5"
           >
             <input type="radio" name="pageId" value={p.pageId} defaultChecked={i === 0} required />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {}
             {p.pictureUrl ? (
               <img src={p.pictureUrl} alt="" className="size-8 rounded-full object-cover" />
             ) : (

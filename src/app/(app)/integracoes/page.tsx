@@ -91,7 +91,7 @@ function AppCard({ s, canManage }: { s: AppStatus; canManage: boolean }) {
           <span>{info.app}</span>
           <span aria-hidden>·</span>
           <Dot tone={s.configured ? "success" : "neutral"} className="text-base">
-            {s.configured ? "Conectado" : "Não conectado"}
+            {s.configured ? "Chaves salvas" : "Não conectado"}
           </Dot>
         </div>
       </div>
@@ -164,7 +164,8 @@ export default async function IntegrationsPage({
   const auth = await requireAuth();
   const { ok, erro } = await searchParams;
   const canManage = can(auth.role, "integrations.manage");
-  const { checks } = await healthChecks(auth.organizationId);
+  // Pasta do servidor, versão do banco e variáveis: só para quem administra.
+  const checks = canManage ? (await healthChecks(auth.organizationId)).checks : [];
   const instagram = instagramStatus();
   const drive = driveStatus();
   const [apps, smtp, webhooks] = canManage
@@ -211,7 +212,9 @@ export default async function IntegrationsPage({
         </Link>
       </p>
 
-      <SectionTitle className="mt-10">Redes sociais</SectionTitle>
+      <div id="redes" className="mt-10 scroll-mt-16">
+        <SectionTitle>Redes sociais</SectionTitle>
+      </div>
       {apps ? (
         <div className="grid gap-6 lg:grid-cols-3">
           {apps
@@ -276,24 +279,26 @@ export default async function IntegrationsPage({
             ) : null}
           </div>
         </Card>
-        <Card>
-          <CardHeader title="Saúde do sistema" />
-          <ul className="divide-y divide-line">
-            {checks.map((c) => (
-              <li key={c.name} className="flex items-start gap-3 px-5 py-3 text-base">
-                <Badge tone={c.ok ? "success" : c.name === "Provedor de IA" ? "warning" : "danger"}>
-                  {c.ok ? "OK" : "Atenção"}
-                </Badge>
-                <div>
-                  <div className="font-medium text-fg">{c.name}</div>
-                  <div data-ambiente className="text-sm text-muted">
-                    {c.detail}
+        {canManage ? (
+          <Card>
+            <CardHeader title="Saúde do sistema" />
+            <ul className="divide-y divide-line">
+              {checks.map((c) => (
+                <li key={c.name} className="flex items-start gap-3 px-5 py-3 text-base">
+                  <Badge tone={c.ok ? "success" : c.name === "Provedor de IA" ? "warning" : "danger"}>
+                    {c.ok ? "OK" : "Atenção"}
+                  </Badge>
+                  <div>
+                    <div className="font-medium text-fg">{c.name}</div>
+                    <div data-ambiente className="text-sm text-muted">
+                      {c.detail}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
       </div>
 
       {canManage && smtp && webhooks ? (
@@ -304,7 +309,7 @@ export default async function IntegrationsPage({
               <CardHeader
                 title="E-mail"
                 description="Pedidos de aprovação, decisões e publicações com falha"
-                actions={<StatusBadge ok={smtp.configured} />}
+                actions={smtp.configured ? <Badge>Configurado</Badge> : <StatusBadge ok={false} />}
               />
               <div className="space-y-4 p-5">
                 <SmtpForm initial={smtp} />

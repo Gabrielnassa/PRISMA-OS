@@ -312,7 +312,7 @@ export function Sidebar({ info }: { info: ShellInfo }) {
   }, [open]);
   return (
     <>
-      <CommandPalette isPrincipal={info.isPrincipal} />
+      <CommandPalette isPrincipal={info.isPrincipal} isAdmin={info.isAdmin} />
       <ConsultantDrawer />
       <aside className="sticky top-0 hidden h-dvh w-54 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-12 shrink-0 items-center border-b border-line px-4">

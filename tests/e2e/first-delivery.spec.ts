@@ -72,7 +72,7 @@ test("ciclo completo: briefing → texto → arte → revisão → aprovação �
   await page.getByLabel("Instagram", { exact: true }).fill("@bemviver");
   await page.getByText("Identidade visual definida").click();
   await page.getByRole("button", { name: "Salvar perfil da marca" }).click();
-  await expect(page.getByText("Perfil da marca salvo.")).toBeVisible();
+  await expect(page.getByText("Perfil da marca salvo.", { exact: false })).toBeVisible();
   await shot(page, "03-perfil-da-marca");
 
   // 4. Pedido de conteúdo (carrossel)

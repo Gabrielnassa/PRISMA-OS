@@ -37,7 +37,7 @@ import { loadImagesForRender } from "./media";
 import { OrgSettingsSchema } from "./organizations";
 import { assertWithinBudget } from "./costs";
 import { emitEvent } from "./webhooks";
-import { notifyApprovalDecided, notifyApprovalRequested } from "./notifications";
+import { notifyApprovalDecided, notifyApprovalRequested, notifyComment } from "./notifications";
 
 export const GENERATE_JOB = "content.generate";
 
@@ -358,6 +358,7 @@ export async function createContent(
         imageIds: input.imageAssetIds,
         copy: null,
         fallbackTitle: input.title,
+        brief: { keyMessages: input.briefing.keyMessages, cta: input.briefing.cta },
         notes: productionNotes(null, art, false),
       });
       const version = await insertVersion(
@@ -430,8 +431,9 @@ export async function listContents(
 ): Promise<{ items: ContentListItem[]; total: number }> {
   const order = f.sort ? `${ORDER[f.sort.key]} ${f.sort.dir === "asc" ? "ASC" : "DESC"} NULLS LAST, ` : "";
   return withTx(userCtx(auth.userId), async (tx) => {
-    const where = `ci.organization_id = $1 AND ($2::uuid IS NULL OR ci.client_id = $2) AND ($3::text IS NULL OR ci.status = $3)
-      AND ($4::text IS NULL OR ci.title ILIKE '%' || $4 || '%')`;
+    const where = `ci.organization_id = $1 AND ($2::uuid IS NULL OR ci.client_id = $2) AND ($3::text IS NULL OR CASE WHEN $3 IN ('scheduled', 'published')
+        THEN EXISTS (SELECT 1 FROM publications p WHERE p.content_item_id = ci.id AND p.status = $3) ELSE ci.status = $3 END)
+      AND ($4::text IS NULL OR app_plain(ci.title) LIKE '%' || app_plain($4) || '%')`;
     const params = [auth.organizationId, f.clientId ?? null, f.status ?? null, f.search?.trim() || null];
     const total = await one<{ n: number }>(
       tx,
@@ -579,7 +581,8 @@ export async function getContent(auth: AuthContext, contentId: string): Promise<
     }>(
       tx,
       `SELECT a.id, a.content_version_id, v.version_number, a.status, a.request_note, ru.name AS requested_by_name, a.requested_at,
-              coalesce(du.name, a.decided_by_name || ' (cliente)') AS decided_by_name, a.decided_at, a.decision_note
+              coalesce(du.name, a.decided_by_name || ' (cliente' || coalesce(', pelo link gerado por ' || (
+                SELECT lu.name FROM approval_links l JOIN users lu ON lu.id = l.created_by WHERE l.id = a.decided_link_id), '') || ')') AS decided_by_name, a.decided_at, a.decision_note
        FROM approvals a
        JOIN content_versions v ON v.id = a.content_version_id
        LEFT JOIN users ru ON ru.id = a.requested_by
@@ -856,7 +859,7 @@ export async function rerunQuality(auth: AuthContext, contentId: string): Promis
 export async function submitForApproval(
   auth: AuthContext,
   contentId: string,
-  input: { versionId: string; note?: string },
+  input: { versionId: string; note?: string; noteForClient?: boolean },
 ): Promise<{ approvalId: string }> {
   assertCan(auth.role, "content.submit");
   const r = await withTx(userCtx(auth.userId), async (tx) => {
@@ -887,8 +890,8 @@ export async function submitForApproval(
     );
     const approval = await one<{ id: string }>(
       tx,
-      `INSERT INTO approvals (organization_id, client_id, content_item_id, content_version_id, document_hash, request_note, requested_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      `INSERT INTO approvals (organization_id, client_id, content_item_id, content_version_id, document_hash, request_note, requested_by, note_for_client)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
       [
         auth.organizationId,
         item.client_id,
@@ -897,6 +900,7 @@ export async function submitForApproval(
         version.document_hash,
         (input.note ?? "").slice(0, 1000),
         auth.userId,
+        input.noteForClient ?? false,
       ],
     );
     await tx.query("UPDATE content_items SET status = 'awaiting_approval' WHERE id = $1", [contentId]);
@@ -1154,6 +1158,7 @@ export async function addComment(
       metadata: { contentId },
     });
   });
+  await notifyComment(auth, contentId, body);
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import type { ClientDeletionSummary } from "@/server/services/deletion";
 import { confirmsName } from "@/lib/confirm-name";
 import { Alert, Card, CardHeader, Field, Input } from "@/components/ui";
@@ -11,7 +12,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** Exclusão definitiva do cliente: lista o que será apagado e pede o nome para confirmar. */
 export function DeleteClientCard({ clientId, summary }: { clientId: string; summary: ClientDeletionSummary }) {
-  const [state, action] = useActionState(deleteClientAction, { status: "idle" });
+  const [state, action] = useServerAction(deleteClientAction);
   const [typed, setTyped] = useState("");
   const matches = confirmsName(typed, summary.name);
 

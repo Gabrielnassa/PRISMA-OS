@@ -3,28 +3,36 @@
 import { useState } from "react";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { useToastAction } from "@/components/toast";
-import { Alert, Field, Select, Textarea } from "@/components/ui";
-import { createCreativesAction } from "../actions";
+import { Alert, Field, Input, Select, Textarea } from "@/components/ui";
+import { TEXT_FOLD, TEXT_LIMITS } from "@/lib/creatives";
+import { createCreativesAction, writeCreativeAction } from "../actions";
 
-export function NewCreativesForm({
-  clients,
-  campaigns,
-  clientId: initialClient,
-  campaignId: initialCampaign,
-  ready,
-}: {
+interface FormProps {
   clients: Array<{ id: string; name: string }>;
   campaigns: Array<{ id: string; clientId: string; name: string }>;
   clientId: string;
   campaignId: string;
   ready: boolean;
+}
+
+function ClientAndCampaign({
+  clients,
+  campaigns,
+  clientId,
+  campaignId,
+  setClientId,
+  setCampaignId,
+  hint,
+  emptyHint,
+}: Omit<FormProps, "ready"> & {
+  setClientId: (id: string) => void;
+  setCampaignId: (id: string) => void;
+  hint?: string;
+  emptyHint?: string;
 }) {
-  const [state, action] = useToastAction(createCreativesAction);
-  const [clientId, setClientId] = useState(initialClient);
-  const [campaignId, setCampaignId] = useState(initialCampaign);
   const own = campaigns.filter((c) => c.clientId === clientId);
   return (
-    <ActionForm action={action} state={state} className="flex max-w-2xl flex-col gap-5">
+    <>
       <Field label="Cliente" htmlFor="clientId">
         <Select
           id="clientId"
@@ -44,15 +52,7 @@ export function NewCreativesForm({
           ))}
         </Select>
       </Field>
-      <Field
-        label="Campanha de partida"
-        htmlFor="campaignId"
-        hint={
-          clientId && !own.length
-            ? "Este cliente não tem campanhas lidas. Descreva o anúncio no pedido."
-            : "A IA lê os números, os sinais e os anúncios no ar para propor ideias diferentes das atuais."
-        }
-      >
+      <Field label="Campanha" htmlFor="campaignId" hint={clientId && !own.length ? emptyHint : hint}>
         <Select
           id="campaignId"
           name="campaignId"
@@ -68,6 +68,27 @@ export function NewCreativesForm({
           ))}
         </Select>
       </Field>
+    </>
+  );
+}
+
+export function NewCreativesForm({
+  clients,
+  campaigns,
+  clientId: initialClient,
+  campaignId: initialCampaign,
+  ready,
+}: FormProps) {
+  const [state, action] = useToastAction(createCreativesAction);
+  const [clientId, setClientId] = useState(initialClient);
+  const [campaignId, setCampaignId] = useState(initialCampaign);
+  return (
+    <ActionForm action={action} state={state} className="flex max-w-2xl flex-col gap-5">
+      <ClientAndCampaign
+        {...{ clients, campaigns, clientId, campaignId, setClientId, setCampaignId }}
+        hint="A IA lê os números, os sinais e os anúncios no ar para propor ideias diferentes das atuais."
+        emptyHint="Este cliente não tem campanhas lidas. Descreva o anúncio no pedido."
+      />
       <Field
         label={campaignId ? "Pedido (opcional)" : "Pedido"}
         htmlFor="request"
@@ -86,7 +107,7 @@ export function NewCreativesForm({
       </Field>
       {ready ? null : (
         <Alert tone="warning">
-          Nenhuma IA conectada. A administração conecta em Integrações, com a chave de uma IA.
+          Nenhuma IA conectada. A administração conecta em Integrações. Sem IA, use Escrever à mão.
         </Alert>
       )}
       <FormMessage state={state} />
@@ -94,6 +115,47 @@ export function NewCreativesForm({
         <SubmitButton disabled={!ready} pendingText="Escrevendo, até um minuto...">
           Escrever variações
         </SubmitButton>
+      </div>
+    </ActionForm>
+  );
+}
+
+/** O mesmo criativo, com o texto de quem escreve. */
+export function WriteCreativeForm({
+  clients,
+  campaigns,
+  clientId: initialClient,
+  campaignId: initialCampaign,
+}: FormProps) {
+  const [state, action] = useToastAction(writeCreativeAction);
+  const [clientId, setClientId] = useState(initialClient);
+  const [campaignId, setCampaignId] = useState(initialCampaign);
+  const upTo = (n: number) => `Até ${n} caracteres, para não cortar.`;
+  return (
+    <ActionForm action={action} state={state} className="flex max-w-2xl flex-col gap-5">
+      <ClientAndCampaign {...{ clients, campaigns, clientId, campaignId, setClientId, setCampaignId }} />
+      <Field label="Nome do criativo" htmlFor="angle" hint="Só a equipe vê. Ajuda a achar depois.">
+        <Input id="angle" name="angle" required maxLength={200} />
+      </Field>
+      <Field
+        label="Texto principal"
+        htmlFor="primaryText"
+        hint={`O começo decide: depois de uns ${TEXT_FOLD} caracteres, o resto fica atrás do "ver mais".`}
+      >
+        <Textarea id="primaryText" name="primaryText" rows={6} required maxLength={3000} />
+      </Field>
+      <Field label="Título" htmlFor="headline" hint={upTo(TEXT_LIMITS.headline)}>
+        <Input id="headline" name="headline" required maxLength={255} />
+      </Field>
+      <Field label="Descrição (opcional)" htmlFor="description" hint={upTo(TEXT_LIMITS.description)}>
+        <Input id="description" name="description" maxLength={255} />
+      </Field>
+      <Field label="O que a imagem mostra" htmlFor="visual" hint="Você escolhe a imagem na próxima tela.">
+        <Textarea id="visual" name="visual" rows={3} required maxLength={3000} />
+      </Field>
+      <FormMessage state={state} />
+      <div>
+        <SubmitButton pendingText="Salvando...">Salvar e escolher a imagem</SubmitButton>
       </div>
     </ActionForm>
   );

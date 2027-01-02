@@ -26,7 +26,7 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Aprovação vinculada ao hash da versão; alteração exige nova aprovação; reprovação vira sugestão revisável na memória | Aprovações |
 | Exportação PNG/ZIP (com legenda e textos alternativos) da versão aprovada; rascunhos identificados | Conteúdos → Exportar |
 | Dashboard com dados reais e filtros por cliente, período, canal e status | Início |
-| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Atividade (conta principal), Custos |
+| Auditoria de ações, custos por execução de IA (por modelo, inclusive fallback), tetos mensais por cliente | Atividade (opcional, ligada pelo servidor), Custos |
 | Saúde do sistema e teste real de conexão com a IA | Integrações, `GET /api/health` |
 | IA à escolha: Claude (Anthropic) ou ChatGPT (OpenAI), com custos por modelo nos dois | Integrações, `.env` |
 | Pacote mensal por cliente com custo de IA estimado e linha editorial do mês (IA propõe, equipe aprova, peças criadas com as fotos do cliente) | Clientes → Linha editorial |
@@ -38,6 +38,9 @@ Central operacional de marketing com IA para agências que atendem vários clien
 | Trava que não deixa publicar foto ou vídeo de pessoa sem autorização de uso em vigor | Mídia, Publicações |
 | Números públicos dos concorrentes no Instagram e registro dos anúncios que a equipe viu | Concorrentes |
 | Contratos, cobranças, despesas e margem de cada cliente, com aviso de vencimento | Financeiro |
+| Proposta com contrato em PDF, aceita pelo cliente num link | Financeiro, Propostas |
+| Aviso no sino e por e-mail quando algo para de funcionar | Automático |
+| Guia de primeiros passos da agência | Início |
 | Anúncio novo na Meta a partir de um criativo aprovado, sempre pausado | Criativos |
 | Login em duas etapas com aplicativo autenticador | Configurações |
 | Cópia de fotos e vídeos em outro serviço, com restauração | Integrações → Saúde do sistema |
@@ -109,6 +112,7 @@ Sem nenhuma chave de IA, defina `AI_PROVIDER=demo` para testar o fluxo completo:
 | `npm run dev:web` / `npm run worker` | Cada processo separadamente |
 | `npm run db:migrate` | Aplica migrations pendentes (usa `MIGRATION_DATABASE_URL`) |
 | `npm run admin:create -- --org … --name … --email …` | Cria organização e proprietário |
+| `npm run atividade -- --email …` | Liga a página Atividade para uma conta proprietária (`-- --desligar` desfaz) |
 | `npm run acessos` | Deixa só dois logins: a conta principal e a do sócio |
 | `npm run member:add -- --org … --email … --role …` | Operador: vincula uma conta existente a outra organização |
 | `npm run user:reset-password -- --email …` | Operador: define uma senha nova (quem esqueceu a sua) e libera o bloqueio de login |

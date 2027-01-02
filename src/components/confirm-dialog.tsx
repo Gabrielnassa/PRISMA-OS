@@ -54,7 +54,7 @@ export function ConfirmDialog({
         <p className="text-md leading-relaxed text-fg">{message}</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancelar
+            Voltar
           </Button>
           <Button ref={confirmRef} type="button" variant={danger ? "danger" : "primary"} onClick={onConfirm}>
             {confirmLabel}

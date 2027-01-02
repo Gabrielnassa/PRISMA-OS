@@ -21,6 +21,8 @@ const SCREENS = [
   "/concorrentes",
   "/financeiro",
   "/financeiro/contratos",
+  "/financeiro/propostas",
+  "/financeiro/propostas/nova",
   "/leads",
   "/resultados",
   "/midia",

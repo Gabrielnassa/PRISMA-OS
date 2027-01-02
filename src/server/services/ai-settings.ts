@@ -28,6 +28,8 @@ export interface AiKeyStatus {
   savedModel: string | null;
   systemModel: string;
   updatedAt: string | null;
+  /** Já houve uma resposta com esta chave; antes disso ela só está salva. */
+  confirmed: boolean;
   /** O que impede ou ameaça o uso: chave ilegível ou falha da conta na última chamada. */
   problem: string | null;
 }
@@ -37,7 +39,7 @@ const ACCOUNT_ERRORS = ["auth_failed", "insufficient_quota", "permission_denied"
 
 export async function listAiKeys(auth: AuthContext): Promise<AiKeyStatus[]> {
   assertCan(auth.role, "integrations.manage");
-  const { rows, last } = await withTx(userCtx(auth.userId), async (tx) => ({
+  const { rows, last, tests } = await withTx(userCtx(auth.userId), async (tx) => ({
     rows: await many<{
       provider: AiId;
       key_sealed: string;
@@ -54,6 +56,12 @@ export async function listAiKeys(auth: AuthContext): Promise<AiKeyStatus[]> {
        ORDER BY provider, created_at DESC`,
       [auth.organizationId],
     ),
+    tests: await many<{ provider: string; created_at: Date }>(
+      tx,
+      `SELECT entity_id AS provider, max(created_at) AS created_at FROM audit_logs
+       WHERE organization_id = $1 AND action = 'integration.tested' AND metadata->>'ok' = 'true' GROUP BY entity_id`,
+      [auth.organizationId],
+    ),
   }));
   return AI_IDS.map((id) => {
     const server = envAi(id);
@@ -67,9 +75,12 @@ export async function listAiKeys(auth: AuthContext): Promise<AiKeyStatus[]> {
       run?.error_code &&
       ACCOUNT_ERRORS.includes(run.error_code) &&
       (server.apiKey || !row || run.created_at > row.updated_at);
+    const since = server.apiKey ? null : (row?.updated_at ?? null);
+    const answered = [run && !run.error_code ? run : null, tests.find((t) => t.provider === id)];
     return {
       id,
       connected,
+      confirmed: connected && answered.some((a) => a && (!since || a.created_at > since)),
       source: server.apiKey ? "env" : row ? "saved" : null,
       keyHint: server.apiKey ? hint(server.apiKey) : (row?.key_hint ?? null),
       model: server.apiKey ? server.model : (row?.default_model ?? server.model),

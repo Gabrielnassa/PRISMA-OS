@@ -15,7 +15,12 @@ export async function inviteAction(
   const auth = await requireAuth();
   return runAction(async () => {
     const email = str(form, "email");
-    const r = await inviteMember(auth, { name: str(form, "name"), email, role: str(form, "role") as Role });
+    const r = await inviteMember(auth, {
+      name: str(form, "name"),
+      email,
+      role: str(form, "role") as Role,
+      clientIds: form.getAll("clientIds").map(String),
+    });
     refresh();
     return {
       message: "Acesso criado. Copie a senha temporária agora: ela não será exibida de novo e expira em 7 dias.",

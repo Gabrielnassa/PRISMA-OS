@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Badge, Button, Card, CardHeader, Field, Textarea, formatDateTime } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import type { ApprovalRecord } from "@/server/services/content";
@@ -49,8 +49,8 @@ export function ApprovalPanel({
   canApprove: boolean;
   canShare?: boolean;
 }) {
-  const [submitState, submit] = useActionState(submitApprovalAction, { status: "idle" });
-  const [decideState, decide] = useActionState(decideApprovalAction, { status: "idle" });
+  const [submitState, submit] = useServerAction(submitApprovalAction);
+  const [decideState, decide] = useServerAction(decideApprovalAction);
   const pending = approvals.find((a) => a.status === "pending");
   const submittable = canSubmit && currentVersionId && ["draft", "in_review", "rejected"].includes(status);
 
@@ -105,6 +105,10 @@ export function ApprovalPanel({
                 className="min-h-16"
               />
             </Field>
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <input type="checkbox" name="noteForClient" />
+              Mostrar a observação ao cliente no link
+            </label>
             {!qualityPassed ? (
               <p className="text-sm text-danger">
                 Corrija os problemas críticos da verificação e salve uma nova versão antes de enviar.
@@ -160,7 +164,7 @@ export function CommentsPanel({
   }>;
   canComment: boolean;
 }) {
-  const [state, action] = useActionState(commentAction, { status: "idle" });
+  const [state, action] = useServerAction(commentAction);
   return (
     <Card>
       <CardHeader title="Comentários e ajustes" />
@@ -219,7 +223,7 @@ export function RetryPanel({
   error: string | null;
   canRetry: boolean;
 }) {
-  const [state, action] = useActionState(retryGenerationAction, { status: "idle" });
+  const [state, action] = useServerAction(retryGenerationAction);
   return (
     <div className="rounded-md border border-danger/40 bg-danger/5 p-5">
       <div className="text-base font-semibold text-fg">A geração falhou</div>
@@ -240,10 +244,7 @@ export function RetryPanel({
 }
 
 export function AiReviewPanel({ contentId, enabled }: { contentId: string; enabled: boolean }) {
-  const [state, action, pending] = useActionState<import("@/server/actions").ActionState<ReviewOutput>, FormData>(
-    aiReviewAction,
-    { status: "idle" },
-  );
+  const [state, action, pending] = useServerAction<ReviewOutput>(aiReviewAction);
   return (
     <Card>
       <CardHeader title="Revisão de texto" description="Ortografia, aderência ao briefing e afirmações sem base" />
@@ -285,8 +286,8 @@ export function AiReviewPanel({ contentId, enabled }: { contentId: string; enabl
 
 /** Link para o cliente aprovar sem login: copiar, WhatsApp ou e-mail. */
 function ShareApprovalLink({ approvalId }: { approvalId: string }) {
-  const [link, create, creating] = useActionState(approvalLinkAction, { status: "idle" });
-  const [mail, send] = useActionState(emailApprovalLinkAction, { status: "idle" });
+  const [link, create, creating] = useServerAction(approvalLinkAction);
+  const [mail, send] = useServerAction(emailApprovalLinkAction);
   const data = link.status === "ok" ? link.data : undefined;
   const message = data
     ? `Olá! Segue a peça "${data.title}" para aprovação. É só abrir o link, conferir e responder por lá: ${data.url}`

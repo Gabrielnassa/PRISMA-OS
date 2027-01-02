@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useServerAction } from "@/components/server-action";
 import { Field, Input, Select } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { budgetAction, updateClientAction } from "../actions";
@@ -12,7 +12,7 @@ export function ClientSettingsForm({
   client: { id: string; name: string; segment: string; status: string };
   canArchive: boolean;
 }) {
-  const [state, action] = useActionState(updateClientAction, { status: "idle" });
+  const [state, action] = useServerAction(updateClientAction);
   return (
     <ActionForm action={action} state={state} className="grid gap-4 p-5">
       <input type="hidden" name="clientId" value={client.id} />
@@ -44,7 +44,7 @@ export function BudgetForm({
   clientId: string;
   budget: { limitUsd: number | null; alertPct: number | null; hardStop: boolean | null };
 }) {
-  const [state, action] = useActionState(budgetAction, { status: "idle" });
+  const [state, action] = useServerAction(budgetAction);
   return (
     <ActionForm action={action} state={state} className="grid gap-4 p-5">
       <input type="hidden" name="clientId" value={clientId} />

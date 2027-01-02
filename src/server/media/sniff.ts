@@ -14,6 +14,15 @@ export type SniffedType =
   | { mime: "video/mp4"; ext: "mp4"; category: "video" }
   | { mime: "video/quicktime"; ext: "mov"; category: "video" };
 
+/** Fotos do iPhone (HEIC) e AVIF usam o mesmo contêiner do MP4, mas não são vídeo. */
+export function isHeifPhoto(buf: Buffer): boolean {
+  return (
+    buf.length >= 12 &&
+    buf.toString("ascii", 4, 8) === "ftyp" &&
+    /^(hei[cxms]|hev[cxms]|mif[12]|msf1|avi[fs])$/.test(buf.toString("ascii", 8, 12))
+  );
+}
+
 const startsWith = (buf: Buffer, bytes: number[], offset = 0) => bytes.every((b, i) => buf[offset + i] === b);
 
 export function sniffType(buf: Buffer): SniffedType | null {
@@ -26,6 +35,7 @@ export function sniffType(buf: Buffer): SniffedType | null {
   const head6 = buf.toString("ascii", 0, 6);
   if (head6 === "GIF87a" || head6 === "GIF89a") return { mime: "image/gif", ext: "gif", category: "image" };
   if (buf.toString("ascii", 0, 5) === "%PDF-") return { mime: "application/pdf", ext: "pdf", category: "document" };
+  if (isHeifPhoto(buf)) return null;
   if (buf.toString("ascii", 4, 8) === "ftyp") {
     const brand = buf.toString("ascii", 8, 12);
     if (brand === "qt  ") return { mime: "video/quicktime", ext: "mov", category: "video" };

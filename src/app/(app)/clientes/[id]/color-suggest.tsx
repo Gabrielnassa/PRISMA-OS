@@ -1,5 +1,6 @@
 "use client";
 
+import { callAction } from "@/components/server-action";
 import { useState, useTransition } from "react";
 import type { BrandColors, PaletteSuggestion } from "@/server/brand/palette";
 import type { InstagramColors } from "@/server/services/brand-colors";
@@ -60,7 +61,7 @@ export function ColorSuggest({
     setBusy(kind);
     start(async () => {
       if (kind === "instagram") {
-        const r = await suggestColorsFromInstagramAction(clientId, handle, saveLogo && canUpload);
+        const r = await callAction(() => suggestColorsFromInstagramAction(clientId, handle, saveLogo && canUpload));
         if (r.status === "ok" && r.data) {
           const d: InstagramColors = r.data;
           setResult({
@@ -70,7 +71,7 @@ export function ColorSuggest({
           if (d.savedLogoId) onLogoSaved(d.savedLogoId);
         } else if (r.status === "error") setError(r.message);
       } else {
-        const r = await suggestColorsFromMediaAction(clientId, selected);
+        const r = await callAction(() => suggestColorsFromMediaAction(clientId, selected));
         if (r.status === "ok" && r.data)
           setResult({ ...r.data, origin: `${plural(r.data.imagesUsed, "imagem", "imagens")} da biblioteca` });
         else if (r.status === "error") setError(r.message);

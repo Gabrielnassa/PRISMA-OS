@@ -1,3 +1,4 @@
+import { THIS_MONTH } from "./month-sql";
 import { many, one, userCtx, withTx } from "../db";
 import type { AuthContext } from "../auth/types";
 import type { ContentStatus } from "@/lib/content/status";
@@ -48,7 +49,7 @@ export interface DashboardData {
 const F = `WITH f AS (
   SELECT $1::uuid AS org, $2::uuid AS client, $4::text AS channel, $5::text AS status,
          CASE $3::text WHEN '7d' THEN now() - interval '7 days' WHEN '30d' THEN now() - interval '30 days'
-                       WHEN '90d' THEN now() - interval '90 days' ELSE date_trunc('month', now()) END AS since
+                       WHEN '90d' THEN now() - interval '90 days' ELSE ${THIS_MONTH} END AS since
 )`;
 /** Conteúdo `ci` que atende cliente, canal e status. */
 const ITEM =

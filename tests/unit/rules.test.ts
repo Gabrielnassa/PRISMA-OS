@@ -3,7 +3,7 @@ import { can, permissionsFor, ROLES } from "@/server/authz/permissions";
 import { blend, contrastRatio, worstCaseOverlayContrast } from "@/lib/color";
 import { backoffMs } from "@/server/jobs/queue";
 import { slugify } from "@/lib/slug";
-import { imageSize, isUnsafeSvg, sniffType } from "@/server/media/sniff";
+import { imageSize, isHeifPhoto, isUnsafeSvg, sniffType } from "@/server/media/sniff";
 import { svgToPng } from "@/server/render/engine";
 import { validatePasswordStrength, hashPassword, verifyPassword } from "@/server/auth/password";
 
@@ -96,6 +96,17 @@ describe("validação de arquivos pelo conteúdo", () => {
     expect(isUnsafeSvg(safe)).toBe(false);
     expect(isUnsafeSvg(Buffer.from('<svg onload="alert(1)"></svg>'))).toBe(true);
     expect(isUnsafeSvg(Buffer.from("<svg><script>alert(1)</script></svg>"))).toBe(true);
+  });
+  it("foto HEIC do iPhone não passa por vídeo; MP4 e MOV continuam", () => {
+    const ftyp = (brand: string) =>
+      Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`), Buffer.alloc(16)]);
+    for (const brand of ["heic", "heix", "mif1", "avif"]) {
+      expect(isHeifPhoto(ftyp(brand))).toBe(true);
+      expect(sniffType(ftyp(brand))).toBeNull();
+    }
+    for (const brand of ["isom", "mp42", "M4V ", "iso6", "avc1"])
+      expect(sniffType(ftyp(brand))?.mime).toBe("video/mp4");
+    expect(sniffType(ftyp("qt  "))?.mime).toBe("video/quicktime");
   });
   it("detecta PDF e JPEG", () => {
     expect(sniffType(Buffer.from("%PDF-1.7\n%âãÏÓ\n1 0 obj"))?.mime).toBe("application/pdf");

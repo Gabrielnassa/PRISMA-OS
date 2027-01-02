@@ -25,7 +25,7 @@ const FIELD_LABELS: Record<string, string> = {
   source: "origem",
   campaign: "campanha",
   value: "valor",
-  ownerId: "responsável",
+  owner: "responsável",
   notes: "observações",
 };
 

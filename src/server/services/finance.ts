@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable } from "../db";
+import { joinTx, many, maybeOne, one, systemCtx, userCtx, withTx, type Queryable, type Tx } from "../db";
 import type { AuthContext } from "../auth/types";
 import { assertCan, can } from "../authz/permissions";
 import { ConflictError, NotFoundError, ValidationError } from "../errors";
@@ -7,6 +7,7 @@ import { dateInTimeZone, shortDate } from "@/lib/ads/dates";
 import { chargeState, contractDue, formatBrl, type ChargeState } from "@/lib/finance";
 import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { plural } from "@/lib/text";
+import { parseInput } from "../validate";
 import { parseAmount } from "./ads-accounts";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
@@ -241,7 +242,7 @@ export async function listContracts(auth: AuthContext): Promise<Contract[]> {
   }));
 }
 
-const isoDate = (message: string) =>
+export const isoDate = (message: string) =>
   z
     .string()
     .trim()
@@ -249,11 +250,16 @@ const isoDate = (message: string) =>
       (v) => /^20\d{2}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) === v,
       message,
     );
-const money = (message: string) =>
+/** "2,500" tanto pode ser dois reais e meio quanto dois mil e quinhentos: melhor perguntar. */
+const ambiguous = (v: string | number) =>
+  typeof v === "string" && /,\d{3,}\s*$/.test(v) && !v.includes(".") && v.split(",").length === 2;
+
+export const money = (message: string) =>
   z
     .union([z.string(), z.number()])
+    .refine((v) => !ambiguous(v), "Use no máximo duas casas depois da vírgula, como 2.500,00.")
     .transform((v) => parseAmount(v))
-    .refine((v): v is number => v !== null && Number.isFinite(v) && v > 0 && v < 100_000_000, message)
+    .refine((v): v is number => v !== null && Number.isFinite(v) && v >= 0.01 && v < 100_000_000, message)
     .transform((v) => Math.round(v * 100) / 100);
 
 const ContractSchema = z
@@ -283,14 +289,6 @@ const ExpenseSchema = z.object({
   month: z.string().refine(isMonth, "Mês inválido."),
   monthly: z.boolean().default(false),
 });
-
-function parse<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-  const p = schema.safeParse(input);
-  if (p.success) return p.data;
-  const fieldErrors: Record<string, string> = {};
-  for (const i of p.error.issues) fieldErrors[String(i.path[0])] ??= i.message;
-  throw new ValidationError(p.error.issues[0]!.message, fieldErrors);
-}
 
 type ContractRow = {
   client_id: string;
@@ -332,11 +330,12 @@ export async function saveContract(
   clientId: string,
   raw: z.input<typeof ContractSchema>,
   now = new Date(),
-): Promise<void> {
+  outer?: Tx,
+): Promise<{ firstDue: string | null; fee: number }> {
   assertCan(auth.role, "finance.manage");
-  const c = parse(ContractSchema, raw);
+  const c = parseInput(ContractSchema, raw);
   const day = today(now);
-  await withTx(userCtx(auth.userId), async (tx) => {
+  await joinTx(outer, userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, clientId);
     await tx.query(
       `INSERT INTO client_contracts (client_id, organization_id, monthly_fee, due_day, starts_on, ends_on, notes, updated_by)
@@ -359,12 +358,15 @@ export async function saveContract(
       metadata: { fee: c.monthlyFee, dueDay: c.dueDay, startsOn: c.startsOn, endsOn: c.endsOn },
     });
   });
+  const from = (c.startsOn > day ? c.startsOn : day).slice(0, 7);
+  const dues = [from, shiftMonth(from, 1)].map((m) => contractDue(c, m));
+  return { firstDue: dues.find((d) => d !== null && d >= day) ?? null, fee: c.monthlyFee };
 }
 
-export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>): Promise<void> {
+export async function addCharge(auth: AuthContext, raw: z.input<typeof ChargeSchema>, outer?: Tx): Promise<void> {
   assertCan(auth.role, "finance.manage");
-  const c = parse(ChargeSchema, raw);
-  await withTx(userCtx(auth.userId), async (tx) => {
+  const c = parseInput(ChargeSchema, raw);
+  await joinTx(outer, userCtx(auth.userId), async (tx) => {
     await requireClient(tx, auth, c.clientId);
     const row = await one<{ id: string }>(
       tx,
@@ -395,7 +397,7 @@ export async function changeCharge(
   assertCan(auth.role, "finance.manage");
   const paidOn =
     op === "pagar"
-      ? parse(z.object({ paidOn: isoDate("Data inválida.") }), { paidOn: opts.paidOn || today(now) }).paidOn
+      ? parseInput(z.object({ paidOn: isoDate("Data inválida.") }), { paidOn: opts.paidOn || today(now) }).paidOn
       : null;
   if (paidOn && paidOn > today(now))
     throw new ValidationError("A data do pagamento não pode ser no futuro.", { paidOn: "Use hoje ou antes." });
@@ -430,7 +432,7 @@ export async function changeCharge(
 
 export async function addExpense(auth: AuthContext, raw: z.input<typeof ExpenseSchema>): Promise<void> {
   assertCan(auth.role, "finance.manage");
-  const x = parse(ExpenseSchema, raw);
+  const x = parseInput(ExpenseSchema, raw);
   await withTx(userCtx(auth.userId), async (tx) => {
     if (x.clientId) await requireClient(tx, auth, x.clientId);
     const row = await one<{ id: string }>(

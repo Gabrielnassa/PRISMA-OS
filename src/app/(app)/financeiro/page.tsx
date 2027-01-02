@@ -34,67 +34,96 @@ const br = (d: string) => d.split("-").reverse().join("/");
 const reminder = (c: Charge) =>
   `Olá! ${c.state === "vencida" ? "Consta em aberto" : "Lembrando"}: ${c.description}, ${formatBrl(c.amount)}, ${c.state === "vencida" ? "vencida em" : "com vencimento em"} ${br(c.dueOn)}. Se já pagou, pode desconsiderar.`;
 
+function ChargeState({ charge: c }: { charge: Charge }) {
+  return (
+    <Dot tone={CHARGE_TONES[c.state]}>
+      {CHARGE_LABELS[c.state]}
+      {c.paidOn ? ` em ${shortDate(c.paidOn)}` : ""}
+    </Dot>
+  );
+}
+
+function ChargeActions({ charge: c, today }: { charge: Charge; today: string }) {
+  if (c.state === "paga" || c.state === "cancelada")
+    return <InlineAction action={chargeAction} fields={{ id: c.id, op: "reabrir" }} label="Desfazer" />;
+  return (
+    <>
+      <PayForm id={c.id} today={today} label={`${c.clientName}, ${c.description}`} />
+      <CopyButton text={reminder(c)} label="Copiar lembrete" />
+      <InlineAction
+        action={chargeAction}
+        fields={{ id: c.id, op: "cancelar" }}
+        label="Cancelar"
+        tone="danger"
+        confirmMessage={`Cancelar ${c.description} de ${c.clientName}? Ela sai das contas do mês.`}
+      />
+    </>
+  );
+}
+
 function ChargeTable({ charges, today, manage }: { charges: Charge[]; today: string; manage: boolean }) {
   return (
-    <Table>
-      <thead>
-        <tr>
-          <Th scope="col">Cliente</Th>
-          <Th scope="col">Vencimento</Th>
-          <Th scope="col">Situação</Th>
-          <Th scope="col" className="text-right">
-            Valor
-          </Th>
-          {manage ? (
-            <Th scope="col">
-              <span className="sr-only">Ações</span>
-            </Th>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {charges.map((c) => {
-          const open = c.state !== "paga" && c.state !== "cancelada";
-          return (
-            <tr key={c.id}>
-              <Td className="min-w-44">
-                <span className="font-medium text-fg">{c.clientName}</span>
-                <span className="block text-sm text-muted">{c.description}</span>
-              </Td>
-              <Td className="tabular whitespace-nowrap">{br(c.dueOn)}</Td>
-              <Td className="whitespace-nowrap">
-                <Dot tone={CHARGE_TONES[c.state]}>
-                  {CHARGE_LABELS[c.state]}
-                  {c.paidOn ? ` em ${shortDate(c.paidOn)}` : ""}
-                </Dot>
-              </Td>
-              <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.amount)}</Td>
+    <>
+      {/* Celular: valor e botões à vista, sem rolagem lateral. */}
+      <ul className="divide-y divide-line md:hidden">
+        {charges.map((c) => (
+          <li key={c.id} className="p-4">
+            <div className="flex items-baseline justify-between gap-4 text-base">
+              <span className="min-w-0 font-medium wrap-anywhere text-fg">{c.clientName}</span>
+              <span className="tabular whitespace-nowrap text-fg">{formatBrl(c.amount)}</span>
+            </div>
+            <p className="text-sm wrap-anywhere text-muted">
+              {c.description}, {br(c.dueOn)}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <ChargeState charge={c} />
+              {manage ? <ChargeActions charge={c} today={today} /> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden md:block">
+        <Table>
+          <thead>
+            <tr>
+              <Th scope="col">Cliente</Th>
+              <Th scope="col">Vencimento</Th>
+              <Th scope="col">Situação</Th>
+              <Th scope="col" className="text-right">
+                Valor
+              </Th>
               {manage ? (
-                <Td>
-                  <div className="flex items-center justify-end gap-3 whitespace-nowrap">
-                    {open ? (
-                      <>
-                        <PayForm id={c.id} today={today} label={`${c.clientName}, ${c.description}`} />
-                        <CopyButton text={reminder(c)} label="Copiar lembrete" />
-                        <InlineAction
-                          action={chargeAction}
-                          fields={{ id: c.id, op: "cancelar" }}
-                          label="Cancelar"
-                          tone="danger"
-                          confirmMessage={`Cancelar ${c.description} de ${c.clientName}? Ela sai das contas do mês.`}
-                        />
-                      </>
-                    ) : (
-                      <InlineAction action={chargeAction} fields={{ id: c.id, op: "reabrir" }} label="Desfazer" />
-                    )}
-                  </div>
-                </Td>
+                <Th scope="col">
+                  <span className="sr-only">Ações</span>
+                </Th>
               ) : null}
             </tr>
-          );
-        })}
-      </tbody>
-    </Table>
+          </thead>
+          <tbody>
+            {charges.map((c) => (
+              <tr key={c.id}>
+                <Td className="min-w-44">
+                  <span className="font-medium wrap-anywhere text-fg">{c.clientName}</span>
+                  <span className="block text-sm wrap-anywhere text-muted">{c.description}</span>
+                </Td>
+                <Td className="tabular whitespace-nowrap">{br(c.dueOn)}</Td>
+                <Td className="whitespace-nowrap">
+                  <ChargeState charge={c} />
+                </Td>
+                <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.amount)}</Td>
+                {manage ? (
+                  <Td>
+                    <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                      <ChargeActions charge={c} today={today} />
+                    </div>
+                  </Td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -105,7 +134,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const { mes } = await searchParams;
   const today = dateInTimeZone(new Date(), AGENCY_TIME_ZONE);
   const current = today.slice(0, 7);
-  const month = mes && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes) ? mes : current;
+  // As mensalidades são criadas até o mês que vem; depois disso o mês pareceria vazio.
+  const last = shiftMonth(current, 1);
+  const wanted = mes && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes) ? mes : current;
+  const month = wanted > last ? last : wanted;
   const [f, clients] = await Promise.all([getFinanceMonth(auth, month), listClients(auth)]);
   const manage = can(auth.role, "finance.manage");
   const active = clients.filter((c) => c.status !== "archived").map((c) => ({ id: c.id, name: c.name }));
@@ -119,7 +151,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Financeiro"
         description="Controle interno. O PRISMA não cobra o cliente nem recebe pagamento: marque aqui o que entrou."
-        actions={<LinkButton href="/financeiro/contratos">Contratos</LinkButton>}
+        actions={
+          <>
+            <LinkButton href="/financeiro/propostas" variant="secondary">
+              Propostas
+            </LinkButton>
+            <LinkButton href="/financeiro/contratos">Contratos</LinkButton>
+          </>
+        }
       />
       <nav aria-label="Mês" className="mb-5 flex items-center gap-4 text-base">
         <Link href={href(shiftMonth(month, -1))} className="text-accent hover:underline">
@@ -187,10 +226,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   <Th scope="col" className="text-right">
                     Cobrado
                   </Th>
-                  <Th scope="col" className="text-right">
+                  <Th scope="col" className="text-right max-sm:hidden">
                     Despesas
                   </Th>
-                  <Th scope="col" className="text-right">
+                  <Th scope="col" className="text-right max-sm:hidden">
                     IA
                   </Th>
                   <Th scope="col" className="text-right">
@@ -202,18 +241,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 {f.clients.map((c) => {
                   const spent = c.expenses + (c.aiBrl ?? 0);
                   const pct = marginPct(c.revenue, spent);
+                  const ai = c.aiBrl === null ? formatUsd(c.aiUsd, 2) : formatBrl(c.aiBrl);
                   return (
                     <tr key={c.clientId}>
                       <Td>
                         <Link href={`/clientes/${c.clientId}`} className="text-fg hover:underline">
                           {c.clientName}
                         </Link>
+                        <span className="block text-sm text-muted sm:hidden">
+                          Despesas {formatBrl(c.expenses)}, IA {ai}
+                        </span>
                       </Td>
                       <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.revenue)}</Td>
-                      <Td className="tabular text-right whitespace-nowrap">{formatBrl(c.expenses)}</Td>
-                      <Td className="tabular text-right whitespace-nowrap">
-                        {c.aiBrl === null ? formatUsd(c.aiUsd, 2) : formatBrl(c.aiBrl)}
-                      </Td>
+                      <Td className="tabular text-right whitespace-nowrap max-sm:hidden">{formatBrl(c.expenses)}</Td>
+                      <Td className="tabular text-right whitespace-nowrap max-sm:hidden">{ai}</Td>
                       <Td className="tabular text-right whitespace-nowrap">
                         <span className={c.revenue - spent < 0 ? "text-danger" : "text-fg"}>
                           {formatBrl(c.revenue - spent)}
@@ -248,7 +289,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               {f.expenses.map((x) => (
                 <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5">
                   <span className="min-w-0 text-base">
-                    <span className="text-fg">{x.description}</span>
+                    <span className="wrap-anywhere text-fg">{x.description}</span>
                     <span className="block text-sm text-muted">
                       {x.clientName ?? "Agência"}
                       {x.monthly ? ", todo mês" : ""}

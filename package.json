@@ -25,6 +25,7 @@
     "test:e2e": "playwright test",
     "render:samples": "tsx scripts/render-samples.ts",
     "test:e2e:prod": "E2E_PROD=1 playwright test",
+    "atividade": "tsx --conditions=react-server scripts/atividade.ts",
     "acessos": "tsx --conditions=react-server scripts/acessos.ts",
     "member:add": "tsx --conditions=react-server scripts/add-member.ts",
     "user:reset-password": "tsx --conditions=react-server scripts/reset-password.ts",

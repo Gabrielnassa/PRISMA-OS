@@ -1,3 +1,4 @@
+import { THIS_MONTH } from "./month-sql";
 import { z } from "zod";
 import { many, maybeOne, one, userCtx, withTx, type Queryable } from "../db";
 import { assertCan } from "../authz/permissions";
@@ -54,7 +55,7 @@ export async function monthToDateSpend(tx: Queryable, clientId: string): Promise
   const row = await one<{ total: string | null }>(
     tx,
     `SELECT coalesce(sum(coalesce(cost_usd, estimated_cost_usd)), 0)::text AS total FROM ai_runs
-     WHERE client_id = $1 AND created_at >= date_trunc('month', now())`,
+     WHERE client_id = $1 AND created_at >= ${THIS_MONTH}`,
     [clientId],
   );
   return Number(row.total ?? 0);
@@ -182,7 +183,7 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
               coalesce(sum(input_tokens + cache_read_tokens + cache_write_tokens), 0)::text AS input,
               coalesce(sum(output_tokens), 0)::text AS output,
               count(*) FILTER (WHERE is_demo)::int AS demo
-       FROM ai_runs WHERE organization_id = $1 AND created_at >= date_trunc('month', now())`,
+       FROM ai_runs WHERE organization_id = $1 AND created_at >= ${THIS_MONTH}`,
       [org],
     );
     const byClient = await many<{
@@ -200,7 +201,7 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
               coalesce(sum(coalesce(r.cost_usd, r.estimated_cost_usd)), 0)::text AS spend,
               b.monthly_limit_usd::text AS limit_usd, b.alert_threshold_pct AS alert, b.hard_stop
        FROM clients c
-       LEFT JOIN ai_runs r ON r.client_id = c.id AND r.created_at >= date_trunc('month', now())
+       LEFT JOIN ai_runs r ON r.client_id = c.id AND r.created_at >= ${THIS_MONTH}
        LEFT JOIN client_budgets b ON b.client_id = c.id
        WHERE c.organization_id = $1 AND c.status <> 'archived'
        GROUP BY c.id, c.name, b.monthly_limit_usd, b.alert_threshold_pct, b.hard_stop
@@ -217,7 +218,7 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
       tx,
       `SELECT r.skill_id, cs.name AS custom_name, count(*)::int AS runs, coalesce(sum(r.cost_usd), 0)::text AS cost, avg(r.duration_ms)::text AS avg_ms
        FROM ai_runs r LEFT JOIN custom_skills cs ON 'custom:' || cs.id::text = r.skill_id
-       WHERE r.organization_id = $1 AND r.created_at >= date_trunc('month', now())
+       WHERE r.organization_id = $1 AND r.created_at >= ${THIS_MONTH}
        GROUP BY r.skill_id, cs.name ORDER BY runs DESC`,
       [org],
     );
@@ -235,7 +236,7 @@ export async function getCostSummary(auth: AuthContext): Promise<CostSummary> {
               sum(input_tokens + cache_read_tokens + cache_write_tokens)::text AS input, sum(output_tokens)::text AS output,
               coalesce(sum(cost_usd), 0)::text AS cost,
               coalesce(sum(estimated_cost_usd) FILTER (WHERE cost_usd IS NULL), 0)::text AS estimated
-       FROM ai_runs WHERE organization_id = $1 AND created_at >= date_trunc('month', now())
+       FROM ai_runs WHERE organization_id = $1 AND created_at >= ${THIS_MONTH}
        GROUP BY provider ORDER BY sum(coalesce(cost_usd, estimated_cost_usd)) DESC NULLS LAST, provider`,
       [org],
     );

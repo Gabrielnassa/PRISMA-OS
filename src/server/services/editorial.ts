@@ -13,6 +13,7 @@ import {
 } from "../errors";
 import { getProvider } from "../ai/gateway";
 import { runAiSkill } from "../orchestrator";
+import { BLANK_TITLE, MIN_BRIEF } from "@/lib/content/editorial";
 import { OBJECTIVES, type Objective } from "@/lib/content/document";
 import { copywriterSkill } from "../skills/copywriter";
 import { EDITORIAL_FORMATS, editorialSkill, type EditorialFormat } from "../skills/editorial";
@@ -134,7 +135,7 @@ async function loadPlan(tx: Queryable, clientId: string, month: string): Promise
     tx,
     `SELECT i.id, i.position, i.planned_date, i.format, i.objective, i.title, i.brief, i.cta, i.status, i.content_item_id, c.status AS content_status
      FROM editorial_items i LEFT JOIN content_items c ON c.id = i.content_item_id
-     WHERE i.plan_id = $1 ORDER BY i.position`,
+     WHERE i.plan_id = $1 ORDER BY i.planned_date NULLS LAST, i.position`,
     [plan.id],
   );
   return {
@@ -225,8 +226,6 @@ async function replaceItems(
     );
   }
 }
-
-const BLANK_TITLE = "Pauta a definir";
 
 /**
  * Propõe a linha editorial do mês. Com IA configurada, as pautas vêm do
@@ -324,10 +323,11 @@ async function lockItem(tx: Queryable, auth: AuthContext, itemId: string) {
     status: EditorialItem["status"];
     format: EditorialFormat;
     month: Date;
+    planned_date: string | null;
     plan_status: string;
   }>(
     tx,
-    `SELECT i.id, i.client_id, i.plan_id, i.status, i.format, p.month, p.status AS plan_status
+    `SELECT i.id, i.client_id, i.plan_id, i.status, i.format, i.planned_date::text, p.month, p.status AS plan_status
      FROM editorial_items i JOIN editorial_plans p ON p.id = i.plan_id
      WHERE i.id = $1 AND i.organization_id = $2 FOR UPDATE OF i`,
     [itemId, auth.organizationId],
@@ -367,6 +367,40 @@ export async function updateEditorialItem(
       entityType: "editorial_item",
       entityId: itemId,
       metadata: { title: d.title },
+    });
+  });
+}
+
+/** Muda só o dia, inclusive da pauta que já virou peça e ainda não tem publicação. */
+export async function moveEditorialItem(auth: AuthContext, itemId: string, day: string): Promise<void> {
+  assertCan(auth.role, "content.create");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T12:00:00Z`)))
+    throw new ValidationError("Data inválida.");
+  await withTx(userCtx(auth.userId), async (tx) => {
+    const item = await lockItem(tx, auth, itemId);
+    if (!day.startsWith(item.month.toISOString().slice(0, 7)))
+      throw new ValidationError("A pauta fica no mês da linha editorial dela.");
+    if (item.status === "done" || item.status === "skipped")
+      throw new ConflictError("Esta pauta já foi concluída ou retirada do mês.");
+    const moved = await tx.query(
+      `UPDATE editorial_items i SET planned_date = $2::date WHERE i.id = $1 AND NOT EXISTS (
+         SELECT 1 FROM publications p WHERE p.content_item_id = i.content_item_id AND p.status IN ('scheduled', 'publishing', 'published'))`,
+      [itemId, day],
+    );
+    if (!moved.rowCount) throw new ConflictError("A peça já tem publicação. Troque o horário em Publicações.");
+    // O prazo da peça nasce da data da pauta e acompanha a mudança, a menos que alguém tenha escolhido outro.
+    await tx.query(
+      `UPDATE content_items SET due_date = $2::date
+       WHERE id = (SELECT content_item_id FROM editorial_items WHERE id = $1) AND (due_date IS NULL OR due_date = $3::date)`,
+      [itemId, day, item.planned_date],
+    );
+    await audit(tx, userActor(auth), {
+      organizationId: auth.organizationId,
+      clientId: item.client_id,
+      action: "editorial.item_moved",
+      entityType: "editorial_item",
+      entityId: itemId,
+      metadata: { to: day },
     });
   });
 }
@@ -433,12 +467,12 @@ export async function approveEditorialPlan(auth: AuthContext, planId: string): P
     if (!plan) throw new NotFoundError("Linha editorial não encontrada.");
     const blank = await one<{ n: number }>(
       tx,
-      "SELECT count(*)::int AS n FROM editorial_items WHERE plan_id = $1 AND status = 'planned' AND (title = $2 OR length(trim(brief)) < 10) AND format <> 'video'",
+      `SELECT count(*)::int AS n FROM editorial_items WHERE plan_id = $1 AND status = 'planned' AND (title = $2 OR length(trim(brief)) < ${MIN_BRIEF}) AND format <> 'video'`,
       [planId, BLANK_TITLE],
     );
     if (blank.n > 0)
       throw new ValidationError(
-        `Complete ${blank.n === 1 ? "1 pauta" : `${blank.n} pautas`} (título e briefing com pelo menos 10 caracteres) antes de aprovar.`,
+        `Complete ${blank.n === 1 ? "1 pauta" : `${blank.n} pautas`} (título e briefing com pelo menos ${MIN_BRIEF} caracteres) antes de aprovar.`,
       );
     const justApproved = plan.status === "draft";
     if (justApproved) {

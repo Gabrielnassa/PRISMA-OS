@@ -10,6 +10,8 @@ import { AGENCY_TIME_ZONE } from "@/lib/schedule-time";
 import { renderSlide, svgToPng } from "../render/engine";
 import { audit, userActor } from "./audit";
 import { requireClient } from "./clients";
+import { shiftMonth } from "./editorial";
+import { followerGrowth, type FollowerGrowth } from "./followers";
 import { loadImagesForRender } from "./media";
 import { publicBase } from "./integration-apps";
 import type { PartnerKind } from "@/lib/partners";
@@ -25,6 +27,9 @@ import type { PostMetrics } from "../integrations/social/meta";
 
 const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 const LINK_DAYS = 30;
+/** Começo e fim do mês ($2) no horário de Brasília. */
+const FROM = `$2::date::timestamp AT TIME ZONE '${AGENCY_TIME_ZONE}'`;
+const TO = `($2::date + interval '1 month') AT TIME ZONE '${AGENCY_TIME_ZONE}'`;
 
 export interface ReportPiece {
   contentId: string;
@@ -64,6 +69,8 @@ export interface MonthlyReport {
     views: number;
     withMetrics: number;
   };
+  /** Seguidores dos perfis ligados; vazio sem leitura no mês. */
+  followers: FollowerGrowth[];
   approvals: { approved: number; adjustments: number; avgHours: number | null; byClient: number };
   editorial: { planned: number; done: number; approved: boolean };
   /** Anúncios e leads do mês; `null` quando não entram (sem dados, sem permissão ou link sem eles). */
@@ -217,8 +224,8 @@ async function buildReport(
     `SELECT ci.id, ci.title, ci.format, (SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1) AS planned_date,
             max(a.decided_at) AS approved_at, ci.approved_version_id AS version_id
      FROM content_items ci JOIN approvals a ON a.content_item_id = ci.id AND a.status = 'approved' AND a.content_version_id = ci.approved_version_id
-     WHERE ci.client_id = $1 AND ci.status <> 'archived' AND a.decided_at >= $2::date AND a.decided_at < ($2::date + interval '1 month')
-     GROUP BY ci.id ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), max(a.decided_at)::date), ci.title`,
+     WHERE ci.client_id = $1 AND ci.status <> 'archived' AND a.decided_at >= ${FROM} AND a.decided_at < ${TO}
+     GROUP BY ci.id ORDER BY coalesce((SELECT i.planned_date FROM editorial_items i WHERE i.content_item_id = ci.id LIMIT 1), (max(a.decided_at) AT TIME ZONE '${AGENCY_TIME_ZONE}')::date), ci.title`,
     [clientId, start],
   );
   const posts = await many<{
@@ -235,7 +242,7 @@ async function buildReport(
     tx,
     `SELECT p.id, p.network, p.account_label, p.title, ci.title AS content_title, p.kind, p.published_at, p.external_url, p.metrics
      FROM publications p LEFT JOIN content_items ci ON ci.id = p.content_item_id
-     WHERE p.client_id = $1 AND p.status = 'published' AND p.published_at >= $2::date AND p.published_at < ($2::date + interval '1 month')
+     WHERE p.client_id = $1 AND p.status = 'published' AND p.published_at >= ${FROM} AND p.published_at < ${TO}
      ORDER BY p.published_at`,
     [clientId, start],
   );
@@ -244,8 +251,8 @@ async function buildReport(
     `SELECT count(*) FILTER (WHERE status = 'approved')::int AS approved,
             count(*) FILTER (WHERE status = 'rejected')::int AS adjustments,
             (avg(extract(epoch FROM decided_at - requested_at)) FILTER (WHERE status IN ('approved', 'rejected')) / 3600)::text AS avg_hours,
-            count(*) FILTER (WHERE decided_via = 'client_link')::int AS by_client
-     FROM approvals WHERE client_id = $1 AND decided_at >= $2::date AND decided_at < ($2::date + interval '1 month')`,
+            count(*) FILTER (WHERE decided_via = 'client_link' AND status = 'approved')::int AS by_client
+     FROM approvals WHERE client_id = $1 AND decided_at >= ${FROM} AND decided_at < ${TO}`,
     [clientId, start],
   );
   const ed = await maybeOne<{ planned: number; done: number; videos_done: number; status: string }>(
@@ -257,6 +264,7 @@ async function buildReport(
      FROM editorial_plans pl LEFT JOIN editorial_items i ON i.plan_id = pl.id WHERE pl.client_id = $1 AND pl.month = $2::date GROUP BY pl.status`,
     [clientId, start],
   );
+  const followers = await followerGrowth(tx, clientId, start, `${shiftMonth(month, 1)}-01`);
   const sales = show.ads || show.leads ? await salesOf(tx, clientId, start) : { ads: null, leads: null };
   const growth = show.seo || show.partners ? await growthOf(tx, clientId, start) : { seo: null, partners: null };
   const totals = { likes: 0, comments: 0, shares: 0, saves: 0, reach: 0, views: 0, withMetrics: 0 };
@@ -296,6 +304,7 @@ async function buildReport(
       metrics: p.metrics,
     })),
     totals,
+    followers,
     approvals: {
       approved: ap.approved,
       adjustments: ap.adjustments,
@@ -418,7 +427,7 @@ export async function publicReportCover(token: string, contentId: string): Promi
       tx,
       `SELECT v.document FROM content_items ci JOIN content_versions v ON v.id = ci.approved_version_id
        WHERE ci.id = $1 AND ci.client_id = $2 AND EXISTS (
-         SELECT 1 FROM approvals a WHERE a.content_item_id = ci.id AND a.status = 'approved' AND a.decided_at >= $3::date AND a.decided_at < ($3::date + interval '1 month'))`,
+         SELECT 1 FROM approvals a WHERE a.content_item_id = ci.id AND a.status = 'approved' AND a.decided_at >= $3::date::timestamp AT TIME ZONE '${AGENCY_TIME_ZONE}' AND a.decided_at < ($3::date + interval '1 month') AT TIME ZONE '${AGENCY_TIME_ZONE}')`,
       [contentId, link.client_id, `${link.month}-01`],
     ),
   );

@@ -14,7 +14,7 @@ const PendingContext = createContext(false);
  * formulário. Use `resetOnSuccess` para limpar depois de um envio bem-sucedido
  * e `confirmMessage` para pedir confirmação (janela própria do sistema) antes
  * de ações irreversíveis; `confirmLabel` e `danger` ajustam o botão dela.
- * Sem JavaScript, o envio continua funcionando pela própria Server Action.
+ * Queda de rede também volta como erro no formulário (ver server-action.ts).
  */
 export function ActionForm({
   action,

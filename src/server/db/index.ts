@@ -40,6 +40,10 @@ export async function withTx<T>(ctx: DbContext, fn: (tx: Tx) => Promise<T>): Pro
   }
 }
 
+/** Participa da transação de quem chama, quando houver; senão abre uma própria. */
+export const joinTx = <T>(outer: Tx | undefined, ctx: DbContext, fn: (tx: Tx) => Promise<T>): Promise<T> =>
+  outer ? fn(outer) : withTx(ctx, fn);
+
 export const systemCtx = (reason: string): DbContext => ({ kind: "system", reason });
 export const userCtx = (userId: string): DbContext => ({ kind: "user", userId });
 

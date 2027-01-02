@@ -55,7 +55,11 @@ function Piece({ token, item, scoped }: { token: string; item: PublicApprovalIte
             <DecisionForm token={token} approvalId={item.approvalId} />
           ) : (
             <div>
-              <div className={`text-md font-semibold ${DECIDED[item.status].tone}`}>{DECIDED[item.status].title}</div>
+              <div className={`text-md font-semibold ${DECIDED[item.status].tone}`}>
+                {item.status === "rejected" && !item.byClient
+                  ? "A agência está ajustando esta peça"
+                  : DECIDED[item.status].title}
+              </div>
               {item.decidedByName && item.decidedAt ? (
                 <p className="mt-1 text-base text-muted">
                   {item.decidedByName} · {formatDateTime(item.decidedAt)}
@@ -99,7 +103,9 @@ export default async function PublicApprovalPage({ params }: { params: Promise<{
                 {a.scope === "client"
                   ? pending
                     ? `${pending === 1 ? "1 peça aguardando" : `${pending} peças aguardando`} a sua resposta · link válido até ${formatDateTime(a.expiresAt)}`
-                    : "Tudo respondido. Obrigado!"
+                    : a.items.some((i) => i.byClient)
+                      ? "Tudo respondido. Obrigado!"
+                      : "Nada esperando a sua resposta agora."
                   : pending
                     ? `Responda até ${formatDateTime(a.expiresAt)}`
                     : ""}

@@ -2,7 +2,7 @@
 
 O site roda no plano de hospedagem com Node.js da Hostinger. O banco e os arquivos ficam no Supabase, porque esse plano
 não oferece PostgreSQL e troca a pasta do site a cada atualização. Quem prefere um servidor próprio usa o
-[kit para VPS](../servidor/LEIA-ME.md).
+kit para VPS (pasta `servidor/` do repositório).
 
 **Tempo:** cerca de uma hora, mais a espera do domínio.
 
@@ -20,9 +20,14 @@ não oferece PostgreSQL e troca a pasta do site a cada atualização. Quem prefe
 O plano gratuito serve para testar: 500 MB de banco, 1 GB de arquivos de até 50 MB, sem backup, e o projeto pausa após
 uma semana parado. Para clientes reais, use o Pro.
 
+O gratuito também aceita só **dois projetos ativos por pessoa**, somando todas as organizações em que ela é dona ou
+administradora. Se o Supabase recusar o terceiro, pause um dos outros, passe para o Pro ou crie o projeto na conta do
+sócio.
+
 ## Parte 2: preparar
 
-No Terminal do Codespace, com o PRISMA atualizado:
+No Terminal do Codespace, com o PRISMA atualizado (este passo não está no zip: quem tem só o arquivo pede a quem cuida do
+repositório para rodar e mandar os dois arquivos por um canal seguro):
 
 ```
 npm run hospedar
@@ -31,7 +36,7 @@ npm run hospedar
 Ele pede os dados da parte 1 e o domínio. Depois cria os usuários e as tabelas no banco, cria a pasta privada de arquivos
 e, se você quiser, copia os clientes, as peças e os logins que já existem. Nada muda na instalação atual.
 
-No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ninguém e apague depois de usar:
+No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Guarde em lugar seguro, só com quem vai hospedar, e apague depois do primeiro acesso:
 
 | Arquivo | Uso |
 | --- | --- |
@@ -40,12 +45,13 @@ No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ningué
 
 ## Parte 3: Hostinger
 
-1. No hPanel, crie um site do tipo **Node.js** e escolha **importar repositório Git**. Conecte o GitHub e selecione
-   `PRISMA-OS`.
-2. Nas configurações de build:
+1. No hPanel, crie um site do tipo **Node.js** e escolha de onde vem o código:
+   - **Enviar arquivos:** mande o `prisma-hostinger.zip` como está, sem descompactar.
+   - **Importar repositório Git:** conecte o GitHub e selecione `PRISMA-OS`, branch `main`.
+2. Nas configurações de build, confira:
    - **Framework:** Next.js
-   - **Branch:** `main`
    - **Node.js:** 22.x
+   - **Build:** `npm run build`; **saída:** `.next`
 3. Em **Environment variables**, coloque todas as linhas de `variaveis.env`. O site lê essas variáveis no build e ao
    ligar.
 4. Publique. Na primeira vez, o build leva alguns minutos.
@@ -53,13 +59,13 @@ No fim, a pasta `hospedagem/` tem dois arquivos com senhas. Não envie a ningué
 6. Em **Avançado > Cron Jobs**, crie uma tarefa personalizada com o comando de `tarefa-agendada.txt`, no menor intervalo
    que o plano permitir (o ideal é a cada 5 minutos ou menos).
 
-Com a atualização automática ligada, cada mudança aprovada no `main` vai para o ar sozinha. O banco é atualizado quando o
+Para atualizar com o zip, envie o arquivo novo no mesmo site e publique. Pelo Git, com a atualização automática ligada, cada mudança aprovada no `main` vai para o ar sozinha. O banco é atualizado quando o
 site liga.
 
 ## Parte 4: conferir
 
 1. Abra o domínio. Se você copiou os dados, entre com o login de sempre. Numa instalação nova, aparece **Primeiro
-   acesso**: use o código mostrado no fim da parte 2.
+   acesso**: use o código da linha `SETUP_CODE` de `variaveis.env`.
 2. Em **Integrações > Saúde do sistema**, todos os itens devem estar **OK**, menos a IA enquanto não houver chave:
 
 | Item | Se estiver em Atenção |
@@ -69,7 +75,8 @@ site liga.
 | Armazenamento | Confira `SUPABASE_URL` e `SUPABASE_SECRET_KEY`, e se a pasta continua privada |
 | Geração de artes | Os componentes de imagem não rodam nesse plano. Use o kit para VPS |
 
-3. Só depois de tudo OK, desligue o Codespace.
+3. Só depois de tudo OK, guarde `APP_SECRET_KEY` num gerenciador de senhas, apague os dois arquivos da pasta
+   `hospedagem/` e desligue o Codespace.
 
 ## Parte 5: cópia dos arquivos
 
@@ -87,7 +94,7 @@ O backup do Supabase não inclui fotos e vídeos. Para ter uma segunda cópia, e
 | `BACKUP_S3_KEY_ID` e `BACKUP_S3_SECRET` | A chave do passo 2 |
 
 A primeira cópia começa na próxima chamada do Cron Job. O andamento aparece em **Integrações > Saúde do sistema > Cópia
-dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.md), "Cópia dos arquivos".
+dos arquivos**. Para trazer arquivos de volta, veja "Cópia dos arquivos" em `docs/OPERATIONS.md`, no repositório.
 
 ## Como funciona sem um programa sempre ligado
 
@@ -103,14 +110,33 @@ dos arquivos**. Para trazer arquivos de volta, veja [OPERATIONS.md](OPERATIONS.m
 - **Chave `APP_SECRET_KEY`:** guarde fora da Hostinger. Sem ela, as chaves e conexões salvas em Integrações precisam ser
   refeitas.
 
-## Celular perdido
+## Senha ou celular perdido
 
-Se a conta principal usa duas etapas e perdeu o celular e os códigos de reserva, rode no Codespace, com os dados de
-`variaveis.env`: `npm run user:reset-password -- --email SEU-LOGIN --desligar-duas-etapas`.
+Com o e-mail configurado em Integrações, use **Esqueci a senha** no login. Sem ele, ou sem o celular das duas etapas:
+
+1. Nas variáveis de ambiente do site, crie `RECOVERY_CODE` com 20 caracteres ou mais e publique de novo.
+2. Abra `https://SEU-DOMINIO/recuperar/codigo` e crie a senha nova.
+3. Apague a variável e publique de novo. Cada código vale uma vez.
+
+## Comandos do servidor
+
+`npm run hospedar`, `npm run atividade` e `npm run acessos` rodam no Codespace, com os dados de `variaveis.env`. Não fazem
+parte do zip. O site não precisa deles para funcionar.
+
+## Saber quando o site cair
+
+O PRISMA avisa quando uma parte dele falha, mas fora do ar ele não consegue avisar. Crie um monitor gratuito, por exemplo
+no UptimeRobot, apontando para `https://SEU-DOMINIO/api/health`. O endereço responde `503` quando algo essencial falha.
 
 ## O que foi testado
 
+A Hostinger monta sites Next.js com a saída "standalone" e roda só essa pasta
+([documentação](https://docs.hostinger.com/node.js/overview-1/next)). Essa montagem foi reproduzida a partir do zip, e todos
+os roteiros de navegador passaram nela, inclusive as tabelas criadas ao ligar e a geração das artes. Para repetir, no
+repositório: `scripts/montar-standalone.sh`.
+
 O caminho inteiro foi testado num simulador: PostgreSQL 16 com administrador limitado, usuários no formato do pooler e a
 API de arquivos do Supabase. A cópia, o primeiro acesso, o envio de imagens, o reinício do site e a tarefa agendada
-passaram. **Ainda não foi testado numa conta real da Hostinger e do Supabase.** A saúde do sistema mostra o resultado na
+passaram. Os testes de integração passam também no PostgreSQL 17, a versão dos projetos novos do Supabase. **Ainda não foi
+testado numa conta real da Hostinger e do Supabase.** A saúde do sistema mostra o resultado na
 primeira publicação.

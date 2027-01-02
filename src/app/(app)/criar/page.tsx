@@ -32,7 +32,8 @@ export default async function CreatePage({
       <>
         <PageHeader title="Criar conteúdo" />
         <EmptyState
-          title="Cadastre um cliente primeiro"
+          title={can(auth.role, "client.create") ? "Cadastre um cliente primeiro" : "Nenhum cliente liberado para você"}
+          description={can(auth.role, "client.create") ? undefined : "Peça à administração para liberar."}
           action={
             can(auth.role, "client.create") ? <LinkButton href="/clientes">Ir para Clientes</LinkButton> : undefined
           }

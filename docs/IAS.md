@@ -21,6 +21,29 @@ A chave também pode ficar na configuração do servidor, na variável da tabela
 **Gemini e dados de clientes.** No plano gratuito, o Google usa e pode ler o que é enviado. Use uma chave com cobrança
 ativada: no plano pago, o conteúdo não é usado para melhorar os produtos do Google.
 
+## Gastar pouco ou nada
+
+**Recomendado: Claude Haiku 5.5.** A conta da API pede uma compra mínima de US$ 5, sem mensalidade. Uma peça envia
+perto de 3 mil tokens e recebe até 3 mil, contando o raciocínio: cerca de US$ 0,002 no Haiku, 0,04 no Sonnet 5.6 e 0,07 no
+Opus 5.6. É uma estimativa a partir do tamanho dos pedidos; o valor real aparece em Custos. Ponha um teto em
+**Custos** e deixe o Opus só para a peça que precisar.
+
+**De graça, para testar: Gemini 3.8 Flash.** A chave do AI Studio funciona sem cartão, com limite diário que o Google
+mostra na conta. O Google usa e pode ler o que é enviado: teste com um cliente inventado, não com dados reais.
+
+O que não serve hoje:
+
+| Serviço | Por quê |
+| --- | --- |
+| NVIDIA (build.nvidia.com) | O acesso gratuito é só para desenvolvimento e teste; uso em produção exige licença |
+| Groq | 100 pedidos por dia e 8 mil tokens por minuto: uma linha editorial pode passar do limite. Não está no PRISMA |
+| OpenRouter, modelos gratuitos | 50 pedidos por dia, e cada modelo tem a própria regra de uso dos dados. Não está no PRISMA |
+| Mistral | O plano gratuito não inclui API |
+| Cerebras | Só US$ 5 de teste, por 30 dias |
+| ChatGPT e Muse | As páginas de preço não mostram nível gratuito para os modelos usados aqui |
+
+Regras de serviços gratuitos mudam sem aviso. Confira antes de depender de um.
+
 ## Escolher
 
 | Modelo | Entrada / saída (US$ por milhão de tokens) | Bom para |
@@ -28,14 +51,13 @@ ativada: no plano pago, o conteúdo não é usado para melhorar os produtos do G
 | Claude Opus 5.6 e 5.5 | 4,00 / 20,00 | textos finais e linha editorial |
 | Claude Sonnet 5.6 | 2,00 / 10,00 | textos do dia a dia pela metade do preço |
 | Claude Haiku 5.5 | 0,10 / 0,50 | volume: pautas e revisões simples |
-| GPT-6.1 Sol | 2,00 / 10,00 (conferir) | textos do dia a dia |
-| GPT-6.1 Terra | 1,00 / 5,00 (conferir) | volume |
-| GPT-6 Astra | 10,00 / 50,00 (conferir) | casos difíceis |
-| Gemini 3.8 Flash | 0,75 / 3,75 até 31/12/2026; 1,50 / 7,50 depois | pautas e rascunhos |
+| GPT-6.1 Sol | 2,00 / 10,00 | textos do dia a dia |
+| GPT-6.1 Terra | 1,00 / 5,00 | volume |
+| GPT-6 Astra | 10,00 / 50,00 | casos difíceis |
+| Gemini 3.8 Flash | 1,50 / 7,50 desde 01/01/2027 | pautas e rascunhos |
 | Muse Spark 1.3 | 1,25 / 4,25 | pautas e rascunhos |
 
-Os preços do Claude, do Gemini e do Muse foram lidos nas páginas oficiais em 29/12/2026. Os da OpenAI vieram de
-agregadores em out/2026: confira em openai.com/api/pricing e ajuste em Custos. A coluna "bom para" é um ponto de
+Preços lidos nas páginas oficiais em 01/01/2027. Se mudarem, ajuste em Custos. A coluna "bom para" é um ponto de
 partida. Para decidir com os seus clientes, use Comparar IAs.
 
 O raciocínio do modelo é cobrado como saída em todas elas. O preço do Haiku vale para pedidos de até 100 mil tokens;

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useServerAction } from "@/components/server-action";
+import { useState } from "react";
 import { AI_IDS, AI_INFO, aiModelLabel, type AiId } from "@/lib/ai-catalog";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
 import { Field, Input, Select, Td } from "@/components/ui";
@@ -66,7 +67,7 @@ export function AiKeyForm({
 }
 
 export function AiTestForm({ id }: { id: AiId }) {
-  const [state, action] = useActionState(testAiKeyAction, { status: "idle" });
+  const [state, action] = useServerAction(testAiKeyAction);
   return (
     <ActionForm action={action} state={state} className="flex flex-col items-start gap-2">
       <input type="hidden" name="ai" value={id} />

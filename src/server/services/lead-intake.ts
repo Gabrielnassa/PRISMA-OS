@@ -4,6 +4,7 @@ import { sha256 } from "../crypto/secrets";
 import { normalizeEmail, normalizePhone } from "@/lib/leads/contact";
 import { sourceFromUtm } from "@/lib/leads/sources";
 import { audit } from "./audit";
+import { notifyNewLead } from "./notifications";
 import { addLeadEvent, lockClientLeads } from "./leads";
 import { hitRateLimit } from "./rate-limit";
 import { emitEvent } from "./webhooks";
@@ -153,6 +154,14 @@ export async function receiveLead(
     throw new ValidationError("Telefone inválido. Use DDD e número.", { telefone: "Telefone inválido." });
   if (!email && !phone)
     throw new ValidationError("Informe e-mail ou telefone.", { email: "Informe e-mail ou telefone." });
+  // Um dos dois serve para responder; o outro, escrito errado, fica anotado em vez de sumir.
+  const notes = [
+    f.message,
+    f.email && !email ? `E-mail informado: ${f.email}` : "",
+    f.phone && !phone ? `Telefone informado: ${f.phone}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const key = (headerKey?.trim() || f.idempotencyKey).slice(0, 200);
   const intakeHash = key ? sha256(`${page.id}:${key}`) : null;
   const consented = f.consent !== "" && !REFUSED.test(f.consent);
@@ -193,7 +202,7 @@ export async function receiveLead(
         f.campaign || f.utmCampaign,
         page.id,
         page.ctaText,
-        f.message,
+        notes.slice(0, 4000),
         consented ? page.consentText || "Aceite marcado no formulário da página." : "",
         consented ? new Date() : null,
       ],
@@ -206,12 +215,14 @@ export async function receiveLead(
     );
     return lead.id;
   });
-  if (created)
+  if (created) {
+    await notifyNewLead({ ...page, leadId: created, name: f.name });
     await emitEvent(page.organizationId, "lead.created", {
       leadId: created,
       clientId: page.clientId,
       landingPageId: page.id,
     });
+  }
   return { redirect };
 }
 

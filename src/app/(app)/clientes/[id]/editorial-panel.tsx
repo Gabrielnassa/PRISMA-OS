@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { EditorialItem } from "@/server/services/editorial";
 import { OBJECTIVES, OBJECTIVE_LABELS } from "@/lib/content/document";
-import { EDITORIAL_FORMATS, EDITORIAL_FORMAT_LABELS } from "@/lib/content/editorial";
+import { BLANK_TITLE, EDITORIAL_FORMATS, EDITORIAL_FORMAT_LABELS, missingInItem } from "@/lib/content/editorial";
 import { STATUS_LABELS, type ContentStatus } from "@/lib/content/status";
 import { Badge, Button, Field, Input, Select, Textarea, cx } from "@/components/ui";
 import { ActionForm, FormMessage, SubmitButton } from "@/components/form";
@@ -172,7 +172,7 @@ function ItemEditor({ item, month, onDone }: { item: EditorialItem; month: strin
         <Input
           id={`t-${item.id}`}
           name="title"
-          defaultValue={item.title === "Pauta a definir" ? "" : item.title}
+          defaultValue={item.title === BLANK_TITLE ? "" : item.title}
           required
           minLength={2}
           maxLength={200}
@@ -244,7 +244,7 @@ export function EditorialItems({ items, month, canEdit }: { items: EditorialItem
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={it.format === "video" ? "ember" : "neutral"}>{EDITORIAL_FORMAT_LABELS[it.format]}</Badge>
-                  <span className={cx("font-medium", it.title === "Pauta a definir" ? "text-muted italic" : "text-fg")}>
+                  <span className={cx("font-medium", it.title === BLANK_TITLE ? "text-muted italic" : "text-fg")}>
                     {it.title}
                   </span>
                 </div>
@@ -253,6 +253,7 @@ export function EditorialItems({ items, month, canEdit }: { items: EditorialItem
                   {OBJECTIVE_LABELS[it.objective]}
                   {it.cta ? ` · CTA: ${it.cta}` : ""}
                 </div>
+                {canEdit && missingInItem(it) ? <p className="mt-1 text-sm text-warn">{missingInItem(it)}</p> : null}
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                 <Badge tone={STATUS_TEXT[it.status].tone}>{STATUS_TEXT[it.status].label}</Badge>
@@ -319,7 +320,9 @@ export function ApproveForm({
         </SubmitButton>
       )}
       {blank > 0 ? (
-        <span className="text-sm text-warn">Complete {blank === 1 ? "1 pauta" : `${blank} pautas`} para aprovar.</span>
+        <span className="text-sm text-warn">
+          Falta completar {blank === 1 ? "1 pauta" : `${blank} pautas`}. O que falta aparece em cada uma.
+        </span>
       ) : null}
       {state.status === "error" ? <FormMessage state={state} /> : null}
     </ActionForm>
